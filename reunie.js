@@ -112,9 +112,15 @@ const Reunie = (() => {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-  // Filter on speltak and/or year; a takken row is {speltak, rol, van, tot}.
-  const matcher = (speltak, jaar) => r =>
-    (!speltak || r.speltak === speltak) && (!jaar || (r.van <= jaar && jaar <= (r.tot ?? NU)));
+  // Filter on speltak and/or a period; a takken row is {speltak, rol, van, tot}.
+  // A row matches when its years overlap van..tot (either may be empty = open-ended).
+  // Years before opgericht were not at Brandevoort: they only count with ookVoor.
+  const matcher = (speltak, van, tot, ookVoor = false) => {
+    const lo = van || (ookVoor ? -Infinity : opgericht()), hi = tot || Infinity;
+    return r => (!speltak || r.speltak === speltak) && r.van <= hi && (r.tot ?? NU) >= lo;
+  };
+  // A row that ended before Scouting Brandevoort started.
+  const isVoor = r => (r.tot ?? NU) < opgericht();
 
   // Display name: Sanne “Snoes” Jansen; just the nickname when nothing else is shown.
   function naam(p) {
@@ -155,10 +161,10 @@ const Reunie = (() => {
     const age = leeftijdTekst(p.geboortejaar);
     const rows = p.takken ? [...p.takken.filter(r => r.rol === 'lid'), ...p.takken.filter(r => r.rol !== 'lid')] : [];
     const chips = rows.map(r => {
-      const cls = [r.rol === 'leiding' ? 'ld' : '', hit && hit(r) ? 'hit' : ''].join(' ').trim();
+      const cls = [r.rol === 'leiding' ? 'ld' : '', hit && hit(r) ? 'hit' : '', isVoor(r) ? 'voor' : ''].join(' ').trim();
       const label = r.rol === 'leiding' && !isRol(r.speltak) ? `<b>Leiding</b> ${esc(takNaam(r))}` : esc(takNaam(r));
-      const nu = r.naam && r.naam !== r.speltak ? ` title="nu ${esc(r.speltak)}"` : '';
-      return `<span class="${cls}"${nu}>${label} ${periode(r.van, r.tot)}</span>`;
+      const tip = [r.naam && r.naam !== r.speltak ? `nu ${r.speltak}` : '', isVoor(r) ? `vóór ${opgericht()}, voor Scouting Brandevoort er was` : ''].filter(Boolean).join('; ');
+      return `<span class="${cls}"${tip ? ` title="${esc(tip)}"` : ''}>${label} ${periode(r.van, r.tot)}</span>`;
     }).join('');
     if (!naamTekst && !age && !chips) {
       return '<div class="person anon"><div class="name">Je bent niet zichtbaar in “Wie doen er mee?”</div><div class="meta">Je telt wel mee in het aantal.</div></div>';
@@ -193,7 +199,7 @@ const Reunie = (() => {
     stapJaar(el, e.clientY < r.top + r.height / 2 ? 1 : -1);
   });
 
-  return { DATUM, TIJD, agenda, erbijTekst, NU, laadSpeltakken, laadBetalen, euro, takken, opgericht, isRol, oudeNamen, takNaam, takPast, berekenJaren, jubileum, leeftijd, leeftijdTekst, knipoog, periode, esc, matcher, naam, kaart, zelf, gezicht };
+  return { DATUM, TIJD, agenda, erbijTekst, NU, laadSpeltakken, laadBetalen, euro, takken, opgericht, isRol, oudeNamen, takNaam, takPast, berekenJaren, jubileum, leeftijd, leeftijdTekst, knipoog, periode, esc, matcher, isVoor, naam, kaart, zelf, gezicht };
 })();
 
 const $ = id => document.getElementById(id);

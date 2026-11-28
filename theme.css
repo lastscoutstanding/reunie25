@@ -113,6 +113,7 @@ legend { font-weight: 600; padding: 0 6px; }
 .person .tk { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .person .tk span { background: var(--chip); border: 1px solid transparent; border-radius: 6px; padding: 1px 7px; font-size: 12.5px; }
 .person .tk span.ld { background: transparent; border-color: var(--brand); color: var(--brand); }
+.person .tk span.voor { background: transparent; border: 1px dashed var(--line); color: var(--muted); }
 .person .tk span.hit { background: var(--accent); color: #1d2433; border-color: var(--accent); }
 .person.anon .name { color: var(--muted); font-style: italic; font-weight: 400; }
 /* Profile photos (toen en nu) */
@@ -140,6 +141,10 @@ dialog.uitsnijden canvas { display: block; width: 280px; height: 280px; max-widt
 .filters input { max-width: 220px; }
 .filters select { width: auto; }
 .filters .check { font-size: 15px; }
+.filters .periode { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.jouw { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 14px; color: var(--muted); margin-top: 10px; }
+.jouw button { font: inherit; font-size: 13.5px; border: 1px solid var(--brand); color: var(--brand); background: transparent; border-radius: 999px; padding: 3px 11px; cursor: pointer; }
+.jouw button.on { background: var(--brand); color: #fff; }
 .lijst select.erbij-kies { width: auto; padding: 4px 30px 4px 8px; font-size: 14px; background-position: right 10px center; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
 .seg button { font: inherit; border: 0; background: transparent; color: var(--ink); padding: 7px 14px; cursor: pointer; }

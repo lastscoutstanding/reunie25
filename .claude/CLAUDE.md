@@ -3,7 +3,7 @@
 Site voor de reünie van 25 jaar Scouting Brandevoort (Helmond), beheerd door Bas. De site staat in de root van deze repo.
 Repo: github.com/lastscoutstanding/reunie25, gehost op GitHub Pages op https://reunie.scoutingbrandevoort.nl (via `CNAME`).
 Afgesplitst uit `lastscoutstanding.com/reunie25/` met de geschiedenis erbij (22 november 2026).
-Stand: 28 november 2026 (na de verhuizing; Kampvuur met Kletsen gebouwd; teksten speltakkenblok).
+Stand: 28 november 2026 (na de verhuizing; Kampvuur met Kletsen gebouwd; teksten speltakkenblok; zoeken op periode).
 
 ## Verhuisd (26 november 2026)
 
@@ -28,8 +28,8 @@ Vanilla HTML/CSS/JS, geen build-stap. Alleen relatieve paden, zodat de site op e
 | `index.html` | Home: datum en tijd, agendalink, aftelling, tellers (doen mee / komen / misschien), namen (10 op telefoon, 20 breder; zijn er meer, dan een willekeurige selectie per bezoek, jijzelf altijd vooraan), "Nieuw bij het kampvuur 🔥" (nieuwste geplaatste verhaal en foto plus de laatste drie berichten bij Kletsen voor deelnemers, links naar `kampvuur.html#verhaal-<id>` / `#foto-<id>` / `#bericht-<id>`; anderen een teaser met aantallen) |
 | `inschrijven.html` | "Doe mee" (inschrijven), eerste vraag "Ben je erbij?"; ingelogd = gegevens aanpassen |
 | `inloggen.html` | Inloggen met e-mail + code van 6 cijfers (stap `#code`) |
-| `mijn.html` | Eigen inschrijving: "Ben je erbij?" met één klik aanpassen, kaartje, links "wie was er tegelijk met jou", betaalblok (alleen bij ja), "Weet je het al?" (misschien), agendablok (niet bij nee), aanpassen, uitschrijven, uitloggen |
-| `deelnemers.html` | "Wie doen er mee?": zoeken, filter speltak + jaar (`?speltak=&jaar=`), tabblad "Per jaar" |
+| `mijn.html` | Eigen inschrijving: "Ben je erbij?" met één klik aanpassen, kaartje, betaalblok (alleen bij ja), "Weet je het al?" (misschien), agendablok (niet bij nee), aanpassen, uitschrijven, uitloggen |
+| `deelnemers.html` | "Wie doen er mee?": zoeken, filter speltak + periode van–tot (`?speltak=&van=&tot=&voor=1`; oude links `?jaar=` = van en tot), vinkje "ook van vóór 2001", ingelogd knopjes "Jouw tijd" (eigen speltak + periode, nog een klik = filter weg), tabblad "Per jaar" (klik = van en tot dat jaar) |
 | `kampvuur.html` | Kampvuur (menu na "Wie doen er mee?", tot 26 november 2026 "Herinneringen"): kop "Kampvuur" met regel "Verhalen, foto's en praatjes van scouts van nu en toen. 🔒 Alleen voor wie meedoet". Drie tegels Verhalen / Foto's / Kletsen met aantal en voorproefje (op telefoon één compacte rij met alleen aantal en naam). Standaard opent Kletsen; `#verhalen`, `#fotos`, `#verhaal-<id>`, `#foto-<id>`, `#bericht-<id>`. Zie "Kampvuur en Kletsen". Tabblad Verhalen (lezen, zoeken/filteren, delen, eigen verhaal aanpassen/verwijderen, "Meld het", reacties) en Foto's (grid, groot bekijken met pijltjes/vegen en reacties ernaast, meerdere tegelijk delen, eigen foto verwijderen, "Meld het"), met hartjes bij beide. Alleen voor deelnemers en comité; anderen zien een teaser met aantallen |
 | `herinneringen.html` | Doorstuurpagina naar `kampvuur.html` (met `#…`), voor oude links |
 | `programma.html` + `programma.txt` | Programma (`tijd | omschrijving`, andere regels = alinea) |
@@ -59,7 +59,7 @@ Vanilla HTML/CSS/JS, geen build-stap. Alleen relatieve paden, zodat de site op e
 - "Scobra" alleen heel spaarzaam gebruiken (nu één keer, in de footer): niet iedereen vindt het een goede naam.
 - Logo: `logo.svg` (zwarte letters) en `logo-wit.svg` (witte letters, in de blauwe kop; ook favicon via `nav.js`). Omgezet van het originele Illustrator-bestand uit 2011 (`~/Documents/Peter/Scouting Brandevoort/Nieuwe logo/20110503 Definitief/`), een PDF-compatibel `.ai`. macOS rendert dat bestand met een zwarte lelie; de SVG heeft de juiste kleuren (geel #ffe400, rood #fa0000, blauw #495faa).
 - Persoon: voornaam, achternaam, bijnaam (optioneel, max. 40, getoond als Sanne “Snoes” Jansen), e-mail, geboortejaar, `takken: [{speltak, rol: 'lid'|'leiding', van, tot, naam?}]` (`tot` null = heden, `naam` = oude naam), `toon: {voornaam, achternaam, bijnaam, leeftijd, takken}`, `sinds`, `erbij` + `erbij_sinds` (zie "Ben je erbij?").
-- Jeugdlid-jaren worden berekend uit geboortejaar + `speltakken.txt` (je zit in een speltak tot de leeftijd van de eerstvolgende hogere speltak; dezelfde leeftijd = naast elkaar, zoals Vuurvogels en Plusscouts, allebei Stam vanaf 21), in kalenderjaren, nooit vóór 2001, en zijn met de hand aan te passen. Leiding-jaren vult iemand zelf in. Jaren vóór 2001 (oudere leden) kunnen met de hand of met pijltje omlaag, tot 1930; pijltje omhoog vanuit leeg begint bij 2001 (`data-start`). Het jaarfilter op "Wie doen er mee?" begint bij 2001.
+- Jeugdlid-jaren worden berekend uit geboortejaar + `speltakken.txt` (je zit in een speltak tot de leeftijd van de eerstvolgende hogere speltak; dezelfde leeftijd = naast elkaar, zoals Vuurvogels en Plusscouts, allebei Stam vanaf 21), in kalenderjaren, nooit vóór 2001, en zijn met de hand aan te passen. Leiding-jaren vult iemand zelf in. Jaren vóór 2001 (oudere leden) kunnen met de hand of met pijltje omlaag, tot 1930; pijltje omhoog vanuit leeg begint bij 2001 (`data-start`). Het periodefilter op "Wie doen er mee?" begint bij 2001, met "ook van vóór 2001" verder terug (tot het vroegste ingevulde jaar).
 - Leeftijd = jubileumjaar (opgericht + 25 = 2026) − geboortejaar, getoond als "57 bij het jubileum" (21 november 2026; eerst 2027). Klopt vaker dan het reüniejaar, nu en op de reüniedag, en zit het ernaast dan is iemand een jaar jonger. Knipoog in de tooltip en op `mijn.html`: "2,3 keer zo oud als de club" / "5 jaar jonger dan de club". Geen "Scobra".
 - E-mailadressen ziet alleen het comité; `beheer.html` heeft CSV-download en "Kopieer e-mailadressen" (van de gefilterde rijen, voor BCC).
 - Jezelf terugvinden (20 november 2026): ingelogd krijgt je eigen naam-pill op de home een geel accent (en staat vooraan), en je kaartje op "Wie doen er mee?" een dunne geelachtige rand en "jij" (23 november 2026, de gele tint als achtergrond vond Bas niet mooi; eerst een dikke gele rand, die leek te veel op de felle gele ring van het kaartje waar je vanaf de home naartoe springt). Herkend met `Reunie.zelf(ik)`: vergelijkt de publieke velden met `Data.publiek(ik)`, want publieke rijen hebben geen id. Je eigen pill en kaartje linken naar `mijn.html`.
@@ -70,6 +70,12 @@ Vanilla HTML/CSS/JS, geen build-stap. Alleen relatieve paden, zodat de site op e
 - Inlogflow: inschrijven → formulier in sessionStorage → code → pas dan opslaan. E-mailadres nooit in de URL.
 - DEMO: inlogcode `123456`, 20 verzonnen voorbeelddeelnemers, inschrijvingen in localStorage (`reunie25.demo`, sessie `reunie25.sessie`). Ingelogd = beheerder; betalingen in `reunie25.demo.betaald`.
 - Betalen (19 november 2026): vaste betaallink van de bank, geen betaalprovider. Het comité vinkt betalingen af op `beheer.html` (`zet_betaald()`, kolom `betaald_op`); de trigger voorkomt dat een deelnemer zichzelf op betaald zet. Lokaal testen in DEMO: `SUPABASE_KEY` tijdelijk leeg maken, niet committen.
+
+## Periode zoeken en vóór 2001 (gebouwd 28 november 2026, na mockup)
+
+- "Wie was er tegelijk met jou" op `mijn.html` is weg (rommelig); "Jouw tijd" op "Wie doen er mee?" doet hetzelfde.
+- Filter = overlap: iemand past als zijn jaren in die speltak ergens overlappen met van–tot (`Reunie.matcher(speltak, van, tot, ookVoor)`).
+- Vóór 2001 = niet bij Brandevoort (geen groep in Scobra opgegaan, dus "vóór 2001" is een goede benadering; niet "elders"). Formulier ongewijzigd. Zonder "ook van vóór 2001" tellen alleen jaren vanaf 2001 (een periode 1998–2003 telt dus mee). Kaartje: een periode die helemaal vóór 2001 ligt (`Reunie.isVoor`) heeft een stippelrand en tooltip "vóór 2001". Iemand die ná 2001 bij een andere groep zat, is niet te onderscheiden; bewust zo (variant "bij Brandevoort / elders" per speltak niet gekozen).
 
 ## Oude speltaknamen (gebouwd 22 november 2026, na mockup; vraag van Marc)
 

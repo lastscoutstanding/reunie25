@@ -15,8 +15,10 @@
     <div class="seg"><button id="v-lijst" class="on">Lijst</button><button id="v-jaar">Per jaar</button></div>
     <input id="q" type="search" placeholder="Zoek op naam of speltak" aria-label="Zoek op naam, bijnaam of speltak (ook oude namen)">
     <select id="speltak" aria-label="Speltak"></select>
-    <select id="jaar" aria-label="Jaar"></select>
+    <span class="periode"><select id="van" aria-label="Van jaar"></select> – <select id="tot" aria-label="Tot en met jaar"></select></span>
+    <label class="check"><input type="checkbox" id="voor"> ook van vóór 2001</label>
   </div>
+  <div class="jouw" id="jouw" hidden></div>
   <p class="summary" id="summary"></p>
 
   <div id="lijst">
@@ -28,7 +30,7 @@
   </div>
 
   <div id="perjaar" hidden>
-    <p class="muted" style="margin:12px 0 0;font-size:14px">Aantal zichtbare jeugdleden per speltak per jaar, <b>L</b> = leiding. Klik op een vakje voor de namen.</p>
+    <p class="muted" style="margin:12px 0 0;font-size:14px">Aantal zichtbare leden per speltak per jaar, <b>L</b> = leiding. Klik op een vakje voor de namen.</p>
     <div class="scroll"><table class="ov" id="ov"></table></div>
   </div>
 </main>
@@ -50,7 +52,7 @@
 <script src="nav.js"></script>
 <script>
   const NU = Reunie.NU;
-  let PERSONEN = [], isZelf = () => false;
+  let PERSONEN = [], isZelf = () => false, IK = null;
   const DOEL = /^#p-\d+$/.test(location.hash) ? location.hash : '';  // read before render() rewrites the URL
 
   // Anchor = position in the list; the home page gets the same list in the same order.
@@ -60,8 +62,9 @@
   const naamVan = p => [p.voornaam, p.bijnaam, p.achternaam].filter(Boolean).join(' ').toLowerCase();
 
   function render() {
-    const q = $('q').value.trim().toLowerCase(), t = $('speltak').value, j = +$('jaar').value;
-    const hit = t || j ? Reunie.matcher(t, j) : null;
+    const q = $('q').value.trim().toLowerCase(), t = $('speltak').value;
+    const van = +$('van').value || null, tot = +$('tot').value || null, voor = $('voor').checked;
+    const hit = t || van || tot ? Reunie.matcher(t, van, tot, voor) : null;
     // Name, nickname, or a speltak by any of its names ("verkenners" also finds the Scouts).
     const opNaam = p => !q || naamVan(p).includes(q) || !!p.takken?.some(r => Reunie.takPast(r, q));
     const lijst = PERSONEN.filter(p => !hit || p.takken?.some(hit)).filter(opNaam);
@@ -70,7 +73,7 @@
       // Leiding first: "who was my leiding at the Welpen in 2009?"
       const isLd = p => p.takken.some(r => r.rol === 'leiding' && hit(r));
       const ld = lijst.filter(isLd), lid = lijst.filter(p => !isLd(p));
-      const kop = t && !Reunie.isRol(t) ? t : 'Jeugdleden';
+      const kop = t && !Reunie.isRol(t) ? t : 'Leden';
       $('people').innerHTML = grid(ld.length ? 'Leiding' : '', ld, hit) + grid(ld.length ? Reunie.esc(kop) : '', lid, hit);
     } else {
       $('people').innerHTML = grid('', lijst, null);
@@ -85,7 +88,8 @@
     $('zonder').hidden = !zonder.length;
     $('people2').innerHTML = zonder.map(p => kaart(p, null)).join('');
 
-    const wat = t && j ? `${t} in ${j}` : t ? `Ooit bij ${t}` : j ? `Bij Brandevoort in ${j}` : '';
+    const jaren = van && tot ? (van === tot ? ` in ${van}` : ` tussen ${van} en ${tot}`) : van ? ` vanaf ${van}` : tot ? ` tot en met ${tot}` : '';
+    const wat = t ? (jaren ? t + jaren : voor ? `Ooit bij ${t}` : `${t} bij Brandevoort`) : jaren ? `Bij Brandevoort${jaren}` : '';
     $('summary').innerHTML = wat
       ? `<b>${Reunie.esc(wat)}:</b> ${lijst.length} ${lijst.length === 1 ? 'persoon' : 'mensen'} · <button class="linkbtn" id="reset">alles tonen</button>`
       : '';
@@ -93,14 +97,57 @@
     // Keep the filter in the URL so a filtered view can be shared
     const u = new URLSearchParams();
     if (t) u.set('speltak', t);
-    if (j) u.set('jaar', j);
+    if (van) u.set('van', van);
+    if (tot) u.set('tot', tot);
+    if (voor) u.set('voor', 1);
     history.replaceState(null, '', u.toString() ? '?' + u : location.pathname);
+    toonJouw();
   }
+
+  // Year choices: from opgericht, or further back with "ook van vóór 2001" (down to the
+  // earliest year anyone filled in). Keeps the current choice when it still fits.
+  function vulJaren() {
+    const eerste = Math.min(Reunie.opgericht(), ...PERSONEN.flatMap(p => p.takken || []).map(r => r.van).filter(Boolean));
+    const vanaf = $('voor').checked ? eerste : Reunie.opgericht();
+    for (const [id, leeg] of [['van', 'van'], ['tot', 'tot']]) {
+      const oud = $(id).value;
+      let h = `<option value="">${leeg}</option>`;
+      for (let j = NU; j >= vanaf; j--) h += `<option>${j}</option>`;
+      $(id).innerHTML = h;
+      $(id).value = oud && +oud >= vanaf ? oud : '';
+    }
+  }
+  function zetFilter(t = '', van = '', tot = '', voor = false) {
+    // A year before 2001 (from a link or your own time) needs "ook van vóór 2001".
+    $('speltak').value = t; $('voor').checked = voor || (!!van && +van < Reunie.opgericht()); vulJaren();
+    $('van').value = van || ''; $('tot').value = tot || '';
+  }
+
+  // "Jouw tijd": one click filters on a speltak and period of your own.
+  function toonJouw() {
+    const rijen = IK?.takken || [];
+    $('jouw').hidden = !rijen.length;
+    if (!rijen.length) return;
+    const nu = [$('speltak').value, $('van').value, $('tot').value].join('|');
+    $('jouw').innerHTML = 'Jouw tijd: ' + rijen.map((r, i) => {
+      const naam = r.rol === 'leiding' && !Reunie.isRol(r.speltak) ? `Leiding ${Reunie.takNaam(r)}` : Reunie.takNaam(r);
+      const on = nu === [r.speltak, r.van, r.tot ?? ''].join('|');
+      return `<button type="button" data-i="${i}"${on ? ' class="on" aria-pressed="true"' : ''}>${Reunie.esc(naam)} ${Reunie.periode(r.van, r.tot)}</button>`;
+    }).join('');
+  }
+  $('jouw').addEventListener('click', e => {
+    const b = e.target.closest('button[data-i]');
+    if (!b) return;
+    const r = IK.takken[+b.dataset.i];
+    if (b.classList.contains('on')) zetFilter();
+    else zetFilter(r.speltak, r.van, r.tot, r.van < Reunie.opgericht());
+    view('lijst'); render();
+  });
 
   function renderPerJaar() {
     const namen = Reunie.takken().map(t => t.naam);
     const met = PERSONEN.filter(p => p.takken);
-    const tel = (naam, j, rol) => met.filter(p => p.takken.some(r => (rol === 'lid') === (r.rol === 'lid') && Reunie.matcher(naam, j)(r))).length;
+    const tel = (naam, j, rol) => met.filter(p => p.takken.some(r => (rol === 'lid') === (r.rol === 'lid') && Reunie.matcher(naam, j, j)(r))).length;
     const cel = {};
     let max = 1;
     for (let j = NU; j >= Reunie.opgericht(); j--) for (const n of namen) {
@@ -129,13 +176,20 @@
   $('ov').addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
-    $('speltak').value = b.dataset.speltak; $('jaar').value = b.dataset.jaar;
+    zetFilter(b.dataset.speltak, b.dataset.jaar, b.dataset.jaar, $('voor').checked);
     view('lijst'); render(); scrollTo(0, 0);
   });
   $('summary').addEventListener('click', e => {
-    if (e.target.id === 'reset') { $('speltak').value = ''; $('jaar').value = ''; render(); }
+    if (e.target.id === 'reset') { zetFilter(); render(); }
   });
-  ['q', 'speltak', 'jaar'].forEach(id => $(id).addEventListener('input', render));
+  ['q', 'speltak'].forEach(id => $(id).addEventListener('input', render));
+  // A period the wrong way round: swap it.
+  ['van', 'tot'].forEach(id => $(id).addEventListener('input', () => {
+    const v = +$('van').value, t = +$('tot').value;
+    if (v && t && v > t) [$('van').value, $('tot').value] = [t, v];
+    render();
+  }));
+  $('voor').addEventListener('input', () => { vulJaren(); render(); });
 
   // ---- profile photos (toen en nu): only logged-in participants get the paths ----
   let comite = false;
@@ -209,17 +263,15 @@
     $('speltak').innerHTML = '<option value="">Alle speltakken</option>' +
       Reunie.takken().map(t => `<option value="${Reunie.esc(t.naam)}">${Reunie.esc(t.naam)}${t.oud.length
         ? ` (${Reunie.esc(t.oud.slice(0, 2).join(', '))}${t.oud.length > 2 ? ', …' : ''})` : ''}</option>`).join('');
-    let jaren = '<option value="">Alle jaren</option>';
-    for (let j = NU; j >= Reunie.opgericht(); j--) jaren += `<option>${j}</option>`;
-    $('jaar').innerHTML = jaren;
-
-    const u = new URLSearchParams(location.search);
-    $('speltak').value = u.get('speltak') || '';
-    $('jaar').value = u.get('jaar') || '';
-
     const [d, ik] = await Promise.all([Data.deelnemers(), Data.ingelogd() ? Data.ik().catch(() => null) : null]);
     isZelf = Reunie.zelf(ik);
+    IK = ik;
     PERSONEN = d.personen;
+
+    // Filter from the URL; old links have ?jaar=2009 (one year).
+    const u = new URLSearchParams(location.search);
+    const jaar = u.get('jaar');
+    zetFilter(u.get('speltak') || '', u.get('van') || jaar, u.get('tot') || jaar, u.get('voor') === '1');
     await gezichten();
     $('totaal').innerHTML = `<b>${d.totaal}</b> ${d.totaal === 1 ? "doet" : "doen"} mee · ${Reunie.erbijTekst(d.erbij)} · <b>${PERSONEN.length}</b> zichtbaar`;
     render(); renderPerJaar();

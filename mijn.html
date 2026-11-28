@@ -24,7 +24,6 @@
       <p>Op "Wie doen er mee?" sta je zo:</p>
       <div id="kaart"></div>
       <p class="muted" style="font-size:14px;margin-bottom:0" id="gezicht-noot" hidden></p>
-      <p class="muted" style="font-size:14px" id="samen"></p>
       <div class="row" style="margin-top:16px">
         <a class="btn" href="inschrijven.html">Gegevens aanpassen</a>
         <button class="btn danger" id="uitschrijven">Uitschrijven</button>
@@ -108,16 +107,6 @@
     toonGezicht(ik);
     $('gegevens').innerHTML = `${E(ik.voornaam)} ${E(ik.achternaam)}${ik.bijnaam ? `<br>bijnaam: ${E(ik.bijnaam)}` : ''}<br>${E(ik.email)}<br>geboren in ${ik.geboortejaar}<br>${Reunie.leeftijd(ik.geboortejaar)} bij het jubileum in ${Reunie.jubileum()}, ${Reunie.knipoog(ik.geboortejaar)}`;
 
-    // Links to the participants page, filtered on the first year in each speltak
-    const links = (ik.takken || []).map(x => {
-      const n = Reunie.takNaam(x);
-      const label = Reunie.isRol(x.speltak) ? `bij ${n}`
-        : x.rol === 'leiding' ? `toen je leiding was bij de ${n}` : `bij de ${n}`;
-      // The year filter starts at opgericht: years before 2001 link to the first year.
-      const q = new URLSearchParams({ speltak: x.speltak, jaar: Math.max(x.van, Reunie.opgericht()) });
-      return `<a href="deelnemers.html?${q}">${E(label)} (${x.van})</a>`;
-    });
-    $('samen').innerHTML = links.length ? 'Wie was er tegelijk met jou: ' + links.join(' · ') : '';
     ikNu = ik; betaalInfo = await betalen;
     toonErbij();
     $('inhoud').hidden = false;

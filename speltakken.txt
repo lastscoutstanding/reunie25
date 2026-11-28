@@ -5,7 +5,7 @@
 # De laatste speltak met een leeftijd loopt door tot nu ("heden").
 #
 # Iedere speltak verschijnt twee keer op het inschrijfformulier:
-# bij "Als jeugdlid" (jaren berekend uit het geboortejaar)
+# bij "Als lid, nu of vroeger" (jaren berekend uit het geboortejaar)
 # en bij "Als leiding" (jaren zelf invullen).
 #
 # Een regel zonder "= leeftijd" is een rol zonder speltak, zoals bestuur.

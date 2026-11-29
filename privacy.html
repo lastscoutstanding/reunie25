@@ -34,6 +34,17 @@
       <li><b>Supabase</b> bewaart de inschrijvingen, verhalen, foto's, berichten, hartjes en het overleg van het comité op servers in Ierland (Europese Unie).</li>
       <li><b>Resend</b> verstuurt de mails met je inlogcode.</li>
     </ul>
+    <h2 id="veilig" style="scroll-margin-top:80px">Hoe veilig is het?</h2>
+    <p>We bewaren zo weinig mogelijk: geen adres, geen telefoonnummer, geen wachtwoord en geen betaalgegevens, en van je geboortedatum alleen het jaar.</p>
+    <ul>
+      <li><b>Alleen wat mag:</b> de database laat iedereen alleen zien wat voor hem bedoeld is. Bezoekers zien alleen wat jij hebt aangevinkt, deelnemers ook de verhalen, foto's en berichten bij het Kampvuur. Je e-mailadres ziet alleen het comité.</li>
+      <li><b>Inloggen zonder wachtwoord:</b> je krijgt elke keer een nieuwe code per mail, dus er is geen wachtwoord dat kan uitlekken. Wel kan iemand die in jouw mailbox kan ook bij jouw inschrijving.</li>
+      <li><b>Foto's afgeschermd:</b> foto's staan niet openbaar online. De site maakt voor elke foto een link die maar een uur werkt, alleen voor wie ingelogd is.</li>
+      <li><b>Geen verborgen gegevens in foto's:</b> een foto bevat vaak meer dan je ziet, zoals de plek waar hij is gemaakt, de datum en het toestel. Dat haalt je eigen browser eruit voordat de foto wordt verstuurd, ook bij profielfoto's.</li>
+      <li><b>Versleuteld:</b> het verkeer tussen jou en de site is versleuteld (https), en Supabase versleutelt de opgeslagen gegevens.</li>
+      <li><b>Supabase en Resend</b> zijn Amerikaanse bedrijven. Je gegevens staan op servers in de Europese Unie (Ierland).</li>
+    </ul>
+
     <p>De site gebruikt geen cookies en geen tracking. Je browser onthoudt alleen of je bent ingelogd, en wanneer je Kletsen voor het laatst opende (voor het gele getal bij nieuwe berichten).</p>
 
     <h2>Hoe lang</h2>
@@ -49,12 +60,16 @@
     <h2>Contact</h2>
     <p>Reüniecomité Scouting Brandevoort<br>Blokhut de Brandnetel<br>Brandevoort 13-A<br>5706 KA Helmond<br><a href="mailto:reunie@scoutingbrandevoort.nl">reunie@scoutingbrandevoort.nl</a></p>
 
-    <p class="muted" style="font-size:14px">Laatst bijgewerkt: 21 november 2026.</p>
+    <p class="muted" style="font-size:14px">Laatst bijgewerkt: 29 november 2026.</p>
   </div>
 </main>
 <footer id="voet"></footer>
 <script src="reunie.js"></script>
 <script src="data.js"></script>
 <script src="nav.js"></script>
+<script>
+  // nav.js inserts the header after the browser jumped to #veilig, so jump again.
+  if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+</script>
 </body>
 </html>

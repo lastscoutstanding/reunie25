@@ -121,6 +121,7 @@ Bij veel aanmeldingen op één dag (aankondiging): na 100 mails krijgen mensen p
 | --- | --- |
 | tabel `deelnemers` | één rij per persoon, gekoppeld aan de login; alleen eigen rij lezen/wijzigen/verwijderen (row level security). Comité leest alle rijen. Kolom `betaald_op`: datum waarop het comité de betaling zag, alleen te wijzigen door het comité. Kolom `erbij` (`ja`/`misschien`/`nee`) met `erbij_sinds`: de deelnemer en het comité passen hem aan |
 | tabel `beheerders` | comité: `email`, `rol` (`beheerder` of `hoofdbeheerder`), `toegevoegd_door`, `toegevoegd_op`. Niet direct leesbaar via de site. Gewone beheerders voegt een hoofdbeheerder toe op Beheer → Comité. Hoofdbeheerders alleen in de SQL Editor: `insert into public.beheerders (email, rol) values ('naam@example.com', 'hoofdbeheerder') on conflict (email) do update set rol = 'hoofdbeheerder';` |
+| tabel `geparkeerd` | inschrijvingen die het comité even heeft geparkeerd (`deelnemer`, `reden`, `door`, `op`). Zolang iemand erin staat: niet in `publieke_deelnemers()`, `aantal_deelnemers()` en `aantal_erbij()`, en `mag_verhalen()` geeft false (geen Kampvuur, geen profielfoto's). Eigen inschrijving lezen en aanpassen blijft mogen. Vrijgeven = rij weg |
 | tabel `geblokkeerd` | adressen die het comité verwijderde en blokkeerde (`email`, `reden`, `door`, `op`). Zo'n adres krijgt geen code meer bij inschrijven en de trigger weigert een nieuwe rij. Deblokkeren op Beheer → Comité |
 | tabel `verhalen` | verhalen bij het Kampvuur (vroeger Herinneringen); alleen eigen verhalen direct leesbaar, de rest via functies. Status `nieuw` → comité plaatst of wijst af; `gemeld` = verborgen na een melding |
 | tabel `fotos` + bucket `fotos` (Storage) | foto's bij het Kampvuur. Bucket is privé, alleen JPEG tot 1 MB; regels op `storage.objects`: uploaden in je eigen map, bekijken als `foto_zichtbaar()`, verwijderen eigen map of comité. Max. 30 per persoon. Verbruik: Storage in het dashboard, of de tegel op Beheer → Te beoordelen |
@@ -133,6 +134,7 @@ Bij veel aanmeldingen op één dag (aankondiging): na 100 mails krijgen mensen p
 | `is_beheerder()` | bepaalt of iemand de pagina Beheer en de link in het menu krijgt |
 | `mijn_rol()`, `is_hoofdbeheerder()` | rol van wie ingelogd is; hoofdbeheerders zien op Beheer → Comité de knoppen toevoegen/weghalen |
 | `comite()`, `comite_toevoegen()`, `comite_weghalen()` | comitélijst (alleen comité) en gewone beheerders toevoegen/weghalen (alleen hoofdbeheerders) |
+| `parkeer()`, `geef_vrij()`, `geparkeerden()` | comité: inschrijving parkeren (met optionele reden), vrijgeven, en de lijst met reden. Niet jezelf, geen comité-adressen |
 | `verwijder_deelnemer()` | comité: inschrijving + login wissen, eventueel adres blokkeren. Niet voor jezelf; comité-adressen niet blokkeren |
 | `geblokkeerde()`, `deblokkeer()`, `is_geblokkeerd_adres()` | lijst en deblokkeren (comité); de laatste gebruikt het inschrijfformulier en verraadt alleen óf een adres geblokkeerd is |
 | `verhalen_lijst()`, `aantal_verhalen()`, `mag_verhalen()`, `meld_verhaal()` | Herinneringen: geplaatste + eigen verhalen voor deelnemers, aantal voor bezoekers, melden |
@@ -158,7 +160,7 @@ Bij veel aanmeldingen op één dag (aankondiging): na 100 mails krijgen mensen p
 | Koppeling met Supabase | alleen `data.js`. `SUPABASE_KEY` leeg maken = terug naar demomodus (alles in de browser, code `123456`) |
 | Inhoud die je zelf bijhoudt | `programma.txt`, `vragen.txt`, `speltakken.txt`, `betalen.txt` (uitleg bovenin elk bestand) |
 | Betalen | `betalen.txt`: bedrag, betaallink, IBAN. Leeg = geen betaalblok. Verlopen link: nieuwe erin zetten. Het comité vinkt betalingen af op `beheer.html` |
-| Beheer | `beheer.html`: tabblad Inschrijvingen (zoeken, filter incl. "Nieuw deze week", details, verwijderen/blokkeren, CSV, adressen kopiëren, betaald afvinken) en tabblad Comité (`#comite`: lijst, toevoegen/weghalen, geblokkeerde adressen, "Wie mag wat?"). Alleen voor adressen in `beheerders` |
+| Beheer | `beheer.html`: tabblad Inschrijvingen (zoeken, filter incl. "Nieuw deze week", details, parkeren/vrijgeven, verwijderen/blokkeren (alleen bij geparkeerd), CSV, adressen kopiëren, betaald afvinken) en tabblad Comité (`#comite`: lijst, toevoegen/weghalen, geblokkeerde adressen, "Wie mag wat?"). Alleen voor adressen in `beheerders` |
 | Privacyverklaring | `privacy.html`: contact Reüniecomité, Blokhut de Brandnetel, Brandevoort 13-A, 5706 KA Helmond, reunie@scoutingbrandevoort.nl |
 | Lokaal testen | in de repo: `python3 -m http.server 8000`, dan `http://localhost:8000/` (let op: praat met de echte database) |
 | Projectcontext voor Claude | `.claude/CLAUDE.md` |
@@ -170,7 +172,7 @@ Bij veel aanmeldingen op één dag (aankondiging): na 100 mails krijgen mensen p
 - [x] Rate limit mails in Supabase opgehoogd naar 100 per uur.
 - [ ] Aankondiging eventueel spreiden vanwege max. 100 mails per dag bij Resend.
 - [ ] Overige comité-adressen toevoegen via Beheer → Comité (Bas staat erin).
-- [ ] Bij het wissen na de reünie ook de tabellen `beheerders`, `geblokkeerd`, `verhalen`, `fotos` en `reacties` leegmaken, en de bucket `fotos` legen (Storage → fotos → alles selecteren → Delete).
+- [ ] Bij het wissen na de reünie ook de tabellen `beheerders`, `geblokkeerd`, `geparkeerd`, `verhalen`, `fotos` en `reacties` leegmaken, en de bucket `fotos` legen (Storage → fotos → alles selecteren → Delete).
 - [ ] Opslag van de foto's in de gaten houden (gratis: 1 GB).
 - [ ] GitHub-token vernieuwen vóór ongeveer 30 december 2026.
 - [x] Keep-alive tegen het pauzeren van Supabase (GitHub Action, 20 nov 2026).
@@ -199,3 +201,4 @@ Bij veel aanmeldingen op één dag (aankondiging): na 100 mails krijgen mensen p
 | 22 nov 2026 | Oude speltaknamen ("Heette toen"): `takken` kan per speltak een `naam` hebben, max. 30 tekens (functie `takken_namen_ok()`, constraint `takken_namen_kort`). Schema opnieuw gedraaid ✅ |
 | 26 nov 2026 | Verhuisd naar de repo `reunie25` op https://reunie.scoutingbrandevoort.nl: DNS-records bij de scouting (Threvon), domein geverifieerd, Enforce HTTPS, oude links sturen door, keep-alive alleen nog hier, Supabase Site URL aangepast, testrecord bij Webreus weg |
 | 26 nov 2026 | Herinneringen heet nu Kampvuur (`kampvuur.html`, oude adres stuurt door), met Kletsen: tabel `reacties` en functies, `aantal_te_beoordelen()` en `nieuw_voor_mij()` tellen gemelde berichten mee; privacyverklaring aangevuld. Schema opnieuw gedraaid ✅ (live: `aantal_reacties` geeft 0, `reacties_lijst` geweigerd voor bezoekers) |
+| 29 nov 2026 | Parkeren op Beheer: tabel `geparkeerd`, functies `parkeer()`, `geef_vrij()`, `geparkeerden()`; `mag_verhalen()`, `publieke_deelnemers()`, `aantal_deelnemers()`, `aantal_erbij()` en de trigger `profielfotos_stempel` slaan geparkeerden over. Schema nog draaien |

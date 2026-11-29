@@ -73,6 +73,17 @@ create table if not exists public.geblokkeerd (
   op    date not null default current_date
 );
 
+-- Registrations the comité parked for a while (something to check). While parked, someone is
+-- not on the site, not counted, and cannot read or share anything at the Kampvuur, but stays
+-- logged in and can still change their own registration. Releasing = deleting the row.
+-- No policies: the reason is only for the comité (via geparkeerden()).
+create table if not exists public.geparkeerd (
+  deelnemer uuid primary key references public.deelnemers (id) on delete cascade,
+  reden     text check (char_length(reden) <= 200),
+  door      text,                    -- who parked it
+  op        date not null default current_date
+);
+
 -- Stories (Herinneringen). Visible to participants once the comité placed them.
 -- status: nieuw (waiting), geplaatst, afgewezen (with toelichting), gemeld (hidden after a report).
 create table if not exists public.verhalen (
@@ -95,6 +106,7 @@ create table if not exists public.verhalen (
 alter table public.deelnemers enable row level security;
 alter table public.beheerders enable row level security;
 alter table public.geblokkeerd enable row level security;
+alter table public.geparkeerd enable row level security;
 alter table public.verhalen enable row level security;
 
 -- ---------------------------------------------------------------- helpers
@@ -195,11 +207,13 @@ as $$
   select coalesce((select nullif(trim(voornaam), '') from deelnemers where id = auth.uid()), auth.jwt() ->> 'email');
 $$;
 
--- Registered for the reunion, or on the comité: may read and share stories.
+-- Registered for the reunion (and not parked), or on the comité: may read and share stories.
 create or replace function public.mag_verhalen()
 returns boolean
 language sql stable security definer set search_path = public
-as $$ select exists (select 1 from deelnemers where id = auth.uid()) or public.is_beheerder(); $$;
+as $$ select exists (select 1 from deelnemers d where d.id = auth.uid()
+                       and not exists (select 1 from geparkeerd g where g.deelnemer = d.id))
+          or public.is_beheerder(); $$;
 
 -- ---------------------------------------------------------------- row level security
 
@@ -261,8 +275,9 @@ begin
          case when kijk then (select p.pad from profielfotos p where p.auteur = d.id and p.soort = 'nu'
                                 and p.status = 'zichtbaar' order by p.aangemaakt desc limit 1) end
   from deelnemers d
-  where d.toon_voornaam or (d.toon_achternaam and d.achternaam <> '') or (d.toon_bijnaam and d.bijnaam <> '') or d.toon_leeftijd
-     or (d.toon_takken and jsonb_array_length(d.takken) > 0)
+  where (d.toon_voornaam or (d.toon_achternaam and d.achternaam <> '') or (d.toon_bijnaam and d.bijnaam <> '') or d.toon_leeftijd
+     or (d.toon_takken and jsonb_array_length(d.takken) > 0))
+    and not exists (select 1 from geparkeerd g where g.deelnemer = d.id)
   order by d.aangemaakt;
 end;
 $$;
@@ -270,14 +285,15 @@ $$;
 create or replace function public.aantal_deelnemers()
 returns int
 language sql stable security definer set search_path = public
-as $$ select count(*)::int from deelnemers; $$;
+as $$ select count(*)::int from deelnemers d where not exists (select 1 from geparkeerd g where g.deelnemer = d.id); $$;
 
 -- How many said ja, misschien and nee, e.g. {"ja": 42, "misschien": 11, "nee": 6}.
 -- Totals only: who chose what is for the participant and the comité.
 create or replace function public.aantal_erbij()
 returns jsonb
 language sql stable security definer set search_path = public
-as $$ select coalesce(jsonb_object_agg(erbij, n), '{}') from (select erbij, count(*)::int n from deelnemers group by erbij) t; $$;
+as $$ select coalesce(jsonb_object_agg(erbij, n), '{}') from (select erbij, count(*)::int n from deelnemers d
+                    where not exists (select 1 from geparkeerd g where g.deelnemer = d.id) group by erbij) t; $$;
 
 -- Unsubscribe: removes the login itself; the deelnemers row goes with it (on delete cascade).
 create or replace function public.verwijder_mij()
@@ -406,6 +422,50 @@ begin
 end;
 $$;
 
+-- Comité: park a registration (see table geparkeerd). Not yourself, not a comité address.
+-- Parking again only updates the reason.
+create or replace function public.parkeer(deelnemer uuid, waarom text default null)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+declare
+  adres text;
+begin
+  if not is_beheerder() then raise exception 'alleen voor het comité' using errcode = '42501'; end if;
+  if deelnemer = auth.uid() then raise exception 'zelf_parkeren' using errcode = '22023'; end if;
+  select lower(email) into adres from deelnemers where id = deelnemer;
+  if adres is null then return; end if;
+  if exists (select 1 from beheerders where lower(email) = adres) then raise exception 'comite_parkeren' using errcode = '22023'; end if;
+  insert into geparkeerd (deelnemer, reden, door)
+    values (deelnemer, nullif(trim(waarom), ''),
+            coalesce((select nullif(trim(voornaam), '') from deelnemers where id = auth.uid()), auth.jwt() ->> 'email'))
+    on conflict on constraint geparkeerd_pkey do update set reden = excluded.reden;
+end;
+$$;
+
+-- Comité: release a parked registration; everything works again, no new login needed.
+create or replace function public.geef_vrij(deelnemer uuid)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if not is_beheerder() then raise exception 'alleen voor het comité' using errcode = '42501'; end if;
+  delete from geparkeerd g where g.deelnemer = geef_vrij.deelnemer;
+end;
+$$;
+
+-- Comité: parked registrations with reason, who and since when.
+create or replace function public.geparkeerden()
+returns table (deelnemer uuid, reden text, door text, op date)
+language plpgsql stable security definer set search_path = public
+as $$
+#variable_conflict use_column
+begin
+  if not is_beheerder() then raise exception 'alleen voor het comité' using errcode = '42501'; end if;
+  return query select g.deelnemer, g.reden, g.door, g.op from geparkeerd g;
+end;
+$$;
+
 -- Registration form: a blocked address gets no code. Tells only whether an address is blocked.
 create or replace function public.is_geblokkeerd_adres(adres text)
 returns boolean
@@ -526,6 +586,9 @@ revoke all on function public.verwijder_deelnemer(uuid, boolean, text) from publ
 revoke all on function public.geblokkeerde() from public, anon, authenticated;
 revoke all on function public.deblokkeer(text) from public, anon, authenticated;
 revoke all on function public.is_geblokkeerd_adres(text) from public, anon, authenticated;
+revoke all on function public.parkeer(uuid, text) from public, anon, authenticated;
+revoke all on function public.geef_vrij(uuid) from public, anon, authenticated;
+revoke all on function public.geparkeerden() from public, anon, authenticated;
 revoke all on function public.verhalen_stempel() from public, anon, authenticated;
 revoke all on function public.mijn_naam() from public, anon, authenticated;
 revoke all on function public.mag_verhalen() from public, anon, authenticated;
@@ -551,6 +614,9 @@ grant execute on function public.verwijder_deelnemer(uuid, boolean, text) to aut
 grant execute on function public.geblokkeerde() to authenticated;
 grant execute on function public.deblokkeer(text) to authenticated;
 grant execute on function public.is_geblokkeerd_adres(text) to anon, authenticated;
+grant execute on function public.parkeer(uuid, text) to authenticated;
+grant execute on function public.geef_vrij(uuid) to authenticated;
+grant execute on function public.geparkeerden() to authenticated;
 grant execute on function public.mag_verhalen() to authenticated;
 grant execute on function public.aantal_verhalen() to anon, authenticated;
 grant execute on function public.verhalen_lijst() to authenticated;
@@ -834,7 +900,8 @@ returns trigger
 language plpgsql security definer set search_path = public
 as $$
 begin
-  if not exists (select 1 from deelnemers where id = auth.uid()) then
+  if not exists (select 1 from deelnemers d where d.id = auth.uid()
+                   and not exists (select 1 from geparkeerd g where g.deelnemer = d.id)) then
     raise exception 'alleen voor deelnemers' using errcode = '42501';
   end if;
   if (select count(*) from profielfotos where auteur = auth.uid()) >= 6 then

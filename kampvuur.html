@@ -897,14 +897,15 @@
 
   // ---- start -------------------------------------------------------------------
 
-  function buiten(verhalen, fotos, berichten, ingelogd) {
+  function buiten(verhalen, fotos, berichten, ingelogd, geparkeerd = false) {
     const delen = [verhalen && `${verhalen} ${verhalen === 1 ? 'verhaal' : 'verhalen'}`, fotos && `${fotos} ${fotos === 1 ? 'foto' : "foto's"}`,
       berichten && `${berichten} ${berichten === 1 ? 'bericht' : 'berichten'}`].filter(Boolean);
     $('buiten-kop').textContent = delen.length ? `Al ${delen.length > 1 ? delen.slice(0, -1).join(', ') + ' en ' + delen.at(-1) : delen[0]} rond het kampvuur!` : 'Verhalen, foto\'s en praatjes van vroeger';
     $('buiten-tekst').textContent = ingelogd
       ? 'Het kampvuur is er voor wie meedoet aan de reünie. Maak je inschrijving af om verhalen en foto\'s te bekijken en mee te kletsen.'
       : 'Het kampvuur is er voor wie meedoet aan de reünie. Doe mee of log in om verhalen en foto\'s te bekijken en mee te kletsen.';
-    $('buiten-knoppen').innerHTML = ingelogd ? '<a class="btn" href="inschrijven.html">Inschrijving afmaken</a>'
+    if (geparkeerd) $('buiten-tekst').textContent = 'Het comité kijkt nog even naar je inschrijving. Tot dan is het kampvuur dicht. Je hoort van ons via reunie@scoutingbrandevoort.nl.';
+    $('buiten-knoppen').innerHTML = geparkeerd ? '<a class="btn" href="mijn.html">Mijn inschrijving</a>' : ingelogd ? '<a class="btn" href="inschrijven.html">Inschrijving afmaken</a>'
       : '<a class="btn" href="inschrijven.html">Doe mee</a> <a class="btn ghost" href="inloggen.html">Inloggen</a>';
     $('buiten').hidden = false;
   }
@@ -955,7 +956,9 @@
     try {
       if (!Data.ingelogd() || !await Data.magVerhalen()) {
         const [v, f, r] = await Promise.all([Data.aantalVerhalen().catch(() => 0), Data.aantalFotos().catch(() => 0), Data.aantalReacties().catch(() => 0)]);
-        buiten(v, f, r, Data.ingelogd());
+        // Logged in with a registration but no access: the comité parked it for now.
+        const geparkeerd = Data.ingelogd() && !!(await Data.ik().catch(() => null))?.geparkeerd;
+        buiten(v, f, r, Data.ingelogd(), geparkeerd);
       } else {
         await Promise.all([laad(), laadReacties()]);
         $('binnen').hidden = false; $('slot').hidden = false;

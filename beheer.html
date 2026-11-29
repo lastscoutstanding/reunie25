@@ -34,7 +34,7 @@
         <tbody id="rijen"></tbody>
       </table>
     </div>
-    <p class="muted" style="font-size:14px">Klik op een naam voor alle gegevens, ook wat iemand niet op "Wie doen er mee?" laat zien, en om iemand te verwijderen. E-mailadressen zijn alleen voor berichten van het comité. "Nieuw" = ingeschreven in de afgelopen 7 dagen. Klik op een tegel om de lijst daarop te filteren (nog een keer klikken toont iedereen); zoeken en "Nieuw deze week" werken daar bovenop. Kopiëren en de CSV gebruiken de rijen die je ziet. "Al langer dan een week ja" telt vanaf wanneer iemand "ja" koos: handig voor een betaalherinnering.<br>
+    <p class="muted" style="font-size:14px">Klik op een naam voor alle gegevens, ook wat iemand niet op "Wie doen er mee?" laat zien, en om iemand te parkeren. Geparkeerd = even niet op de site en geen toegang tot het Kampvuur, bijvoorbeeld als je iets wilt nagaan; vrijgeven werkt meteen. Verwijderen (en blokkeren) kan pas als iemand geparkeerd is. E-mailadressen zijn alleen voor berichten van het comité. "Nieuw" = ingeschreven in de afgelopen 7 dagen. Klik op een tegel om de lijst daarop te filteren (nog een keer klikken toont iedereen); zoeken en "Nieuw deze week" werken daar bovenop. Kopiëren en de CSV gebruiken de rijen die je ziet. "Al langer dan een week ja" telt vanaf wanneer iemand "ja" koos: handig voor een betaalherinnering.<br>
       Een andere keuze bij "Erbij?" en een vinkje bij "Betaald" worden meteen opgeslagen. "Sinds" = wanneer de keuze voor het laatst veranderde. Het betaalvinkje staat alleen bij "ja" (en bij wie al betaald heeft). De deelnemer ziet beide op Mijn inschrijving; anderen zien alleen de aantallen.</p>
   </div>
 
@@ -85,7 +85,7 @@
     </form>
 
     <h2 style="margin-top:28px">Geblokkeerde adressen</h2>
-    <p class="muted" style="font-size:14px;margin-top:-6px">Deze adressen kunnen zich niet opnieuw inschrijven. Blokkeren gaat via Verwijderen bij een inschrijving.</p>
+    <p class="muted" style="font-size:14px;margin-top:-6px">Deze adressen kunnen zich niet opnieuw inschrijven. Blokkeren gaat via Verwijderen bij een geparkeerde inschrijving.</p>
     <div class="scroll">
       <table class="lijst">
         <thead><tr><th>E-mail</th><th>Reden</th><th>Geblokkeerd</th><th></th></tr></thead>
@@ -101,7 +101,8 @@
           <tr><td>Programma, vragen en "Wie doen er mee?" bekijken</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td></tr>
           <tr><td>Eigen inschrijving aanpassen of uitschrijven</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td></tr>
           <tr><td>Alle inschrijvingen met e-mail, CSV, adressen kopiëren</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
-          <tr><td>Inschrijving verwijderen, adres blokkeren of deblokkeren</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
+          <tr><td>Inschrijving parkeren of vrijgeven</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
+          <tr><td>Geparkeerde inschrijving verwijderen, adres blokkeren of deblokkeren</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
           <tr><td>Verhalen bij het Kampvuur lezen en delen</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td></tr>
           <tr><td>Kletsen: berichten en reacties plaatsen, eigen bericht verwijderen, een bericht melden</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td></tr>
           <tr><td>Kletsen: elk bericht weghalen, of na een melding weer tonen</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
@@ -120,6 +121,18 @@
   </div>
 </main>
 
+<dialog id="pdlg" class="card dialoog">
+  <form method="dialog" id="pdlg-form">
+    <h3 id="pdlg-titel" style="margin:0 0 8px"></h3>
+    <p id="pdlg-tekst" style="margin:0 0 10px"></p>
+    <label><span>Waarom? <span class="muted" style="font-weight:400">(optioneel, alleen voor het comité)</span></span><input id="pdlg-reden" maxlength="200" autocomplete="off"></label>
+    <p class="err" id="pdlg-fout" hidden></p>
+    <div class="acties">
+      <button class="btn ghost" value="nee" type="submit" formnovalidate>Annuleren</button>
+      <button class="btn parkeer" value="ja" type="submit" id="pdlg-ok">Parkeren</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="dlg" class="card dialoog">
   <form method="dialog" id="dlg-form">
     <h3 id="dlg-titel" style="margin:0 0 8px"></h3>
@@ -174,7 +187,10 @@
       Geboren in ${r.geboortejaar} (${Reunie.leeftijd(r.geboortejaar)} bij het jubileum in ${Reunie.jubileum()})<br>
       ${r.takken.length ? r.takken.map(t => E(takTekst(t))).join(' · ') : '<span class="muted">geen speltakken ingevuld</span>'}<br>
       <span class="muted">Op "Wie doen er mee?": ${toont.length ? toont.join(', ') : 'niets'}</span>
-      <div class="acties" style="align-items:center">${Overleg.knop('deelnemer', r.id, volNaam(r), 'Overleg')}<button class="btn danger" type="button" data-verwijder="${E(r.id)}">Verwijderen…</button></div>
+      ${r.geparkeerd ? `<p class="geparkeerd-noot">Geparkeerd sinds ${datum(r.geparkeerd.op)}${r.geparkeerd.door ? ` door ${E(r.geparkeerd.door)}` : ''}${r.geparkeerd.reden ? `: “${E(r.geparkeerd.reden)}”` : ''}. Staat niet op de site en kan niets bij het Kampvuur.</p>` : ''}
+      <div class="acties" style="align-items:center">${Overleg.knop('deelnemer', r.id, volNaam(r), 'Overleg')}${r.geparkeerd
+        ? `<button class="btn" type="button" data-vrij="${E(r.id)}">Vrijgeven</button><button class="btn danger" type="button" data-verwijder="${E(r.id)}">Verwijderen…</button>`
+        : `<button class="btn parkeer" type="button" data-parkeer="${E(r.id)}">Parkeren…</button>`}</div>
     </td></tr>`;
   }
 
@@ -196,6 +212,7 @@
     ['betaald', 'Betaald', r => !!r.betaald],
     ['open', 'Ja, nog niet betaald', r => r.erbij === 'ja' && !r.betaald],
     ['terug', 'Betaald, niet (meer) ja', r => !!r.betaald && r.erbij !== 'ja'],
+    ['geparkeerd', 'Geparkeerd', r => !!r.geparkeerd],
   ];
   let tegel = 'alle', alleenLanger = false;
   const filters = () => ({ q: $('zoek').value.trim().toLowerCase(), tegel, langer: tegel === 'open' && alleenLanger, nieuw: $('f-nieuw').checked });
@@ -212,7 +229,7 @@
     const rijen = gefilterd();
     $('telling').innerHTML = f.q || f.tegel !== 'alle' || f.nieuw ? `<b>${rijen.length}</b> van de ${lijst.length} gevonden` : '';
     $('rijen').innerHTML = rijen.map(r => `<tr>
-        <td><button class="linkbtn" data-id="${E(r.id)}" aria-expanded="${open.has(r.id)}">${E(volNaam(r))}</button>${isNieuw(r) ? ' <span class="pill nieuw">nieuw</span>' : ''}<br><small class="muted mail">${E(r.email).replace('@', '@<wbr>')}</small><small class="muted klein-sinds"><span class="kort"> · </span>ingeschreven ${datumKort(r.sinds)}</small></td>
+        <td><button class="linkbtn" data-id="${E(r.id)}" aria-expanded="${open.has(r.id)}">${E(volNaam(r))}</button>${isNieuw(r) ? ' <span class="pill nieuw">nieuw</span>' : ''}${r.geparkeerd ? ' <span class="pill geparkeerd">geparkeerd</span>' : ''}<br><small class="muted mail">${E(r.email).replace('@', '@<wbr>')}</small><small class="muted klein-sinds"><span class="kort"> · </span>ingeschreven ${datumKort(r.sinds)}</small></td>
         <td class="kol-sinds">${datum(r.sinds)}</td>
         <td><select class="erbij-kies" data-erbij="${E(r.id)}" aria-label="Erbij? ${E(volNaam(r))}">${Object.entries(ERBIJ).map(([k, t]) => `<option value="${k}"${r.erbij === k ? ' selected' : ''}>${t}</option>`).join('')}</select>
           <br class="lang"><small class="muted"> sinds ${datumKort(r.erbij_sinds)}</small></td>
@@ -226,11 +243,16 @@
   function tegels() {
     const aantal = t => lijst.filter(t[2]).length;
     // The refund tile only shows up when it has someone in it (or is still selected).
-    if (tegel === 'terug' && !aantal(TEGELS[6])) tegel = 'alle';
+    // The refund and parked tiles only show up when they have someone in them.
+    const alleenMetIemand = ['terug', 'geparkeerd'];
+    if (alleenMetIemand.includes(tegel) && !aantal(TEGELS.find(t => t[0] === tegel))) tegel = 'alle';
     const knop = (t, label, waarde, extra = '') => `<button type="button" data-tegel="${t[0]}" class="${extra}${tegel === t[0] ? ' on' : ''}" aria-pressed="${tegel === t[0]}"><span>${label}</span><strong>${waarde}</strong></button>`;
     const betaald = aantal(TEGELS[4]);
-    $('tegels').innerHTML = TEGELS.filter(t => t[0] !== 'terug' || aantal(t)).map(t => knop(t, t[1], aantal(t), t[0] === 'terug' ? 'let-op' : '')).join('')
-      + (betalen ? knop(TEGELS[4], `Ontvangen (± ${Reunie.euro(betalen.bedrag)} p.p.)`, Reunie.euro(betaald * betalen.bedrag)) : '');
+    const tegelLijst = TEGELS.filter(t => !alleenMetIemand.includes(t[0]) || aantal(t));
+    const gewoon = t => t[0] !== 'geparkeerd';
+    $('tegels').innerHTML = tegelLijst.filter(gewoon).map(t => knop(t, t[1], aantal(t), t[0] === 'terug' ? 'let-op' : '')).join('')
+      + (betalen ? knop(TEGELS[4], `Ontvangen (± ${Reunie.euro(betalen.bedrag)} p.p.)`, Reunie.euro(betaald * betalen.bedrag)) : '')
+      + tegelLijst.filter(t => !gewoon(t)).map(t => knop(t, t[1], aantal(t), 'let-op')).join('');
     const open = lijst.filter(TEGELS[5][2]), langer = open.filter(langerJa).length;
     $('subfilter').hidden = tegel !== 'open';
     $('subfilter').innerHTML = `Ja, nog niet betaald: <span class="seg">
@@ -332,6 +354,42 @@
       tegels(); toon();
     } catch (err) { $('dlg-fout').textContent = err.message; $('dlg-fout').hidden = false; }
     $('dlg-ok').disabled = false;
+  });
+
+  // ---- park and release a registration ------------------------------------
+  // Parking comes first (it can be undone); removing is only offered for parked registrations.
+
+  let teParkeren = null;
+  $('rijen').addEventListener('click', e => {
+    const id = e.target.closest('button[data-parkeer]')?.dataset.parkeer;
+    if (!id) return;
+    teParkeren = lijst.find(x => x.id === id);
+    const n = teParkeren.voornaam || volNaam(teParkeren);
+    $('pdlg-titel').textContent = `${volNaam(teParkeren)} parkeren?`;
+    $('pdlg-tekst').textContent = `${n} staat dan niet meer op de site, telt niet mee en kan niets lezen of delen bij het Kampvuur, tot iemand van het comité de inschrijving vrijgeeft. De gegevens blijven bewaard. ${n} kan nog wel inloggen om de inschrijving aan te vullen; vrijgeven werkt meteen, opnieuw inloggen hoeft niet.`;
+    $('pdlg-reden').value = ''; $('pdlg-fout').hidden = true;
+    $('pdlg').showModal();
+  });
+  $('pdlg-form').addEventListener('submit', async e => {
+    if (e.submitter?.value !== 'ja') return;          // Annuleren closes the dialog
+    e.preventDefault();
+    $('pdlg-ok').disabled = true; $('pdlg-fout').hidden = true;
+    try {
+      teParkeren.geparkeerd = await Data.parkeer(teParkeren.id, $('pdlg-reden').value)
+        || { reden: $('pdlg-reden').value.trim() || null, door: null, op: new Date().toLocaleDateString('sv') };
+      $('pdlg').close();
+      tegels(); toon();
+    } catch (err) { $('pdlg-fout').textContent = err.message; $('pdlg-fout').hidden = false; }
+    $('pdlg-ok').disabled = false;
+  });
+  $('rijen').addEventListener('click', async e => {
+    const b = e.target.closest('button[data-vrij]');
+    if (!b) return;
+    const r = lijst.find(x => x.id === b.dataset.vrij);
+    b.disabled = true;
+    try { await Data.geefVrij(r.id); r.geparkeerd = null; }
+    catch (err) { alert('Vrijgeven lukte niet: ' + err.message); }
+    tegels(); toon();
   });
 
   // ---- tab Comité --------------------------------------------------------

@@ -173,6 +173,14 @@ table.ov { border-collapse: collapse; font-size: 14px; min-width: 100%; }
 }
 
 /* comité page (beheer) */
+.pill.geparkeerd { background: #fdf0c2; color: #6b4e00; }
+.btn.parkeer { background: transparent; color: #8a6400; border: 1px solid #c99a1c; }
+.geparkeerd-noot { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: #fdf0c2; color: #6b4e00; font-size: 14px; }
+.mijn-geparkeerd { border-left: 4px solid var(--accent); }
+@media (prefers-color-scheme: dark) {
+  .pill.geparkeerd, .geparkeerd-noot { background: #4a3a08; color: #f6d77a; }
+  .btn.parkeer { color: #f6d77a; border-color: #b8901f; }
+}
 .tegels { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 8px 0 4px; }
 .tegels div { background: var(--chip); border-radius: 12px; padding: 10px 14px; }
 .tegels span { display: block; font-size: 13px; color: var(--muted); }

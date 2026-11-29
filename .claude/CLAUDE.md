@@ -3,7 +3,7 @@
 Site voor de reünie van 25 jaar Scouting Brandevoort (Helmond), beheerd door Bas. De site staat in de root van deze repo.
 Repo: github.com/lastscoutstanding/reunie25, gehost op GitHub Pages op https://reunie.scoutingbrandevoort.nl (via `CNAME`).
 Afgesplitst uit `lastscoutstanding.com/reunie25/` met de geschiedenis erbij (22 november 2026).
-Stand: 29 november 2026 (na de verhuizing; Kampvuur met Kletsen gebouwd; teksten speltakkenblok; zoeken op periode; geboortejaar uit een datum).
+Stand: 29 november 2026 (na de verhuizing; Kampvuur met Kletsen gebouwd; teksten speltakkenblok; zoeken op periode; geboortejaar uit een datum; privacy "Hoe veilig is het?"; parkeren op Beheer).
 
 ## Verhuisd (26 november 2026)
 
@@ -34,11 +34,11 @@ Vanilla HTML/CSS/JS, geen build-stap. Alleen relatieve paden, zodat de site op e
 | `herinneringen.html` | Doorstuurpagina naar `kampvuur.html` (met `#…`), voor oude links |
 | `programma.html` + `programma.txt` | Programma (`tijd | omschrijving`, andere regels = alinea) |
 | `vragen.html` + `vragen.txt` | FAQ (`V:` / `A:`); `{bedrag}` = bedrag uit `betalen.txt`, e-mailadressen worden links |
-| `beheer.html` | Comité. Tabblad Inschrijvingen: tegels zijn het filter (één tegel tegelijk, nog een keer klikken = iedereen; tegel "Betaald, niet (meer) ja" alleen als die er zijn; onder "Ja, nog niet betaald" de keuze "al langer dan een week ja", geteld vanaf `erbij_sinds`, voor een betaalherinnering), daarbij zoeken en "Nieuw deze week" (27 november 2026, na mockup; de keuzelijsten zijn weg). Op telefoon (< 600 px) is elke rij een blokje: naam, e-mail · ingeschreven, dan Erbij? en Betaald naast elkaar, datums zonder jaar (tabel `.inschr`, 27 november 2026, na mockup). Kolom "Erbij?" met keuzelijst + "sinds", details, verwijderen (+ blokkeren, `<dialog>`), CSV, adressen kopiëren, betaald afvinken. Tabblad Te beoordelen (`#beoordelen`): gemelde berichten bij Kletsen (weer tonen / weghalen), foto's per inzending (plaatsen / afwijzen met toelichting, "Alle N plaatsen"), opslaggebruik, en nieuwe/aangepaste en gemelde verhalen plaatsen, afwijzen (met opmerking), aanpassen, verwijderen. Tabblad Overleg (`#overleg`, `#overleg-<id>`): comité-chat, zie "Overleg". Tabblad Comité (`#comite`): lijst, hoofdbeheerder voegt beheerders toe/haalt weg, geblokkeerde adressen (deblokkeren), tabel "Wie mag wat?". Link "Beheer" alleen voor beheerders (`Data.beheerder()`, rol via `Data.rol()`) |
+| `beheer.html` | Comité. Tabblad Inschrijvingen: tegels zijn het filter (één tegel tegelijk, nog een keer klikken = iedereen; tegel "Betaald, niet (meer) ja" alleen als die er zijn; onder "Ja, nog niet betaald" de keuze "al langer dan een week ja", geteld vanaf `erbij_sinds`, voor een betaalherinnering), daarbij zoeken en "Nieuw deze week" (27 november 2026, na mockup; de keuzelijsten zijn weg). Op telefoon (< 600 px) is elke rij een blokje: naam, e-mail · ingeschreven, dan Erbij? en Betaald naast elkaar, datums zonder jaar (tabel `.inschr`, 27 november 2026, na mockup). Kolom "Erbij?" met keuzelijst + "sinds", details, parkeren (zie "Parkeren"), vrijgeven en pas dan verwijderen (+ blokkeren, `<dialog>`), CSV, adressen kopiëren, betaald afvinken. Tabblad Te beoordelen (`#beoordelen`): gemelde berichten bij Kletsen (weer tonen / weghalen), foto's per inzending (plaatsen / afwijzen met toelichting, "Alle N plaatsen"), opslaggebruik, en nieuwe/aangepaste en gemelde verhalen plaatsen, afwijzen (met opmerking), aanpassen, verwijderen. Tabblad Overleg (`#overleg`, `#overleg-<id>`): comité-chat, zie "Overleg". Tabblad Comité (`#comite`): lijst, hoofdbeheerder voegt beheerders toe/haalt weg, geblokkeerde adressen (deblokkeren), tabel "Wie mag wat?". Link "Beheer" alleen voor beheerders (`Data.beheerder()`, rol via `Data.rol()`) |
 | `reunie.ics` | Agendabestand (14:00–19:00, Europe/Amsterdam); `Reunie.agenda()` maakt de links "Zet in je agenda" + Google Agenda (home, programma, mijn). Bevat het volledige adres van de site |
 | `betalen.txt` | Bedrag, betaallink, IBAN voor het betaalblok op `mijn.html`; leeg = geen blok |
 | `over.html` | "Over deze site" (link in de footer): gemaakt door Peter (“Peter Limonade”) en Claude samen; tijdens gebruik kijkt geen AI mee |
-| `privacy.html` | Privacyverklaring (noemt Supabase en Resend, wissen uiterlijk 23 augustus 2027) |
+| `privacy.html` | Privacyverklaring (noemt Supabase en Resend, wissen uiterlijk 23 augustus 2027). Blok "Hoe veilig is het?" (`#veilig`, 29 november 2026), waar `vragen.txt` met `{privacy}` naar linkt |
 | `speltakken.txt` | Speltakken met instapleeftijd, `opgericht = 2001`; regel zonder leeftijd = rol zonder speltak (Bestuur / vrijwilliger); oude namen achter een `\|` (zie "Oude speltaknamen") |
 | `reunie.js` | Gedeeld: speltakken.txt inlezen, jaren berekenen, persoonskaartje, `esc()`, jaarvelden-pijltjes |
 | `data.js` | Datalaag: de enige plek die met opslag praat. `SUPABASE_KEY` leeg = DEMO (localStorage), ingevuld = Supabase via `fetch` (geen bibliotheek) |
@@ -70,6 +70,13 @@ Vanilla HTML/CSS/JS, geen build-stap. Alleen relatieve paden, zodat de site op e
 - Inlogflow: inschrijven → formulier in sessionStorage → code → pas dan opslaan. E-mailadres nooit in de URL.
 - DEMO: inlogcode `123456`, 20 verzonnen voorbeelddeelnemers, inschrijvingen in localStorage (`reunie25.demo`, sessie `reunie25.sessie`). Ingelogd = beheerder; betalingen in `reunie25.demo.betaald`.
 - Betalen (19 november 2026): vaste betaallink van de bank, geen betaalprovider. Het comité vinkt betalingen af op `beheer.html` (`zet_betaald()`, kolom `betaald_op`); de trigger voorkomt dat een deelnemer zichzelf op betaald zet. Lokaal testen in DEMO: `SUPABASE_KEY` tijdelijk leeg maken, niet committen.
+
+## Parkeren (gebouwd 29 november 2026, na mockup)
+
+- Voor als het comité iets moet nagaan of een inschrijving niet duidelijk is. Elke beheerder mag het. Parkeren is de hoofdoptie; "Verwijderen…" (met blokkeren) staat er pas naast "Vrijgeven" als iemand geparkeerd is (idee van Bas: eerst de omkeerbare stap).
+- Geparkeerd = rij in tabel `geparkeerd` (reden alleen voor het comité, `door`, `op`). Niet op "Wie doen er mee?", niet in de tellers, `mag_verhalen()` false (Kampvuur dicht, geen profielfoto's). Bewust niet uitgelogd: iemand kan inloggen en zijn gegevens aanpassen, en na vrijgeven werkt alles meteen zonder opnieuw in te loggen. Eerder geplaatste verhalen, foto's en berichten blijven staan. Geen mail; het comité mailt zelf.
+- Deelnemer ziet op `mijn.html` "Je inschrijving wordt even nagekeken" en op het Kampvuur een eigen tekst. `Data.ik().geparkeerd` (live: afgeleid van `mag_verhalen`). Beheer: label "geparkeerd", tegel "Geparkeerd" (alleen als er iemand is), noot met reden in de details.
+- DEMO: `reunie25.demo.geparkeerd` (`{ id: {reden, door, op} }`).
 
 ## Periode zoeken en vóór 2001 (gebouwd 28 november 2026, na mockup)
 
@@ -172,7 +179,7 @@ Besloten op 18 en 19 november 2026, na mockups:
 - [x] Menu op telefoon: één veegbare regel in plaats van drie regels (20 november 2026, na mockup).
 - [x] Privacyverklaring af (18 november 2026): contact Reüniecomité, Blokhut de Brandnetel, Brandevoort 13-A, 5706 KA Helmond, reunie@scoutingbrandevoort.nl; alles gewist uiterlijk 23 augustus 2027. Bij de foto's de verklaring aanvullen.
 - [x] Schema opnieuw gedraaid (verwijderen/blokkeren), 19 november 2026.
-- [ ] Gegevens wissen uiterlijk 23 augustus 2027, met de hand (tabellen `deelnemers`, `beheerders`, `geblokkeerd`, `verhalen`, `fotos`, `profielfotos`, `reacties`, `hartjes`, `gesprekken`, `berichten`, `gezien`, de bucket `fotos` en de logins in Supabase). Er wordt niets automatisch gewist.
+- [ ] Gegevens wissen uiterlijk 23 augustus 2027, met de hand (tabellen `deelnemers`, `beheerders`, `geblokkeerd`, `geparkeerd`, `verhalen`, `fotos`, `profielfotos`, `reacties`, `hartjes`, `gesprekken`, `berichten`, `gezien`, de bucket `fotos` en de logins in Supabase). Er wordt niets automatisch gewist.
 - [x] Schema opnieuw gedraaid (overleg + `aantal_te_beoordelen`), 20 november 2026.
 - [x] Schema opnieuw gedraaid (gesprek verwijderen), 21 november 2026.
 - [x] Schema opnieuw gedraaid (hartjes), 21 november 2026.
@@ -191,5 +198,6 @@ Besloten op 18 en 19 november 2026, na mockups:
 - [x] `README.md` toegevoegd (26 november 2026).
 - [x] Verhuisd naar reunie.scoutingbrandevoort.nl (26 november 2026): eigen repo, DNS bij de scouting, oude links sturen door, Supabase Site URL aangepast, testrecord bij Webreus weg.
 - [x] Schema opnieuw gedraaid (Kampvuur/Kletsen: tabel `reacties` en functies), 26 november 2026; live gecontroleerd (`aantal_reacties`, `reacties_lijst` geweigerd voor bezoekers).
+- [ ] Schema opnieuw draaien (parkeren: tabel `geparkeerd`, `parkeer`/`geef_vrij`/`geparkeerden`, aangepaste `mag_verhalen`, `publieke_deelnemers`, `aantal_deelnemers`, `aantal_erbij`, `profielfotos_stempel`), daarna parkeren en vrijgeven live testen. De SQL is niet lokaal getest (geen Postgres hier).
 - [ ] Kletsen live testen: bericht, antwoord, reactie bij verhaal en foto, melden, verwijderen, Beheer → Kletsen, geel getal in het menu.
 - [ ] Na de reünie: de scouting vragen de twee DNS-records weg te halen (zie `_docs/verhuizing.md`, afbouw).

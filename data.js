@@ -66,6 +66,7 @@ const Data = (() => {
   const DEMO_COMITE = 'reunie25.demo.comite';
   const DEMO_WEG = 'reunie25.demo.weg';                // removed sample participants
   const DEMO_GEBLOKKEERD = 'reunie25.demo.geblokkeerd';
+  const DEMO_GEPARKEERD = 'reunie25.demo.geparkeerd';  // { id: { reden, door, op } }
   const DEMO_VERHALEN = 'reunie25.demo.verhalen';
   const DEMO_FOTOS = 'reunie25.demo.fotos';
   const DEMO_OVERLEG = 'reunie25.demo.overleg';
@@ -97,6 +98,8 @@ const Data = (() => {
     geblokkeerd: 'Inschrijven met dit e-mailadres lukt helaas niet. Denk je dat dit niet klopt? Mail dan het reüniecomité via reunie@scoutingbrandevoort.nl.',
     zelf: 'Jezelf verwijderen gaat via Mijn inschrijving → Uitschrijven.',
     comitelid: 'Dit adres hoort bij het comité en kan niet geblokkeerd worden. Haal het eerst weg uit het comité.',
+    zelf_parkeren: 'Jezelf parkeren kan niet.',
+    comite_parkeren: 'Dit adres hoort bij het comité en kan niet geparkeerd worden. Haal het eerst weg uit het comité.',
     max: 'Je hebt het maximum van 30 foto\'s bereikt. Wil je een andere delen? Verwijder dan eerst een van je eigen foto\'s.',
     upload: 'Het versturen van een foto lukte niet. Probeer het later opnieuw.',
     profielmax: 'Het opslaan van je foto lukte niet. Probeer het later opnieuw.',
@@ -182,7 +185,9 @@ const Data = (() => {
     const g = lees(DEMO_ERBIJ, {})[id] || basis;
     return { erbij: g.erbij, erbij_sinds: g.sinds };
   };
-  const metBetaald = r => r && { ...r, id: r.id || r.email, betaald: betaaldLijst()[r.id || r.email] || null, ...erbijVan(r) };
+  const geparkeerdLijst = () => lees(DEMO_GEPARKEERD, {});
+  const metBetaald = r => r && { ...r, id: r.id || r.email, betaald: betaaldLijst()[r.id || r.email] || null, ...erbijVan(r),
+    geparkeerd: geparkeerdLijst()[r.id || r.email] || null };
   const telErbij = recs => {
     const n = { ja: 0, misschien: 0, nee: 0 };
     for (const r of recs) n[erbijVan(r).erbij]++;
@@ -297,7 +302,8 @@ const Data = (() => {
 
   const demo = {
     async deelnemers() {
-      const recs = [...voorbeeldVol(), ...alle()];
+      const p = geparkeerdLijst();
+      const recs = [...voorbeeldVol(), ...alle()].filter(r => !p[r.id || r.email]);
       const pf = lees(DEMO_SESSIE, null) ? profielStore() : [];     // faces only for logged-in users
       const personen = recs.map(r => ({ ...publiek(r), foto_toen: profielPad(pf, r.email, 'toen'), foto_nu: profielPad(pf, r.email, 'nu') }));
       return { totaal: recs.length, erbij: telErbij(recs), personen: personen.filter(zichtbaar) };
@@ -380,8 +386,20 @@ const Data = (() => {
     },
     async geblokkeerde() { return lees(DEMO_GEBLOKKEERD, []); },
     async deblokkeer(email) { schrijf(DEMO_GEBLOKKEERD, lees(DEMO_GEBLOKKEERD, []).filter(g => g.email !== norm(email))); },
+    async parkeer(id, reden = '') {
+      const ik = lees(DEMO_SESSIE, null);
+      const r = (await this.inschrijvingen()).find(x => x.id === id);
+      if (!r) return null;
+      if (r.email === ik) throw fout('zelf_parkeren', MELD.zelf_parkeren);
+      if (comiteLijst().some(c => c.email === r.email)) throw fout('comite_parkeren', MELD.comite_parkeren);
+      const lijst = geparkeerdLijst(), mij = await this.ik();
+      lijst[id] = { reden: reden.trim() || null, door: lijst[id]?.door || mij?.voornaam || ik, op: lijst[id]?.op || new Date().toLocaleDateString('sv') };
+      schrijf(DEMO_GEPARKEERD, lijst);
+      return lijst[id];
+    },
+    async geefVrij(id) { const lijst = geparkeerdLijst(); delete lijst[id]; schrijf(DEMO_GEPARKEERD, lijst); },
     async aantalVerhalen() { return verhalenStore().filter(v => v.status === 'geplaatst').length; },
-    async magVerhalen() { return !!lees(DEMO_SESSIE, null); },
+    async magVerhalen() { const ik = lees(DEMO_SESSIE, null); return !!ik && !geparkeerdLijst()[ik]; },
     async verhalen() {
       const ik = lees(DEMO_SESSIE, null);
       if (!ik) throw fout('sessie', MELD.sessie);
@@ -856,8 +874,12 @@ const Data = (() => {
     async ik() {
       const t = await token();
       if (!t) return null;
-      const rows = await verzoek(`/rest/v1/deelnemers?select=*&id=eq.${sessie().user.id}`, { token: t });
-      if (rows[0]) return naarRecord(rows[0]);
+      const [rows, mag] = await Promise.all([
+        verzoek(`/rest/v1/deelnemers?select=*&id=eq.${sessie().user.id}`, { token: t }),
+        verzoek('/rest/v1/rpc/mag_verhalen', { method: 'POST', token: t, body: {} }).catch(() => true),
+      ]);
+      // Registered but no access: the comité parked the registration for now.
+      if (rows[0]) return { ...naarRecord(rows[0]), geparkeerd: !mag };
       // No registration: check the login still exists. The comité may have removed it while
       // this browser still holds a valid token; then forget the session (logged out).
       await verzoek('/auth/v1/user', { token: t }).catch(e => { if (e.status >= 400 && e.status < 500) bewaarSessie(null); });
@@ -1154,6 +1176,18 @@ const Data = (() => {
       const t = await moetToken();
       await verzoek('/rest/v1/rpc/deblokkeer', { method: 'POST', token: t, body: { adres: norm(email) } });
     },
+    // Park a registration for now (comité), or release it. Returns { reden, door, op }.
+    async parkeer(id, reden = '') {
+      const t = await moetToken();
+      await verzoek('/rest/v1/rpc/parkeer', { method: 'POST', token: t, body: { deelnemer: id, waarom: reden || null } })
+        .catch(e => { throw MELD[e.message] ? fout(e.message, MELD[e.message]) : e; });  // server codes: zelf_parkeren, comite_parkeren
+      const lijst = await verzoek('/rest/v1/rpc/geparkeerden', { method: 'POST', token: t, body: {} });
+      return lijst.find(g => g.deelnemer === id) || null;
+    },
+    async geefVrij(id) {
+      const t = await moetToken();
+      await verzoek('/rest/v1/rpc/geef_vrij', { method: 'POST', token: t, body: { deelnemer: id } });
+    },
     async comiteWeghalen(email) {
       const t = await moetToken();
       await verzoek('/rest/v1/rpc/comite_weghalen', { method: 'POST', token: t, body: { adres: norm(email) } })
@@ -1162,8 +1196,12 @@ const Data = (() => {
     // All registrations, oldest first. Row level security returns only your own row to non-members.
     async inschrijvingen() {
       const t = await moetToken();
-      const rows = await verzoek('/rest/v1/deelnemers?select=*&order=aangemaakt', { token: t });
-      return rows.map(naarRecord);
+      const [rows, geparkeerd] = await Promise.all([
+        verzoek('/rest/v1/deelnemers?select=*&order=aangemaakt', { token: t }),
+        verzoek('/rest/v1/rpc/geparkeerden', { method: 'POST', token: t, body: {} }).catch(() => []),
+      ]);
+      const p = Object.fromEntries(geparkeerd.map(g => [g.deelnemer, { reden: g.reden, door: g.door, op: g.op }]));
+      return rows.map(r => ({ ...naarRecord(r), geparkeerd: p[r.id] || null }));
     },
     async zetErbij(id, keuze) {
       const t = await moetToken();

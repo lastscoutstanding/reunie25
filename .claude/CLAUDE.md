@@ -3,7 +3,7 @@
 Site voor de reünie van 25 jaar Scouting Brandevoort (Helmond), beheerd door Bas. De site staat in de root van deze repo.
 Repo: github.com/lastscoutstanding/reunie25, gehost op GitHub Pages op https://reunie.scoutingbrandevoort.nl (via `CNAME`).
 Afgesplitst uit `lastscoutstanding.com/reunie25/` met de geschiedenis erbij (22 november 2026).
-Stand: 28 november 2026 (na de verhuizing; Kampvuur met Kletsen gebouwd; teksten speltakkenblok; zoeken op periode).
+Stand: 29 november 2026 (na de verhuizing; Kampvuur met Kletsen gebouwd; teksten speltakkenblok; zoeken op periode; geboortejaar uit een datum).
 
 ## Verhuisd (26 november 2026)
 
@@ -26,7 +26,7 @@ Vanilla HTML/CSS/JS, geen build-stap. Alleen relatieve paden, zodat de site op e
 | Pad | Rol |
 | --- | --- |
 | `index.html` | Home: datum en tijd, agendalink, aftelling, tellers (doen mee / komen / misschien), namen (10 op telefoon, 20 breder; zijn er meer, dan een willekeurige selectie per bezoek, jijzelf altijd vooraan), "Nieuw bij het kampvuur 🔥" (nieuwste geplaatste verhaal en foto plus de laatste drie berichten bij Kletsen voor deelnemers, links naar `kampvuur.html#verhaal-<id>` / `#foto-<id>` / `#bericht-<id>`; anderen een teaser met aantallen) |
-| `inschrijven.html` | "Doe mee" (inschrijven), eerste vraag "Ben je erbij?"; ingelogd = gegevens aanpassen |
+| `inschrijven.html` | "Doe mee" (inschrijven), eerste vraag "Ben je erbij?"; ingelogd = gegevens aanpassen. Geboortejaar is een tekstveld (29 november 2026): een hele geboortedatum (12-05-1985, 12051985, 19850512) wordt bij het verlaten van het veld het jaar, met de melding "dus we hebben 1985 overgenomen"; anders meteen een rode hint |
 | `inloggen.html` | Inloggen met e-mail + code van 6 cijfers (stap `#code`) |
 | `mijn.html` | Eigen inschrijving: "Ben je erbij?" met één klik aanpassen, kaartje, betaalblok (alleen bij ja), "Weet je het al?" (misschien), agendablok (niet bij nee), aanpassen, uitschrijven, uitloggen |
 | `deelnemers.html` | "Wie doen er mee?": zoeken, filter speltak + periode van–tot (`?speltak=&van=&tot=&voor=1`; oude links `?jaar=` = van en tot), vinkje "ook van vóór 2001", ingelogd knopjes "Jouw tijd" (eigen speltak + periode, nog een klik = filter weg), tabblad "Per jaar" (klik = van en tot dat jaar) |

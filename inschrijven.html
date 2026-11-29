@@ -30,7 +30,8 @@
         <small class="muted">Zoals ze je bij de scouting noemden.</small></label>
       <label>E-mailadres<input type="email" id="f-email" autocomplete="email" required>
         <small class="muted" id="email-hint">Hiermee log je later in. Alleen het reüniecomité ziet je e-mailadres, andere deelnemers nooit.</small></label>
-      <label style="max-width:180px">Geboortejaar<input id="f-jaar" type="number" inputmode="numeric" min="1930" required></label>
+      <label>Geboortejaar<input id="f-jaar" type="text" inputmode="numeric" autocomplete="bday-year" placeholder="1985" maxlength="12" required style="max-width:140px">
+        <small class="muted" id="jaar-hint">Alleen het jaar, bijvoorbeeld 1985.</small></label>
 
       <fieldset>
         <legend>Als lid, nu of vroeger</legend>
@@ -84,7 +85,30 @@
 <script src="uitsnijden.js"></script>
 <script>
   const NU = Reunie.NU;
-  $('f-jaar').max = NU - 4;
+  const MAX_GJ = NU - 4;
+  // Birth year. Some people type their whole date of birth (12-05-1985, 12051985,
+  // 19850512): take the year from it. null = no usable year.
+  function geboortejaar() {
+    const v = $('f-jaar').value.trim();
+    const ok = j => j >= 1930 && j <= MAX_GJ ? j : null;
+    if (/^\d{4}$/.test(v)) return +v;     // a plain year, also out of range (checked on submit)
+    const delen = v.split(/\D+/).filter(Boolean);
+    const vier = delen.filter(d => d.length === 4).map(Number).find(ok);
+    if (vier) return vier;
+    if (delen.length === 1 && delen[0].length === 8) return ok(+delen[0].slice(4)) || ok(+delen[0].slice(0, 4));
+    return null;
+  }
+  // On leaving the field: show the year we took, or say what we need.
+  function jaarHint(fout = false) {
+    const v = $('f-jaar').value.trim(), j = geboortejaar(), h = $('jaar-hint');
+    let tekst = 'Alleen het jaar, bijvoorbeeld 1985.', rood = false;
+    if (v && j && v !== String(j)) { $('f-jaar').value = j; tekst = `We hebben alleen het jaar nodig, dus we hebben ${j} overgenomen.`; }
+    else if (v && !j) { tekst = 'Vul alleen je geboortejaar in, bijvoorbeeld 1985.'; rood = true; }
+    else if (j && (j < 1930 || j > MAX_GJ)) { tekst = `Vul een jaar in tussen 1930 en ${MAX_GJ}.`; rood = true; }
+    else if (!v && fout) rood = true;
+    h.textContent = tekst; h.style.color = rood ? 'var(--red)' : '';
+  }
+  $('f-jaar').addEventListener('change', () => jaarHint());
 
   // keuze['lid:Welpen'] / keuze['leiding:Welpen'] = { on, van, tot, eigen, naam, anders }
   // eigen = years set by hand (or loaded), so a birth-year change leaves them alone
@@ -97,7 +121,7 @@
   let bewerken = false, afmaken = false;   // afmaken: logged in without a registration yet
 
   function takRij(rol, t) {
-    const jaar = +$('f-jaar').value;
+    const jaar = geboortejaar();
     const k = K(rol, t.naam);
     let extra = '';
     if (rol === 'lid') {
@@ -170,7 +194,7 @@
     });
     return {
       voornaam: $('f-voor').value.trim(), achternaam: $('f-achter').value.trim(), bijnaam: $('f-bijnaam').value.trim(),
-      email: $('f-email').value.trim(), geboortejaar: +$('f-jaar').value || null, erbij: erbij(),
+      email: $('f-email').value.trim(), geboortejaar: geboortejaar(), erbij: erbij(),
       takken: [...rows('lid'), ...($('f-leiding').checked ? rows('leiding') : [])],
       toon: { voornaam: $('s-voor').checked, achternaam: $('s-achter').checked, bijnaam: $('s-bijnaam').checked, leeftijd: $('s-leeftijd').checked, takken: $('s-tak').checked },
     };
@@ -241,7 +265,8 @@
     if (!r.voornaam) return 'Vul je voornaam in.';
     if (r.bijnaam.length > 40) return 'Je bijnaam is te lang (maximaal 40 tekens).';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email)) return 'Vul een geldig e-mailadres in.';
-    if (!r.geboortejaar || r.geboortejaar < 1930 || r.geboortejaar > NU - 4) return 'Vul een geldig geboortejaar in.';
+    if (!r.geboortejaar) return 'Vul alleen je geboortejaar in, bijvoorbeeld 1985.';
+    if (r.geboortejaar < 1930 || r.geboortejaar > MAX_GJ) return `Vul een geboortejaar in tussen 1930 en ${MAX_GJ}.`;
     for (const x of r.takken) {
       const wat = (x.rol === 'leiding' && !Reunie.isRol(x.speltak) ? 'Leiding ' : '') + x.speltak;
       if (!x.van) return `Vul bij ${wat} het eerste jaar in, of haal het vinkje weg.`;
@@ -255,6 +280,7 @@
   $('form').addEventListener('submit', async e => {
     e.preventDefault();
     const r = leesForm();
+    jaarHint(true);
     const f = controleer(r);
     $('fout').hidden = !f; $('fout').textContent = f;
     if (f) return;

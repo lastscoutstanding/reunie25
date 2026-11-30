@@ -3,7 +3,7 @@
 Site voor de reünie van 25 jaar Scouting Brandevoort (Helmond), beheerd door Bas. De site staat in de root van deze repo.
 Repo: github.com/lastscoutstanding/reunie25, gehost op GitHub Pages op https://reunie.scoutingbrandevoort.nl (via `CNAME`).
 Afgesplitst uit `lastscoutstanding.com/reunie25/` met de geschiedenis erbij (22 november 2026).
-Stand: 30 november 2026 (na de verhuizing; Kampvuur met Kletsen gebouwd; teksten speltakkenblok; zoeken op periode; geboortejaar uit een datum; privacy "Hoe veilig is het?"; parkeren op Beheer; Speurtocht gebouwd, schema nog draaien).
+Stand: 30 november 2026 (na de verhuizing; Kampvuur met Kletsen gebouwd; teksten speltakkenblok; zoeken op periode; geboortejaar uit een datum; privacy "Hoe veilig is het?"; parkeren op Beheer; Speurtocht gebouwd en live).
 
 ## Verhuisd (26 november 2026)
 
@@ -216,4 +216,5 @@ Besloten op 18 en 19 november 2026, na mockups:
 - [x] Schema opnieuw gedraaid (parkeren: tabel `geparkeerd`, `parkeer`/`geef_vrij`/`geparkeerden`, aangepaste `mag_verhalen`, `publieke_deelnemers`, `aantal_deelnemers`, `aantal_erbij`, `profielfotos_stempel`), 29 november 2026. Parkeren en vrijgeven live getest door Bas (30 november 2026).
 - [ ] Kletsen live testen: bericht, antwoord, reactie bij verhaal en foto, melden, verwijderen, Beheer → Kletsen, geel getal in het menu.
 - [ ] Na de reünie: de scouting vragen de twee DNS-records weg te halen (zie `_docs/verhuizing.md`, afbouw).
-- [ ] Schema opnieuw draaien (Speurtocht: acht tabellen incl. `spelbeheerders`, `speur_…`- en `spel_…`-functies, opslagregels voor `speurtocht/`, aangepaste `foto_zichtbaar`). Daarna live testen: dossier uploaden, cirkels, zichtbaar maken, naam zetten als deelnemer, voorstel, link doorsturen, melden, koppelen, samenvoegen, spelbeheerder toevoegen en diens weergave.
+- [x] Schema opnieuw gedraaid (Speurtocht: acht tabellen incl. `spelbeheerders`, `speur_…`- en `spel_…`-functies, opslagregels voor `speurtocht/`, aangepaste `foto_zichtbaar`), 30 november 2026; fix voor het opslaan van cirkels gedraaid en door Bas getest (1 december 2026).
+- [ ] Speurtocht verder live testen: naam zetten als deelnemer, voorstel, link doorsturen, melden, koppelen, samenvoegen, spelbeheerder toevoegen en diens weergave.

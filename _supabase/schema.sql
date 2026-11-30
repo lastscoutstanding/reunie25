@@ -1988,8 +1988,8 @@ begin
   if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
   if jsonb_typeof(lijst) <> 'array' or jsonb_array_length(lijst) > 300 then raise exception 'lijst' using errcode = '22023'; end if;
   delete from cirkels k where k.dossier = dossier
-    and k.id::text not in (select x ->> 'id' from jsonb_array_elements(lijst) x where x ->> 'id' is not null);
-  for e, n in select x, i from jsonb_array_elements(lijst) with ordinality t(x, i) loop
+    and k.id::text not in (select t.el ->> 'id' from jsonb_array_elements(lijst) t(el) where t.el ->> 'id' is not null);
+  for e, n in select t.el, t.i from jsonb_array_elements(lijst) with ordinality t(el, i) loop
     if e ->> 'id' is not null and exists (select 1 from cirkels k where k.id::text = e ->> 'id' and k.dossier = dossier) then
       update cirkels k set nr = n,
         x = least(greatest((e ->> 'x')::real, 0), 1), y = least(greatest((e ->> 'y')::real, 0), 1),

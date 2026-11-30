@@ -640,3 +640,18 @@ svg.speur-foto.in { cursor: grab; }
   .sp-dossier { padding: 6px; }
   .sp-dossier .t { font-size: 14px; line-height: 1.25; }
 }
+/* Beheer > Speurtocht: decisions and the persons found */
+svg.sp-gezicht { border-radius: 50%; background: var(--chip); flex: none; display: block; }
+.sp-beslis { display: flex; gap: 14px; align-items: flex-start; padding: 12px 14px; margin-bottom: 10px; }
+.sp-beslis p { margin: 4px 0 0; }
+.sp-beslis .acties { justify-content: flex-start; margin-top: 8px; }
+.sp-twee { display: flex; flex-direction: column; gap: 4px; }
+.sp-lijst td.sp-plekken { color: var(--muted); font-size: 13px; }
+.sp-gezichten { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.sp-gezichten span { display: flex; flex-direction: column; align-items: center; gap: 2px; max-width: 110px; text-align: center; font-size: 12px; }
+.sp-details form { display: block; }
+.sp-details .sp-kies { width: auto; font-size: 14px; padding: 6px 30px 6px 10px; }
+@media (max-width: 600px) {
+  .sp-beslis { flex-direction: column; }
+  .sp-lijst .sp-plekken { display: none; }
+}

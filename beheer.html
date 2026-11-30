@@ -56,6 +56,17 @@
     <h2 style="margin:18px 0 6px">Dossiers</h2>
     <div class="sp-dossiers" id="sp-dossiers"><p class="muted">Laden…</p></div>
     <section class="card sp-editor" id="sp-editor" hidden></section>
+    <h2 style="margin:26px 0 6px">Beslissen <span class="muted" style="font-size:16px;font-weight:400" id="sp-beslis-aantal"></span></h2>
+    <p class="muted" style="margin:0 0 8px;font-size:14px">Meldingen, twee verschillende namen bij één gezicht, nieuwe inschrijvingen die op iemand uit de Speurtocht lijken, en namen die dubbel lijken.</p>
+    <div id="sp-beslissen"></div>
+    <h2 style="margin:26px 0 6px">Gevonden personen</h2>
+    <div class="tegels filtertegels" id="sp-tegels"></div>
+    <div class="filters">
+      <input type="search" id="sp-zoek" placeholder="Zoek op naam" aria-label="Zoek op naam">
+      <button class="btn ghost" id="sp-csv" type="button">Download CSV</button>
+    </div>
+    <div class="scroll"><table class="lijst sp-lijst"><thead><tr><th>Naam</th><th>Status</th><th>Op de foto's</th></tr></thead><tbody id="sp-personen"></tbody></table></div>
+    <p class="muted" style="font-size:14px">Klik op een naam om die aan te passen, contactgegevens en een notitie toe te voegen (alleen voor het comité), samen te voegen of te koppelen aan een inschrijving. "Link onderweg" = een deelnemer zei dat die de link doorstuurt; na 14 dagen telt dat niet meer en staat iemand weer op "gezocht". Wie zich inschrijft, verschijnt bij Beslissen: na "Ja, koppelen" staat bij de foto's "doet mee".</p>
   </div>
 
   <div id="tab-overleg" hidden>
@@ -878,6 +889,7 @@
     if (m) { gekozen = m[1]; tab('overleg'); }
     else if (['#beoordelen', '#comite', '#overleg', '#speurtocht'].includes(location.hash)) tab(location.hash.slice(1));
     if (huidig !== 'beoordelen') laadBeoordelen();          // for the count on the tab
+    if (huidig !== 'speurtocht') SpeurBeheer.laad();         // idem
     betalen = await Reunie.laadBetalen();
     try { lijst = await Data.inschrijvingen(); }
     catch (e) { $('laden').textContent = e.message; return; }

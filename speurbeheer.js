@@ -1,9 +1,10 @@
 // Beheer > Speurtocht: dossiers (group photos), the circles on them, and (further down) the
 // persons found and what the comité decides. Load after reunie.js, data.js and speurtocht.js;
-// beheer.html calls SpeurBeheer.laad() when the tab opens.
+// beheer.html calls SpeurBeheer.laad() at the start (for the count on the tab) and when the tab opens.
 const SpeurBeheer = (() => {
   const E = Reunie.esc;
   let data = null, urls = {}, gekozen = null, bezig = false;
+  let comite = false, inschrijvingen = [];
 
   const datum = t => t ? new Date(t).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
   const dossierNaam = d => d.titel || 'Dossier zonder titel';
@@ -13,12 +14,15 @@ const SpeurBeheer = (() => {
     if (bezig) return;
     bezig = true;
     try {
-      data = await Data.speurBeheer();
-      const paden = data.dossiers.flatMap(d => [d.pad + '-klein.jpg', d.pad + '.jpg']);
-      urls = paden.length ? { ...urls, ...await Data.fotoUrls(paden) } : urls;
+      comite = await Data.beheerder();
+      [data, inschrijvingen] = await Promise.all([Data.speurBeheer(), comite ? Data.inschrijvingen().catch(() => []) : []]);
+      const paden = data.dossiers.flatMap(d => [d.pad + '-klein.jpg', d.pad + '.jpg']).filter(p => !urls[p]);
+      if (paden.length) urls = { ...urls, ...await Data.fotoUrls(paden) };
       if (gekozen && !data.dossiers.some(d => d.id === gekozen)) gekozen = null;
       toonDossiers();
       if (gekozen && !editor) openEditor(gekozen);
+      toonBeslissen();
+      toonPersonen();
     } catch (e) { $('sp-dossiers').innerHTML = `<p class="err">${E(e.message)}</p>`; }
     bezig = false;
   }
@@ -300,6 +304,213 @@ const SpeurBeheer = (() => {
     }
   }
   addEventListener('beforeunload', e => { if (bewaarTimer) { bewaarNu(); e.preventDefault(); } });
+
+  // ---- helpers for persons and faces ---------------------------------------------
+
+  const wieVan = wie => !wie ? null : wie.startsWith('p:') ? data.personen.find(p => p.id === wie) : data.deelnemers.find(p => p.id === wie);
+  const naamVanWie = wie => { const p = wieVan(wie); return p ? Reunie.naam(p) || 'iemand die meedoet' : '?'; };
+  const kaal = id => String(id).replace(/^[pd]:/, '');
+  // Where someone is named: [{ d, c }].
+  const waar = wie => data.dossiers.flatMap(d => d.cirkels.filter(c => c.wie === wie).map(c => ({ d, c })));
+  const cirkelVan = id => { for (const d of data.dossiers) { const c = d.cirkels.find(x => x.id === id); if (c) return { d, c }; } return {}; };
+  // A face cut out of the dossier photo.
+  function gezicht(d, c, maat = 64) {
+    if (!d || !c) return '';
+    const { x, y, r } = Speur.px(c, d);
+    return `<svg class="sp-gezicht" viewBox="${x - r * 1.4} ${y - r * 1.4} ${r * 2.8} ${r * 2.8}" width="${maat}" height="${maat}" aria-hidden="true">
+      <image href="${E(urls[d.pad + '.jpg'] || '')}" width="${d.breedte}" height="${d.hoogte}" preserveAspectRatio="none"/></svg>`;
+  }
+  const plek = ({ d, c }) => `${E(dossierNaam(d))} (${c.nr})`;
+  const isNee = (a, b) => data.nee.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
+  const regNaam = r => Reunie.naam({ voornaam: r.voornaam, bijnaam: r.bijnaam, achternaam: r.achternaam });
+  const takTekst = t => `${t.naam && t.naam !== t.speltak ? t.naam : t.speltak} ${Reunie.periode(t.van, t.tot)}`;
+
+  // ---- Beslissen: reports, voorstellen, registrations and duplicates ------------------
+
+  function beslissingen() {
+    const uit = [];
+    for (const d of data.dossiers) for (const c of d.cirkels) if (c.gemeld) uit.push({ soort: 'melding', d, c });
+    for (const v of data.voorstellen) { const { d, c } = cirkelVan(v.cirkel); if (c) uit.push({ soort: 'voorstel', v, d, c }); }
+    if (comite) for (const p of data.personen) for (const r of inschrijvingen) {
+      if (Speur.lijktOp(p, r, { streng: true }) && !isNee(kaal(p.id), r.id)) uit.push({ soort: 'koppel', p, r });
+    }
+    const pers = data.personen;
+    for (let i = 0; i < pers.length; i++) for (let j = i + 1; j < pers.length; j++) {
+      if (Speur.lijktOp(pers[i], pers[j]) && !isNee(kaal(pers[i].id), kaal(pers[j].id))) uit.push({ soort: 'dubbel', a: pers[i], b: pers[j] });
+    }
+    return uit;
+  }
+
+  function toonBeslissen() {
+    const lijst = beslissingen();
+    const n = lijst.length;
+    $('aantal-speurtocht').innerHTML = n ? `<span class="vlag" title="${n} om te beslissen">${n}</span>` : '';
+    $('sp-beslis-aantal').textContent = n ? `(${n})` : '';
+    $('sp-beslissen').innerHTML = lijst.map(x => {
+      if (x.soort === 'melding') return `<div class="card sp-beslis" data-cirkel="${E(x.c.id)}">${gezicht(x.d, x.c)}<div>
+          <small class="muted">⚑ Gemeld · ${plek(x)}</small>
+          <p>Bij <b>${E(naamVanWie(x.c.wie))}</b> meldde ${E(x.c.gemeld_door || 'iemand')} op ${datum(x.c.gemeld_op)}${x.c.melding ? `: “${E(x.c.melding)}”` : '.'} De naam is nu niet te zien.</p>
+          <div class="acties"><button class="btn ghost" type="button" data-melding="tonen">Naam klopt, weer tonen</button><button class="btn" type="button" data-melding="wissen">Naam weghalen</button></div></div></div>`;
+      if (x.soort === 'voorstel') return `<div class="card sp-beslis" data-voorstel="${E(x.v.id)}">${gezicht(x.d, x.c)}<div>
+          <small class="muted">Twee namen voor één gezicht · ${plek(x)}</small>
+          <p>Nu: <b>${E(naamVanWie(x.c.wie))}</b>${x.c.genoemd_door ? ` <span class="muted">(${E(x.c.genoemd_door)})</span>` : ''}<br>
+             Voorstel: <b>${E(naamVanWie(x.v.wie))}</b> <span class="muted">(${E(x.v.door || 'iemand')}, ${datum(x.v.aangemaakt)})</span></p>
+          <div class="acties"><button class="btn ghost" type="button" data-kies="nu">${E(naamVanWie(x.c.wie))} klopt</button><button class="btn ghost" type="button" data-kies="voorstel">${E(naamVanWie(x.v.wie))} klopt</button></div></div></div>`;
+      if (x.soort === 'koppel') {
+        const plekken = waar(x.p.id);
+        return `<div class="card sp-beslis" data-koppel="${E(x.p.id)}|${E(x.r.id)}">${plekken[0] ? gezicht(plekken[0].d, plekken[0].c) : ''}<div>
+          <small class="muted">🔗 Nieuwe inschrijving?</small>
+          <p>Is <b>${E(regNaam(x.r))}</b> (ingeschreven ${datum(x.r.sinds)}${x.r.takken?.length ? ', ' + E(x.r.takken.slice(0, 2).map(takTekst).join(', ')) : ''})
+            dezelfde als <b>${E(Reunie.naam(x.p))}</b> uit de Speurtocht${plekken.length ? ` (${plekken.map(plek).join(', ')})` : ''}?</p>
+          <div class="acties"><button class="btn" type="button" data-koppel-ja>Ja, koppelen</button><button class="btn ghost" type="button" data-nee="${E(kaal(x.p.id))}|${E(x.r.id)}">Nee, iemand anders</button></div></div></div>`;
+      }
+      const pa = waar(x.a.id), pb = waar(x.b.id);
+      // Merge into the one with the most to go on (last name, then most faces).
+      const [naar, van] = (x.b.achternaam && !x.a.achternaam) || (!!x.b.achternaam === !!x.a.achternaam && pb.length > pa.length) ? [x.b, x.a] : [x.a, x.b];
+      return `<div class="card sp-beslis" data-dubbel="${E(van.id)}|${E(naar.id)}"><span class="sp-twee">${pa[0] ? gezicht(pa[0].d, pa[0].c, 48) : ''}${pb[0] ? gezicht(pb[0].d, pb[0].c, 48) : ''}</span><div>
+          <small class="muted">Lijkt dubbel</small>
+          <p><b>${E(Reunie.naam(x.a))}</b>${pa.length ? ` <span class="muted">(${pa.map(plek).join(', ')})</span>` : ''} en
+             <b>${E(Reunie.naam(x.b))}</b>${pb.length ? ` <span class="muted">(${pb.map(plek).join(', ')})</span>` : ''}</p>
+          <div class="acties"><button class="btn" type="button" data-samen>Samenvoegen tot ${E(Reunie.naam(naar))}</button><button class="btn ghost" type="button" data-nee="${E(kaal(x.a.id))}|${E(kaal(x.b.id))}">Zijn twee personen</button></div></div></div>`;
+    }).join('') || '<p class="muted" style="margin:0">Niets om te beslissen.</p>';
+  }
+
+  async function actie(knop, fn) {
+    knop.disabled = true;
+    try { await fn(); await laad(); }
+    catch (err) { alert('Dat lukte niet: ' + err.message); knop.disabled = false; }
+  }
+  $('sp-beslissen').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const kaart = b.closest('.sp-beslis');
+    if (b.dataset.melding) return actie(b, () => Data.speurMelding(kaart.dataset.cirkel, b.dataset.melding));
+    if (b.dataset.kies) return actie(b, () => Data.speurVoorstel(kaart.dataset.voorstel, b.dataset.kies === 'voorstel'));
+    if ('koppelJa' in b.dataset) { const [p, r] = kaart.dataset.koppel.split('|'); return actie(b, () => Data.speurKoppel(p, r)); }
+    if (b.dataset.nee) { const [a, c] = b.dataset.nee.split('|'); return actie(b, () => Data.speurNietDubbel(a, c)); }
+    if ('samen' in b.dataset) { const [van, naar] = kaart.dataset.dubbel.split('|'); return actie(b, () => Data.speurSamenvoegen(van, naar)); }
+  });
+
+  // ---- Gevonden personen ------------------------------------------------------------
+
+  const STATUS = {
+    gezocht: ['gezocht', 'wacht', p => p.status === 'gezocht' && !p.link_naam],
+    link: ['link onderweg', 'nieuw', p => p.status !== 'comite' && !!p.link_naam],
+    comite: ['comité heeft contact', 'ok', p => p.status === 'comite'],
+    onbereikbaar: ['niet te bereiken', 'let-op', p => p.status === 'onbereikbaar' && !p.link_naam],
+  };
+  const statusVan = p => Object.keys(STATUS).find(k => STATUS[k][2](p)) || 'gezocht';
+  let pFilter = 'alle', pZoek = '';
+  const pOpen = new Set();
+
+  function toonPersonen() {
+    const n = k => data.personen.filter(STATUS[k][2]).length;
+    const tegel = (k, label, waarde) => `<button type="button" data-pfilter="${k}" class="${pFilter === k ? 'on' : ''}${k === 'onbereikbaar' ? ' let-op' : ''}" aria-pressed="${pFilter === k}"><span>${label}</span><strong>${waarde}</strong></button>`;
+    $('sp-tegels').innerHTML = tegel('alle', 'Gevonden, nog niet ingeschreven', data.personen.length)
+      + Object.entries(STATUS).map(([k, [label]]) => tegel(k, label[0].toUpperCase() + label.slice(1), n(k))).join('')
+      + tegel('mee', 'Op een foto en doet mee', data.deelnemers.length);
+    const q = Speur.norm(pZoek);
+    const past = p => !q || Speur.norm([p.voornaam, p.bijnaam, p.achternaam].join(' ')).includes(q);
+    if (pFilter === 'mee') {
+      const rijen = data.deelnemers.filter(past).map(p => `<tr><td>${E(Reunie.naam(p) || 'iemand die meedoet')}</td><td><span class="pill ok">doet mee</span></td>
+        <td class="sp-plekken">${waar(p.id).map(plek).join(', ')}</td></tr>`).join('');
+      $('sp-personen').innerHTML = rijen || '<tr><td colspan="3" class="muted">Niemand gevonden.</td></tr>';
+      return;
+    }
+    const lijst = data.personen.filter(p => (pFilter === 'alle' || STATUS[pFilter][2](p)) && past(p));
+    $('sp-personen').innerHTML = lijst.map(p => {
+      const s = STATUS[statusVan(p)], plekken = waar(p.id);
+      return `<tr><td><button class="linkbtn" type="button" data-persoon="${E(p.id)}" aria-expanded="${pOpen.has(p.id)}">${E(Reunie.naam(p))}</button></td>
+          <td><span class="pill ${s[1] === 'let-op' ? 'geparkeerd' : s[1]}">${E(s[0])}</span>${p.link_naam ? `<br><small class="muted">${E(p.link_naam)} stuurt de link (${datum(p.link_op)})</small>` : ''}</td>
+          <td class="sp-plekken">${plekken.map(plek).join(', ') || '<span class="muted">op geen foto</span>'}</td></tr>`
+        + (pOpen.has(p.id) ? `<tr class="meer"><td colspan="3">${details(p, plekken)}</td></tr>` : '');
+    }).join('') || '<tr><td colspan="3" class="muted">Niemand gevonden.</td></tr>';
+  }
+
+  function details(p, plekken) {
+    const anderen = data.personen.filter(x => x.id !== p.id).map(x => `<option value="${E(x.id)}">${E(Reunie.naam(x))}</option>`).join('');
+    const regs = inschrijvingen.map(r => `<option value="${E(r.id)}">${E(regNaam(r))}</option>`).join('');
+    return `<div class="sp-details" data-id="${E(p.id)}">
+      ${plekken.length ? `<div class="sp-gezichten">${plekken.slice(0, 8).map(({ d, c }) => `<span>${gezicht(d, c, 56)}<small class="muted">${plek({ d, c })}</small></span>`).join('')}</div>` : ''}
+      <p class="muted" style="margin:0 0 8px">Toegevoegd ${p.door ? `door ${E(p.door)} ` : ''}op ${datum(p.aangemaakt)}.${p.link_naam
+        ? ` ${E(p.link_naam)} stuurt de link sinds ${datum(p.link_op)}. <button class="linkbtn" type="button" data-link-weg>Link weghalen</button>` : ''}</p>
+      <form class="sp-pform">
+        <div class="sp-velden"><label>Voornaam<input name="voornaam" maxlength="60" value="${E(p.voornaam)}" required></label>
+          <label>Achternaam<input name="achternaam" maxlength="80" value="${E(p.achternaam || '')}"></label>
+          <label>Bijnaam<input name="bijnaam" maxlength="40" value="${E(p.bijnaam || '')}"></label></div>
+        ${comite ? `<p class="muted" style="margin:10px 0 4px;font-size:13px">🔒 Alleen het comité ziet dit</p>
+        <div class="sp-velden"><label>Status<select name="status">${['gezocht', 'comite', 'onbereikbaar'].map(k => `<option value="${k}"${p.status === k ? ' selected' : ''}>${STATUS[k][0]}</option>`).join('')}</select></label>
+          <label>E-mail<input name="email" type="email" maxlength="200" value="${E(p.email || '')}"></label>
+          <label>Telefoon<input name="telefoon" maxlength="40" value="${E(p.telefoon || '')}"></label></div>
+        <label style="margin-top:8px">Notitie<input name="notitie" maxlength="500" value="${E(p.notitie || '')}" placeholder="bijv. zus van Femke, woont in Eindhoven"></label>` : ''}
+        <div class="acties" style="justify-content:flex-start"><button class="btn" type="submit">Opslaan</button></div>
+      </form>
+      <div class="acties" style="justify-content:flex-start;align-items:center">
+        ${anderen ? `<select class="sp-kies" data-voor="samen" aria-label="Samenvoegen met"><option value="">Samenvoegen met…</option>${anderen}</select>` : ''}
+        ${comite && regs ? `<select class="sp-kies" data-voor="koppel" aria-label="Koppelen aan inschrijving"><option value="">Koppelen aan inschrijving…</option>${regs}</select>` : ''}
+        <button class="btn danger" type="button" data-persoon-weg>Weghalen…</button>
+      </div></div>`;
+  }
+
+  $('sp-tegels').addEventListener('click', e => {
+    const b = e.target.closest('button[data-pfilter]');
+    if (!b) return;
+    pFilter = pFilter === b.dataset.pfilter ? 'alle' : b.dataset.pfilter;
+    toonPersonen();
+  });
+  $('sp-zoek').addEventListener('input', e => { pZoek = e.target.value; toonPersonen(); });
+  $('sp-personen').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.persoon) { const id = b.dataset.persoon; pOpen.has(id) ? pOpen.delete(id) : pOpen.add(id); return toonPersonen(); }
+    const id = b.closest('.sp-details')?.dataset.id, p = data.personen.find(x => x.id === id);
+    if ('linkWeg' in b.dataset) return actie(b, () => Data.speurLink(id, false));
+    if ('persoonWeg' in b.dataset) {
+      const n = waar(id).length;
+      if (!confirm(`${Reunie.naam(p)} weghalen?${n ? ` De naam verdwijnt ook bij ${n === 1 ? 'het gezicht' : `${n} gezichten`} op de foto's.` : ''}${comite && (p.email || p.telefoon || p.notitie) ? ' De contactgegevens gaan ook weg.' : ''}`)) return;
+      pOpen.delete(id);
+      return actie(b, () => Data.speurVerwijderPersoon(id));
+    }
+  });
+  $('sp-personen').addEventListener('change', e => {
+    const s = e.target.closest('select.sp-kies');
+    if (!s || !s.value) return;
+    const id = s.closest('.sp-details').dataset.id, p = data.personen.find(x => x.id === id);
+    if (s.dataset.voor === 'samen') {
+      const naar = data.personen.find(x => x.id === s.value);
+      if (!confirm(`${Reunie.naam(p)} samenvoegen met ${Reunie.naam(naar)}? Alles van ${Reunie.naam(p)} gaat naar ${Reunie.naam(naar)}.`)) { s.value = ''; return; }
+      pOpen.delete(id); pOpen.add(naar.id);
+      return actie(s, () => Data.speurSamenvoegen(id, naar.id));
+    }
+    const r = inschrijvingen.find(x => x.id === s.value);
+    if (!confirm(`${Reunie.naam(p)} is ${regNaam(r)}, die zich heeft ingeschreven? Bij de foto's staat dan "doet mee" en ${Reunie.naam(p)} gaat uit deze lijst${comite && (p.email || p.telefoon || p.notitie) ? ', met de contactgegevens' : ''}.`)) { s.value = ''; return; }
+    pOpen.delete(id);
+    actie(s, () => Data.speurKoppel(id, r.id));
+  });
+  $('sp-personen').addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = e.target, id = f.closest('.sp-details').dataset.id, knop = f.querySelector('button[type=submit]');
+    if (!f.voornaam.value.trim()) return alert('Vul in elk geval een voornaam in.');
+    actie(knop, async () => {
+      await Data.speurBewerkPersoon(id, { voornaam: f.voornaam.value, achternaam: f.achternaam.value, bijnaam: f.bijnaam.value, status: comite ? f.status.value : null });
+      if (comite) await Data.speurContact(id, { email: f.email.value, telefoon: f.telefoon.value, notitie: f.notitie.value });
+    });
+  });
+
+  // Semicolons and a BOM, so Excel with Dutch settings opens it in columns (like the registrations).
+  $('sp-csv').addEventListener('click', () => {
+    const cel = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const kop = ['Voornaam', 'Achternaam', 'Bijnaam', 'Status', 'Link door', 'Foto\'s', ...(comite ? ['E-mail', 'Telefoon', 'Notitie'] : [])];
+    const regels = data.personen.filter(p => pFilter === 'alle' || pFilter === 'mee' || STATUS[pFilter][2](p)).map(p => [p.voornaam, p.achternaam, p.bijnaam,
+      STATUS[statusVan(p)][0], p.link_naam || '', waar(p.id).map(x => `${dossierNaam(x.d)} (${x.c.nr})`).join(', '),
+      ...(comite ? [p.email, p.telefoon, p.notitie] : [])]);
+    const csv = '﻿' + [kop, ...regels].map(rij => rij.map(cel).join(';')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = `speurtocht-${new Date().toLocaleDateString('sv')}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
 
   return { laad };
 })();

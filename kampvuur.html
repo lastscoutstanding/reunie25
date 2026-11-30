@@ -137,7 +137,7 @@
   </div>
 </main>
 
-<dialog id="lb" class="lightbox" aria-label="Foto">
+<dialog id="lb" class="lightbox" aria-label="Foto" tabindex="-1">
   <button class="lb-sluit" type="button" id="lb-sluit" aria-label="Sluiten">×</button>
   <div class="lb-foto">
     <img id="lb-img" alt="">
@@ -549,7 +549,7 @@
       : `<button class="linkbtn" type="button" id="lb-meld">Sta jij hierop en wil je dat niet? Meld het</button>`) + (ov ? '<br>' + ov : '');
     $('lb-vorige').hidden = $('lb-volgende').hidden = zichtbaar.length < 2;
     toonLbReacties(f);
-    if (!$('lb').open) $('lb').showModal();
+    if (!$('lb').open) { $('lb').showModal(); $('lb').focus(); }
     if (!urls[groot]) Object.assign(urls, await Data.fotoUrls([groot]).catch(() => ({})));
     if (zichtbaar[lbIndex] === f && urls[groot]) $('lb-img').src = urls[groot];
   }

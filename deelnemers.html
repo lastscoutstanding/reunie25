@@ -34,7 +34,7 @@
     <div class="scroll"><table class="ov" id="ov"></table></div>
   </div>
 </main>
-<dialog id="gz" class="card dialoog" aria-label="Foto's">
+<dialog id="gz" class="card dialoog" aria-label="Foto's" tabindex="-1">
   <div class="gezichten" id="gz-fotos"></div>
   <p id="gz-naam" style="text-align:center;font-weight:700;margin:12px 0 4px"></p>
   <p id="gz-meld" style="text-align:center;margin:0;font-size:14px"></p>
@@ -213,7 +213,7 @@
     $('gz-naam').textContent = Reunie.naam(p) || 'Anoniem';
     $('gz-meld').innerHTML = comite ? '' : '<button type="button" class="linkbtn zacht" id="gz-meldknop">Klopt er iets niet met deze foto? Meld het</button>';
     $('gz-form').hidden = true; $('gz-acties').hidden = false; $('gz-reden').value = '';
-    if (!$('gz').open) $('gz').showModal();
+    if (!$('gz').open) { $('gz').showModal(); $('gz').focus(); }
   }
   ['people', 'people2'].forEach(id => $(id).addEventListener('click', e => {
     const b = e.target.closest('button[data-gezicht]');

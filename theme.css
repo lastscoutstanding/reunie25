@@ -273,6 +273,8 @@ footer a { color: inherit; }
 .lijst .acties { justify-content: flex-start; margin-top: 8px; }
 .acties .btn { padding: 7px 14px; font-size: 14px; }
 dialog.dialoog { max-width: min(520px, calc(100vw - 32px)); color: var(--ink); }
+/* Photo viewers focus the dialog itself, so Safari shows no ring on the first link. */
+dialog:focus { outline: none; }
 dialog.dialoog::backdrop { background: rgba(0, 0, 0, .45); }
 
 /* Kampvuur: stories */

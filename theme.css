@@ -595,3 +595,48 @@ svg.speur-foto.in { cursor: grab; }
   .sp-velden, .sp-nieuw { grid-template-columns: 1fr; }
 }
 .sp-balk .btn { padding: 7px 14px; font-size: 14px; }
+/* Speurtocht at the Kampvuur: number badges above the heads, a magnifier next to the name */
+.deuren.vier { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sk-c { cursor: pointer; }
+.sk-c .ring { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+.sk-c .nr { fill: var(--accent); stroke: #412402; stroke-width: 1; }
+.sk-c.benoemd .nr { fill: #fff; }
+.sk-c.gemeld .nr { fill: #c9ced8; }
+.sk-c.sel .nr { stroke: #2c4696; stroke-width: 3; }
+.sk-c text { fill: #412402; font-weight: 700; font-family: system-ui, sans-serif; pointer-events: none; }
+.sk-c .raak { fill: transparent; }
+.sk-balk { display: block; height: 5px; background: var(--chip); border-radius: 3px; margin: 6px 0 2px; overflow: hidden; }
+.sk-balk span { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.sk-dossier { margin-top: 18px; }
+.sk-paneel { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 4px; }
+.sk-loep { width: 100%; aspect-ratio: 1; border-radius: 50%; border: 3px solid var(--accent); background: var(--chip); display: block; }
+.sk-pijlen { display: flex; justify-content: space-between; margin-top: 8px; }
+.sk-pijlen .btn { padding: 4px 16px; font-size: 20px; line-height: 1.2; }
+.sk-nrkop { display: flex; align-items: center; gap: 8px; }
+.sk-wie { font-size: 21px; font-weight: 700; margin: 6px 0 6px; }
+.sk-status { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.sk-status .btn { padding: 7px 14px; font-size: 14px; }
+.sk-klein { font-size: 14px; margin: 8px 0 0; }
+.sk-acties .linkbtn { font-size: 14px; }
+.sk-label { margin: 6px 0 4px; }
+.sk-sugs:not(:empty) { border: 1px solid var(--line); border-radius: 10px; margin-top: 6px; overflow: hidden; background: var(--card); }
+.sk-sugkop { font-size: 13px; margin: 0; padding: 6px 12px; border-bottom: 1px solid var(--line); }
+.sk-sug { display: block; width: 100%; text-align: left; font: inherit; color: var(--ink); background: none; border: 0; border-bottom: 1px solid var(--line); padding: 8px 12px; cursor: pointer; }
+.sk-sug:last-child { border-bottom: 0; }
+.sk-sug:hover, .sk-sug:focus { background: var(--chip); outline: none; }
+.sk-sug small { display: block; font-size: 13px; }
+.sk-sug.nieuw { color: var(--brand); font-weight: 600; }
+.sk-nieuw { display: block; margin-top: 8px; }
+.sk-velden { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+@media (max-width: 600px) {
+  .deuren.vier { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .deuren.vier b { font-size: 12.5px; }
+  .sk-paneel { grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 12px; }
+  .sk-pijlen .btn { padding: 2px 10px; }
+  .sk-velden { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .sp-dossiers { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .sp-dossier { padding: 6px; }
+  .sp-dossier .t { font-size: 14px; line-height: 1.25; }
+}

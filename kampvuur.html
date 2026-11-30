@@ -30,6 +30,15 @@
       <button type="button" data-tab="kletsen" class="on" role="tab" aria-selected="true">
         <span class="vlag" id="d-kletsen-vlag" hidden></span>
         <span class="aantal" id="d-kletsen-n">&nbsp;</span><b>Kletsen</b><span class="voor" id="d-kletsen-voor"></span></button>
+      <button type="button" data-tab="speurtocht" role="tab" aria-selected="false" id="d-speur" hidden>
+        <span class="aantal" id="d-speur-n">&nbsp;</span><b>Speurtocht</b><span class="voor" id="d-speur-voor"></span></button>
+    </div>
+
+    <div id="tab-speurtocht" hidden>
+      <p style="margin-top:0">Herken jij ze nog? Zet namen bij de gezichten op oude groepsfoto's. Zo weten we wie we nog moeten uitnodigen. Heb je nog contact met iemand die gezocht wordt? Stuur de link naar deze site door.</p>
+      <div class="sp-dossiers" id="sk-dossiers"><p class="muted">Laden…</p></div>
+      <p class="muted" id="sk-totaal" style="font-size:14px"></p>
+      <section id="sk-dossier" class="sk-dossier" hidden></section>
     </div>
 
     <div id="tab-kletsen">
@@ -160,6 +169,8 @@
 <script src="data.js"></script>
 <script src="nav.js"></script>
 <script src="overleg.js"></script>
+<script src="speurtocht.js"></script>
+<script src="speurkampvuur.js"></script>
 <script>
   const E = Reunie.esc;
   let verhalen = [], bewerkId = null, teMelden = null;   // teMelden: { soort: 'verhaal' | 'foto', id }
@@ -884,12 +895,14 @@
   // ---- tabs (remembered in the address: kampvuur.html#verhalen, #fotos; Kletsen has none) ----
 
   function tab(naam) {
-    for (const t of ['verhalen', 'fotos', 'kletsen']) $('tab-' + t).hidden = naam !== t;
+    for (const t of ['verhalen', 'fotos', 'kletsen', 'speurtocht']) $('tab-' + t).hidden = naam !== t;
     document.querySelectorAll('#tabs button').forEach(b => {
       b.classList.toggle('on', b.dataset.tab === naam);
       b.setAttribute('aria-selected', b.dataset.tab === naam);
     });
-    history.replaceState(null, '', naam === 'kletsen' ? location.pathname : '#' + naam);
+    // #speurtocht-<dossier> stays: the Speurtocht opens that dossier.
+    if (!(naam === 'speurtocht' && location.hash.startsWith('#speurtocht'))) history.replaceState(null, '', naam === 'kletsen' ? location.pathname : '#' + naam);
+    if (naam === 'speurtocht') SpeurKampvuur.laad();
     if (naam === 'fotos' && !fotos) laadFotos();
     if (naam === 'kletsen' && reactiesKlaar) zetGezien();
   }
@@ -897,9 +910,9 @@
 
   // ---- start -------------------------------------------------------------------
 
-  function buiten(verhalen, fotos, berichten, ingelogd, geparkeerd = false) {
+  function buiten(verhalen, fotos, berichten, ingelogd, geparkeerd = false, speur = 0) {
     const delen = [verhalen && `${verhalen} ${verhalen === 1 ? 'verhaal' : 'verhalen'}`, fotos && `${fotos} ${fotos === 1 ? 'foto' : "foto's"}`,
-      berichten && `${berichten} ${berichten === 1 ? 'bericht' : 'berichten'}`].filter(Boolean);
+      berichten && `${berichten} ${berichten === 1 ? 'bericht' : 'berichten'}`, speur && 'een speurtocht'].filter(Boolean);
     $('buiten-kop').textContent = delen.length ? `Al ${delen.length > 1 ? delen.slice(0, -1).join(', ') + ' en ' + delen.at(-1) : delen[0]} rond het kampvuur!` : 'Verhalen, foto\'s en praatjes van vroeger';
     $('buiten-tekst').textContent = ingelogd
       ? 'Het kampvuur is er voor wie meedoet aan de reünie. Maak je inschrijving af om verhalen en foto\'s te bekijken en mee te kletsen.'
@@ -955,15 +968,23 @@
 
     try {
       if (!Data.ingelogd() || !await Data.magVerhalen()) {
-        const [v, f, r] = await Promise.all([Data.aantalVerhalen().catch(() => 0), Data.aantalFotos().catch(() => 0), Data.aantalReacties().catch(() => 0)]);
+        const [v, f, r, s] = await Promise.all([Data.aantalVerhalen().catch(() => 0), Data.aantalFotos().catch(() => 0), Data.aantalReacties().catch(() => 0),
+          Data.speurAantal().catch(() => ({ dossiers: 0 }))]);
         // Logged in with a registration but no access: the comité parked it for now.
         const geparkeerd = Data.ingelogd() && !!(await Data.ik().catch(() => null))?.geparkeerd;
-        buiten(v, f, r, Data.ingelogd(), geparkeerd);
+        buiten(v, f, r, Data.ingelogd(), geparkeerd, s.dossiers);
       } else {
-        await Promise.all([laad(), laadReacties()]);
+        const [, , speur] = await Promise.all([laad(), laadReacties(), Data.speurAantal().catch(() => ({ dossiers: 0 }))]);
         $('binnen').hidden = false; $('slot').hidden = false;
         toon();
-        tab(location.hash === '#fotos' ? 'fotos' : location.hash === '#verhalen' || DOEL.startsWith('verhaal-') ? 'verhalen' : 'kletsen');
+        // The Speurtocht tile only once a dossier is visible.
+        if (speur.dossiers) {
+          $('d-speur').hidden = false; $('tabs').classList.add('vier');
+          $('d-speur-n').textContent = speur.gevonden;
+          $('d-speur-voor').textContent = `gevonden op ${speur.dossiers} ${speur.dossiers === 1 ? 'groepsfoto' : "groepsfoto's"}`;
+        }
+        tab(location.hash === '#fotos' ? 'fotos' : location.hash === '#verhalen' || DOEL.startsWith('verhaal-') ? 'verhalen'
+          : speur.dossiers && location.hash.startsWith('#speurtocht') ? 'speurtocht' : 'kletsen');
         toonKletsen();
         if (!DOEL.startsWith('foto-') && $('tab-fotos').hidden) laadFotos();     // count and thumbnails on the Foto's tile and in Kletsen
       }

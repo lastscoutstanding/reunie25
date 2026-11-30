@@ -116,7 +116,7 @@ const Speur = (() => {
       wijzers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (wijzers.size === 1) bewogen = false;
       begin = { vb: [...vb], punten: new Map([...wijzers].map(([k, v]) => [k, { ...v }])) };
-      if (ingezoomd() || wijzers.size > 1) svg.setPointerCapture(e.pointerId);
+      if (ingezoomd() || wijzers.size > 1) try { svg.setPointerCapture(e.pointerId); } catch {}
     });
     svg.addEventListener('pointermove', e => {
       if (!wijzers.has(e.pointerId)) return;
@@ -168,6 +168,9 @@ const Speur = (() => {
 
   // Circle of a dossier in image pixels.
   const px = (c, d) => ({ x: c.x * d.breedte, y: c.y * d.hoogte, r: c.r * d.breedte });
+  // Radius of a number badge in image pixels: 11 screen pixels, smaller when the faces are
+  // small on screen (a phone, zoomed out), so the badges do not cover each other.
+  const badge = (r, perPixel) => Math.max(6, Math.min(11, r / perPixel * 0.55)) * perPixel;
 
-  return { norm, zoek, lijktOp, verklein, kijker, px };
+  return { norm, zoek, lijktOp, verklein, kijker, px, badge };
 })();

@@ -157,7 +157,7 @@ const SpeurBeheer = (() => {
   function teken() {
     const { k, cirkels, sel } = editor, s = k.perPixel();
     k.laag.innerHTML = cirkels.map((c, i) => {
-      const b = 11 * s, bx = c.x + c.r * 0.72, by = c.y - c.r * 0.72;
+      const b = Speur.badge(c.r, s), bx = c.x + c.r * 0.72, by = c.y - c.r * 0.72;
       return `<g data-cirkel="${i}" data-sleep class="sp-c${i === sel ? ' sel' : ''}${c.wie ? ' benoemd' : ''}">
         <circle class="ring" cx="${c.x}" cy="${c.y}" r="${c.r}" vector-effect="non-scaling-stroke"><title>${E(naamVan(c.wie) || 'nog geen naam')}</title></circle>
         <circle class="nr" cx="${bx}" cy="${by}" r="${b}" vector-effect="non-scaling-stroke"/>
@@ -184,7 +184,7 @@ const SpeurBeheer = (() => {
     const i = +g.dataset.cirkel, c = editor.cirkels[i], p = editor.k.punt(e);
     sleep = { i, rand: !!e.target.closest('[data-rand]'), dx: p.x - c.x, dy: p.y - c.y, id: e.pointerId };
     if (editor.sel !== i) { editor.sel = i; teken(); }
-    editor.k.svg.setPointerCapture(e.pointerId);
+    try { editor.k.svg.setPointerCapture(e.pointerId); } catch {}
     e.preventDefault();
   });
   $('sp-editor').addEventListener('pointermove', e => {
@@ -203,7 +203,7 @@ const SpeurBeheer = (() => {
     editor.cirkels[editor.sel].r = +e.target.value;
     const k = editor.k, c = editor.cirkels[editor.sel];
     // Redraw only the selected circle, so the slider keeps its grip.
-    const g = k.laag.querySelector(`[data-cirkel="${editor.sel}"]`), s = k.perPixel(), b = 11 * s;
+    const g = k.laag.querySelector(`[data-cirkel="${editor.sel}"]`), s = k.perPixel(), b = Speur.badge(c.r, s);
     g.querySelector('.ring').setAttribute('r', c.r);
     g.querySelector('.nr').setAttribute('cx', c.x + c.r * 0.72); g.querySelector('.nr').setAttribute('cy', c.y - c.r * 0.72);
     g.querySelector('text').setAttribute('x', c.x + c.r * 0.72); g.querySelector('text').setAttribute('y', c.y - c.r * 0.72 + b * 0.36);

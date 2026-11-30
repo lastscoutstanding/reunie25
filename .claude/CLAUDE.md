@@ -198,6 +198,6 @@ Besloten op 18 en 19 november 2026, na mockups:
 - [x] `README.md` toegevoegd (26 november 2026).
 - [x] Verhuisd naar reunie.scoutingbrandevoort.nl (26 november 2026): eigen repo, DNS bij de scouting, oude links sturen door, Supabase Site URL aangepast, testrecord bij Webreus weg.
 - [x] Schema opnieuw gedraaid (Kampvuur/Kletsen: tabel `reacties` en functies), 26 november 2026; live gecontroleerd (`aantal_reacties`, `reacties_lijst` geweigerd voor bezoekers).
-- [ ] Schema opnieuw draaien (parkeren: tabel `geparkeerd`, `parkeer`/`geef_vrij`/`geparkeerden`, aangepaste `mag_verhalen`, `publieke_deelnemers`, `aantal_deelnemers`, `aantal_erbij`, `profielfotos_stempel`), daarna parkeren en vrijgeven live testen. De SQL is niet lokaal getest (geen Postgres hier).
+- [x] Schema opnieuw gedraaid (parkeren: tabel `geparkeerd`, `parkeer`/`geef_vrij`/`geparkeerden`, aangepaste `mag_verhalen`, `publieke_deelnemers`, `aantal_deelnemers`, `aantal_erbij`, `profielfotos_stempel`), 29 november 2026. Parkeren en vrijgeven live getest door Bas (30 november 2026).
 - [ ] Kletsen live testen: bericht, antwoord, reactie bij verhaal en foto, melden, verwijderen, Beheer → Kletsen, geel getal in het menu.
 - [ ] Na de reünie: de scouting vragen de twee DNS-records weg te halen (zie `_docs/verhuizing.md`, afbouw).

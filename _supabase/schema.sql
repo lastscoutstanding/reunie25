@@ -694,8 +694,9 @@ create policy "eigen foto verwijderen" on public.fotos
   for delete to authenticated using (auteur = auth.uid());
 
 -- May the logged-in user see this file? Your own, placed ones (participants) and all (comité).
--- Also profile photos: your own, visible ones (participants) and all (comité).
--- plpgsql, so it may refer to public.profielfotos, which is created further down.
+-- Also profile photos: your own, visible ones (participants) and all (comité), and Speurtocht
+-- dossiers: visible ones (participants) and all (who manages the Speurtocht).
+-- plpgsql, so it may refer to public.profielfotos and public.dossiers, created further down.
 create or replace function public.foto_zichtbaar(naam text)
 returns boolean
 language plpgsql stable security definer set search_path = public
@@ -706,7 +707,10 @@ begin
       and (f.auteur = auth.uid() or public.is_beheerder() or (f.status = 'geplaatst' and public.mag_verhalen())))
   or exists (select 1 from profielfotos p
     where naam = p.pad || '.jpg'
-      and (p.auteur = auth.uid() or public.is_beheerder() or (p.status = 'zichtbaar' and public.mag_verhalen())));
+      and (p.auteur = auth.uid() or public.is_beheerder() or (p.status = 'zichtbaar' and public.mag_verhalen())))
+  or exists (select 1 from dossiers o
+    where naam in (o.pad || '.jpg', o.pad || '-klein.jpg')
+      and (public.mag_speur_beheren() or (o.status = 'zichtbaar' and public.mag_verhalen())));
 end;
 $$;
 
@@ -1505,6 +1509,636 @@ grant execute on function public.verwijder_reactie(uuid) to authenticated;
 grant execute on function public.meld_reactie(uuid, text) to authenticated;
 grant execute on function public.reacties_te_beoordelen() to authenticated;
 grant execute on function public.beoordeel_reactie(uuid, text) to authenticated;
+
+-- ---------------------------------------------------------------- Speurtocht (Kampvuur)
+
+-- Group photos ("dossiers") where participants put names to faces, so the comité learns whom
+-- to invite. The comité uploads a dossier and draws the circles (cirkels); participants name
+-- each circle: someone who already takes part (deelnemer) or a person we are looking for
+-- (gezochten). Someone else's name on a circle is not overwritten: a different name becomes a
+-- voorstel, and the comité decides. Participants never enter contact details; they can say
+-- "Ik stuur de link door" (link_door, counts for 14 days). Contact details and notes are in a
+-- separate table, for the comité only. Nobody reads these tables directly: everything goes
+-- through the functions below. Wiped with everything else (see the privacy statement).
+-- Files: bucket "fotos", speurtocht/<id>.jpg (max 3000 px) and speurtocht/<id>-klein.jpg.
+
+create table if not exists public.dossiers (
+  id          uuid primary key default gen_random_uuid(),
+  pad         text not null unique,                 -- 'speurtocht/<id>' without extension
+  titel       text not null default '' check (char_length(titel) <= 80),
+  speltak     text check (char_length(speltak) <= 40),
+  jaar        int check (jaar between 1930 and 2030),
+  breedte     int,
+  hoogte      int,
+  status      text not null default 'concept' check (status in ('concept', 'zichtbaar')),
+  door        text,                                 -- name of who uploaded it
+  aangemaakt  timestamptz not null default now()
+);
+
+-- People named on a dossier who are not (yet) registered. status is set by the comité:
+-- gezocht, comite (the comité has contact) or onbereikbaar.
+create table if not exists public.gezochten (
+  id          uuid primary key default gen_random_uuid(),
+  voornaam    text not null check (char_length(voornaam) between 1 and 60),
+  achternaam  text not null default '' check (char_length(achternaam) <= 80),
+  bijnaam     text not null default '' check (char_length(bijnaam) <= 40),
+  status      text not null default 'gezocht' check (status in ('gezocht', 'comite', 'onbereikbaar')),
+  link_door   uuid references auth.users (id) on delete set null,
+  link_op     timestamptz,
+  door        uuid references auth.users (id) on delete set null,
+  aangemaakt  timestamptz not null default now()
+);
+
+-- Comité only: how to reach a person, and notes.
+create table if not exists public.gezocht_contact (
+  gezocht     uuid primary key references public.gezochten (id) on delete cascade,
+  email       text check (char_length(email) <= 200),
+  telefoon    text check (char_length(telefoon) <= 40),
+  notitie     text check (char_length(notitie) <= 500)
+);
+
+-- A circle on a dossier: x and y as a fraction of the width and height, r of the width.
+-- Named: gezocht or deelnemer (never both). gemeld = reported ("Dat ben ik, haal me weg"):
+-- the name is hidden until the comité decides.
+create table if not exists public.cirkels (
+  id           uuid primary key default gen_random_uuid(),
+  dossier      uuid not null references public.dossiers (id) on delete cascade,
+  nr           int not null,
+  x            real not null check (x between 0 and 1),
+  y            real not null check (y between 0 and 1),
+  r            real not null check (r between 0.003 and 0.5),
+  gezocht      uuid references public.gezochten (id) on delete set null,
+  deelnemer    uuid references public.deelnemers (id) on delete set null,
+  genoemd_door uuid references auth.users (id) on delete set null,
+  gemeld       boolean not null default false,
+  melding      text check (char_length(melding) <= 500),
+  gemeld_door  text,
+  gemeld_op    timestamptz,
+  check (num_nonnulls(gezocht, deelnemer) <= 1)
+);
+create index if not exists cirkels_dossier on public.cirkels (dossier, nr);
+
+-- A different name for a circle someone else already named; the comité decides.
+create table if not exists public.voorstellen (
+  id          uuid primary key default gen_random_uuid(),
+  cirkel      uuid not null references public.cirkels (id) on delete cascade,
+  gezocht     uuid references public.gezochten (id) on delete cascade,
+  deelnemer   uuid references public.deelnemers (id) on delete cascade,
+  door        uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  door_naam   text,
+  aangemaakt  timestamptz not null default now(),
+  check (num_nonnulls(gezocht, deelnemer) = 1),
+  unique (cirkel, door)
+);
+
+-- Participants are referred to by a random key, never by their id: the id is in the paths of
+-- photos shared without a name, so it must not be linked to a name.
+create table if not exists public.speur_sleutels (
+  deelnemer   uuid primary key references public.deelnemers (id) on delete cascade,
+  sleutel     uuid not null unique default gen_random_uuid()
+);
+
+-- Pairs the comité said are not the same person (a < b): persons, or a person and a registration.
+create table if not exists public.speur_nee (
+  a uuid not null,
+  b uuid not null,
+  primary key (a, b)
+);
+
+alter table public.dossiers enable row level security;
+alter table public.gezochten enable row level security;
+alter table public.gezocht_contact enable row level security;
+alter table public.cirkels enable row level security;
+alter table public.voorstellen enable row level security;
+alter table public.speur_sleutels enable row level security;
+alter table public.speur_nee enable row level security;
+revoke all on table public.dossiers, public.gezochten, public.gezocht_contact, public.cirkels,
+                    public.voorstellen, public.speur_sleutels, public.speur_nee from anon, authenticated;
+
+-- Who may manage dossiers, circles and names (not contact details): the comité.
+create or replace function public.mag_speur_beheren()
+returns boolean
+language sql stable security definer set search_path = public
+as $$ select public.is_beheerder(); $$;
+
+-- 'p:<id>' (gezochten) or 'd:<sleutel>' (deelnemers) to ids; nulls when unknown.
+create or replace function public.speur_wie(wie text, out g_id uuid, out d_id uuid)
+language plpgsql stable security definer set search_path = public
+as $$
+begin
+  if wie like 'p:%' then
+    select p.id into g_id from gezochten p where p.id::text = substr(wie, 3);
+  elsif wie like 'd:%' then
+    select s.deelnemer into d_id from speur_sleutels s where s.sleutel::text = substr(wie, 3);
+  end if;
+end;
+$$;
+
+-- The 'p:' / 'd:' key of a named circle, or null.
+create or replace function public.speur_sleutel(g uuid, d uuid)
+returns text
+language sql stable security definer set search_path = public
+as $$
+  select case when g is not null then 'p:' || g
+              when d is not null then 'd:' || (select s.sleutel from speur_sleutels s where s.deelnemer = d) end;
+$$;
+
+-- Files of a dossier may be uploaded (row first) and removed by whoever manages the Speurtocht.
+create or replace function public.speur_bestand(naam text)
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select public.mag_speur_beheren() and exists (select 1 from dossiers o where naam in (o.pad || '.jpg', o.pad || '-klein.jpg'));
+$$;
+
+drop policy if exists "speurtocht uploaden" on storage.objects;
+create policy "speurtocht uploaden" on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'fotos' and (storage.foldername(name))[1] = 'speurtocht' and public.speur_bestand(name));
+drop policy if exists "speurtocht verwijderen" on storage.objects;
+create policy "speurtocht verwijderen" on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'fotos' and (storage.foldername(name))[1] = 'speurtocht' and public.mag_speur_beheren());
+
+-- Everyone: how many dossiers are visible and how many people are named on them (tile, teaser).
+create or replace function public.speur_aantal()
+returns jsonb
+language sql stable security definer set search_path = public
+as $$
+  select jsonb_build_object(
+    'dossiers', (select count(*)::int from dossiers where status = 'zichtbaar'),
+    'gevonden', (select count(distinct coalesce(c.gezocht, c.deelnemer))::int from cirkels c
+                 join dossiers o on o.id = c.dossier where o.status = 'zichtbaar' and not c.gemeld));
+$$;
+
+-- Participants: the visible dossiers with their circles, all persons we look for, and the
+-- registered participants with what they show on "Wie doen er mee?" (for the suggestions).
+create or replace function public.speurtocht()
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+declare
+  ik    uuid := auth.uid();
+  grens timestamptz := now() - interval '14 days';
+begin
+  if not mag_verhalen() then raise exception 'alleen voor deelnemers' using errcode = '42501'; end if;
+  insert into speur_sleutels (deelnemer) select d.id from deelnemers d on conflict do nothing;
+  return jsonb_build_object(
+    'dossiers', coalesce((select jsonb_agg(jsonb_build_object(
+        'id', o.id, 'pad', o.pad, 'titel', o.titel, 'speltak', o.speltak, 'jaar', o.jaar,
+        'breedte', o.breedte, 'hoogte', o.hoogte,
+        'cirkels', coalesce((select jsonb_agg(jsonb_build_object(
+            'id', c.id, 'nr', c.nr, 'x', c.x, 'y', c.y, 'r', c.r,
+            'wie', case when c.gemeld then null
+                        when c.deelnemer is not null and exists (select 1 from geparkeerd g where g.deelnemer = c.deelnemer) then null
+                        else speur_sleutel(c.gezocht, c.deelnemer) end,
+            'eigen', coalesce(c.genoemd_door = ik, false),
+            'gemeld', c.gemeld,
+            'voorstel', exists (select 1 from voorstellen v where v.cirkel = c.id and v.door = ik)
+          ) order by c.nr) from cirkels c where c.dossier = o.id), '[]'::jsonb)
+      ) order by o.aangemaakt) from dossiers o where o.status = 'zichtbaar'), '[]'::jsonb),
+    'personen', coalesce((select jsonb_agg(jsonb_build_object(
+        'id', 'p:' || p.id, 'voornaam', p.voornaam, 'achternaam', nullif(p.achternaam, ''), 'bijnaam', nullif(p.bijnaam, ''),
+        'status', case when p.status = 'comite' then 'comite' when p.link_op > grens then 'link' else 'gezocht' end,
+        'link_naam', case when p.status <> 'comite' and p.link_op > grens and p.link_door is distinct from ik then
+             coalesce((select case when d.toon_voornaam then d.voornaam end from deelnemers d where d.id = p.link_door), 'iemand') end,
+        'link_eigen', coalesce(p.status <> 'comite' and p.link_op > grens and p.link_door = ik, false)
+      ) order by p.voornaam, p.achternaam) from gezochten p), '[]'::jsonb),
+    'deelnemers', coalesce((select jsonb_agg(jsonb_build_object(
+        'id', 'd:' || s.sleutel,
+        'voornaam', case when d.toon_voornaam then d.voornaam end,
+        'achternaam', case when d.toon_achternaam and d.achternaam <> '' then d.achternaam end,
+        'bijnaam', case when d.toon_bijnaam and d.bijnaam <> '' then d.bijnaam end,
+        'takken', case when d.toon_takken and jsonb_array_length(d.takken) > 0 then d.takken end,
+        'ik', d.id = ik
+      ) order by d.aangemaakt) from deelnemers d join speur_sleutels s on s.deelnemer = d.id
+      where not exists (select 1 from geparkeerd g where g.deelnemer = d.id)), '[]'::jsonb));
+end;
+$$;
+
+-- Participants: name a circle. wie = 'p:…' or 'd:…' from speurtocht(), or nieuw =
+-- {"voornaam", "achternaam", "bijnaam"} for a new person (an existing one with the same first
+-- and last name is reused). Returns 'genoemd', 'al' (it already had this name) or 'voorstel'
+-- (someone else named it differently; the comité decides).
+create or replace function public.speur_noem(cirkel uuid, wie text default null, nieuw jsonb default null)
+returns text
+language plpgsql security definer set search_path = public
+as $$
+#variable_conflict use_variable
+declare
+  c  cirkels;
+  g  uuid;
+  d  uuid;
+  vn text;
+  an text;
+  bn text;
+begin
+  if not mag_verhalen() then raise exception 'alleen voor deelnemers' using errcode = '42501'; end if;
+  select k.* into c from cirkels k join dossiers o on o.id = k.dossier
+    where k.id = cirkel and not k.gemeld and (o.status = 'zichtbaar' or mag_speur_beheren());
+  if c.id is null then raise exception 'weg' using errcode = 'P0002'; end if;
+  if nieuw is not null then
+    vn := left(trim(coalesce(nieuw ->> 'voornaam', '')), 60);
+    an := left(trim(coalesce(nieuw ->> 'achternaam', '')), 80);
+    bn := left(trim(coalesce(nieuw ->> 'bijnaam', '')), 40);
+    if vn = '' then raise exception 'voornaam' using errcode = '22023'; end if;
+    select p.id into g from gezochten p where lower(p.voornaam) = lower(vn) and lower(p.achternaam) = lower(an) limit 1;
+    if g is null then
+      if (select count(*) from gezochten p where p.door = auth.uid() and p.aangemaakt > now() - interval '1 hour') >= 60 then
+        raise exception 'te_snel' using errcode = '54000';
+      end if;
+      insert into gezochten (voornaam, achternaam, bijnaam, door) values (vn, an, bn, auth.uid()) returning id into g;
+    elsif bn <> '' then
+      update gezochten p set bijnaam = bn where p.id = g and p.bijnaam = '';
+    end if;
+  else
+    select w.g_id, w.d_id into g, d from speur_wie(wie) w;
+    if g is null and d is null then raise exception 'weg' using errcode = 'P0002'; end if;
+  end if;
+  if c.gezocht is not distinct from g and c.deelnemer is not distinct from d then return 'al'; end if;
+  if (c.gezocht is null and c.deelnemer is null) or c.genoemd_door = auth.uid() then
+    update cirkels k set gezocht = g, deelnemer = d, genoemd_door = auth.uid() where k.id = cirkel;
+    delete from voorstellen v where v.cirkel = cirkel and v.gezocht is not distinct from g and v.deelnemer is not distinct from d;
+    return 'genoemd';
+  end if;
+  insert into voorstellen (cirkel, gezocht, deelnemer, door, door_naam) values (cirkel, g, d, auth.uid(), mijn_naam())
+    on conflict on constraint voorstellen_cirkel_door_key
+    do update set gezocht = excluded.gezocht, deelnemer = excluded.deelnemer, aangemaakt = now();
+  return 'voorstel';
+end;
+$$;
+
+-- Participants: take back your own name on a circle (or the comité any), or your own voorstel.
+-- A person you added a moment ago and who is nowhere else goes too (a typo, say).
+create or replace function public.speur_wis_naam(cirkel uuid)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+#variable_conflict use_variable
+declare
+  g uuid;
+begin
+  if not mag_verhalen() then raise exception 'alleen voor deelnemers' using errcode = '42501'; end if;
+  if exists (select 1 from voorstellen v where v.cirkel = cirkel and v.door = auth.uid()) then
+    select v.gezocht into g from voorstellen v where v.cirkel = cirkel and v.door = auth.uid();
+    delete from voorstellen v where v.cirkel = cirkel and v.door = auth.uid();
+  else
+    select k.gezocht into g from cirkels k where k.id = cirkel and (k.genoemd_door = auth.uid() or mag_speur_beheren());
+    update cirkels k set gezocht = null, deelnemer = null, genoemd_door = null
+      where k.id = cirkel and (k.genoemd_door = auth.uid() or mag_speur_beheren());
+  end if;
+  delete from gezochten p where p.id = g and p.door = auth.uid() and p.aangemaakt > now() - interval '1 day'
+    and not exists (select 1 from cirkels k where k.gezocht = p.id)
+    and not exists (select 1 from voorstellen v where v.gezocht = p.id);
+end;
+$$;
+
+-- Participants: "Ik stuur de link door" (aan) or "Lukt toch niet" (uit, your own; the comité any).
+-- Someone else's link counts for 14 days; after that anyone can take it over.
+create or replace function public.speur_link(persoon uuid, aan boolean)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if not mag_verhalen() then raise exception 'alleen voor deelnemers' using errcode = '42501'; end if;
+  if aan then
+    update gezochten p set link_door = auth.uid(), link_op = now()
+      where p.id = persoon and p.status <> 'comite'
+        and (p.link_op is null or p.link_op < now() - interval '14 days' or p.link_door = auth.uid());
+  else
+    update gezochten p set link_door = null, link_op = null
+      where p.id = persoon and (p.link_door = auth.uid() or mag_speur_beheren());
+  end if;
+end;
+$$;
+
+-- Participants: report a named circle ("Dat ben ik, haal me weg", or a wrong name). The name is
+-- hidden at once, until the comité decides.
+create or replace function public.speur_meld(cirkel uuid, reden text default null)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if not mag_verhalen() then raise exception 'alleen voor deelnemers' using errcode = '42501'; end if;
+  update cirkels k set gemeld = true, melding = left(nullif(trim(reden), ''), 500), gemeld_door = mijn_naam(), gemeld_op = now()
+    where k.id = cirkel and not k.gemeld and (k.gezocht is not null or k.deelnemer is not null);
+end;
+$$;
+
+-- Managing (Beheer > Speurtocht): all dossiers (also concepts) with circles, all persons, the
+-- registered participants named on a circle, open voorstellen and the pairs marked "not the same".
+-- Contact details and full names of participants only for the comité.
+create or replace function public.speur_beheer()
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+declare
+  comite boolean := is_beheerder();
+  grens  timestamptz := now() - interval '14 days';
+begin
+  if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  insert into speur_sleutels (deelnemer) select d.id from deelnemers d on conflict do nothing;
+  return jsonb_build_object(
+    'dossiers', coalesce((select jsonb_agg(jsonb_build_object(
+        'id', o.id, 'pad', o.pad, 'titel', o.titel, 'speltak', o.speltak, 'jaar', o.jaar,
+        'breedte', o.breedte, 'hoogte', o.hoogte, 'status', o.status, 'door', o.door, 'aangemaakt', o.aangemaakt,
+        'cirkels', coalesce((select jsonb_agg(jsonb_build_object(
+            'id', c.id, 'nr', c.nr, 'x', c.x, 'y', c.y, 'r', c.r,
+            'wie', speur_sleutel(c.gezocht, c.deelnemer),
+            'genoemd_door', (select coalesce(nullif(trim(d.voornaam), ''), 'iemand') from deelnemers d where d.id = c.genoemd_door),
+            'gemeld', c.gemeld, 'melding', c.melding, 'gemeld_door', c.gemeld_door, 'gemeld_op', c.gemeld_op
+          ) order by c.nr) from cirkels c where c.dossier = o.id), '[]'::jsonb)
+      ) order by o.aangemaakt) from dossiers o), '[]'::jsonb),
+    'personen', coalesce((select jsonb_agg(jsonb_build_object(
+        'id', 'p:' || p.id, 'voornaam', p.voornaam, 'achternaam', nullif(p.achternaam, ''), 'bijnaam', nullif(p.bijnaam, ''),
+        'status', p.status,
+        'link_naam', case when p.link_op > grens then
+             (select coalesce(nullif(trim(d.voornaam), ''), 'iemand') from deelnemers d where d.id = p.link_door) end,
+        'link_op', case when p.link_op > grens then p.link_op end,
+        'door', (select coalesce(nullif(trim(d.voornaam), ''), 'iemand') from deelnemers d where d.id = p.door),
+        'aangemaakt', p.aangemaakt,
+        'email', case when comite then k.email end, 'telefoon', case when comite then k.telefoon end,
+        'notitie', case when comite then k.notitie end
+      ) order by p.voornaam, p.achternaam) from gezochten p left join gezocht_contact k on k.gezocht = p.id), '[]'::jsonb),
+    'deelnemers', coalesce((select jsonb_agg(jsonb_build_object(
+        'id', 'd:' || s.sleutel,
+        'voornaam', case when comite or d.toon_voornaam then d.voornaam end,
+        'achternaam', case when (comite or d.toon_achternaam) and d.achternaam <> '' then d.achternaam end,
+        'bijnaam', case when (comite or d.toon_bijnaam) and d.bijnaam <> '' then d.bijnaam end,
+        'deelnemer', case when comite then d.id end
+      )) from deelnemers d join speur_sleutels s on s.deelnemer = d.id
+      where exists (select 1 from cirkels c where c.deelnemer = d.id)
+         or exists (select 1 from voorstellen v where v.deelnemer = d.id)), '[]'::jsonb),
+    'voorstellen', coalesce((select jsonb_agg(jsonb_build_object(
+        'id', v.id, 'cirkel', v.cirkel, 'wie', speur_sleutel(v.gezocht, v.deelnemer), 'door', v.door_naam, 'aangemaakt', v.aangemaakt
+      ) order by v.aangemaakt) from voorstellen v), '[]'::jsonb),
+    'nee', coalesce((select jsonb_agg(jsonb_build_array(n.a, n.b)) from speur_nee n), '[]'::jsonb));
+end;
+$$;
+
+-- Managing: a new dossier as concept. Returns the pad; the site then uploads the files.
+create or replace function public.speur_nieuw_dossier(titel text, speltak text default null, jaar int default null,
+                                                      breedte int default null, hoogte int default null)
+returns text
+language plpgsql security definer set search_path = public
+as $$
+#variable_conflict use_variable
+declare
+  i uuid := gen_random_uuid();
+begin
+  if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  insert into dossiers (id, pad, titel, speltak, jaar, breedte, hoogte, door)
+    values (i, 'speurtocht/' || i, left(trim(coalesce(titel, '')), 80), nullif(trim(speltak), ''), jaar, breedte, hoogte, mijn_naam());
+  return 'speurtocht/' || i;
+end;
+$$;
+
+create or replace function public.speur_bewerk_dossier(dossier uuid, titel text, speltak text, jaar int, status text)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+#variable_conflict use_variable
+begin
+  if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  update dossiers o set titel = left(trim(coalesce(titel, '')), 80), speltak = nullif(trim(speltak), ''), jaar = jaar,
+                        status = coalesce(status, o.status)
+    where o.id = dossier;
+end;
+$$;
+
+-- Managing: remove a dossier with its circles. Returns the pad, so the site can delete the files.
+create or replace function public.speur_verwijder_dossier(dossier uuid)
+returns text
+language plpgsql security definer set search_path = public
+as $$
+#variable_conflict use_variable
+declare
+  weg text;
+begin
+  if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  delete from dossiers o where o.id = dossier returning o.pad into weg;
+  return weg;
+end;
+$$;
+
+-- Managing: the circles of a dossier, in order: [{ "id"?, "x", "y", "r" }]. Circles that are
+-- not in the list go; numbers follow the order. Names stay with their circle.
+create or replace function public.speur_bewaar_cirkels(dossier uuid, lijst jsonb)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+#variable_conflict use_variable
+declare
+  e jsonb;
+  n int;
+begin
+  if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  if jsonb_typeof(lijst) <> 'array' or jsonb_array_length(lijst) > 300 then raise exception 'lijst' using errcode = '22023'; end if;
+  delete from cirkels k where k.dossier = dossier
+    and k.id::text not in (select x ->> 'id' from jsonb_array_elements(lijst) x where x ->> 'id' is not null);
+  for e, n in select x, i from jsonb_array_elements(lijst) with ordinality t(x, i) loop
+    if e ->> 'id' is not null and exists (select 1 from cirkels k where k.id::text = e ->> 'id' and k.dossier = dossier) then
+      update cirkels k set nr = n,
+        x = least(greatest((e ->> 'x')::real, 0), 1), y = least(greatest((e ->> 'y')::real, 0), 1),
+        r = least(greatest((e ->> 'r')::real, 0.003), 0.5)
+        where k.id::text = e ->> 'id';
+    else
+      insert into cirkels (dossier, nr, x, y, r)
+        values (dossier, n, least(greatest((e ->> 'x')::real, 0), 1), least(greatest((e ->> 'y')::real, 0), 1),
+                least(greatest((e ->> 'r')::real, 0.003), 0.5));
+    end if;
+  end loop;
+end;
+$$;
+
+-- Managing: change a person's name. The status (gezocht / comite / onbereikbaar) only the comité;
+-- null leaves it as it is.
+create or replace function public.speur_bewerk_persoon(persoon uuid, voornaam text, achternaam text, bijnaam text, status text default null)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+#variable_conflict use_variable
+begin
+  if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  if status is not null and not is_beheerder() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  if trim(coalesce(voornaam, '')) = '' then raise exception 'voornaam' using errcode = '22023'; end if;
+  update gezochten p set voornaam = left(trim(voornaam), 60), achternaam = left(trim(coalesce(achternaam, '')), 80),
+                         bijnaam = left(trim(coalesce(bijnaam, '')), 40), status = coalesce(status, p.status)
+    where p.id = persoon;
+end;
+$$;
+
+-- Comité: contact details and a note for a person; all empty = removed.
+create or replace function public.speur_contact(persoon uuid, email text, telefoon text, notitie text)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+#variable_conflict use_variable
+begin
+  if not is_beheerder() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  if coalesce(trim(email), '') = '' and coalesce(trim(telefoon), '') = '' and coalesce(trim(notitie), '') = '' then
+    delete from gezocht_contact k where k.gezocht = persoon;
+  else
+    insert into gezocht_contact (gezocht, email, telefoon, notitie)
+      values (persoon, left(nullif(trim(email), ''), 200), left(nullif(trim(telefoon), ''), 40), left(nullif(trim(notitie), ''), 500))
+      on conflict on constraint gezocht_contact_pkey
+      do update set email = excluded.email, telefoon = excluded.telefoon, notitie = excluded.notitie;
+  end if;
+end;
+$$;
+
+-- Managing: remove a person; their circles become unnamed.
+create or replace function public.speur_verwijder_persoon(persoon uuid)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  delete from speur_nee n where n.a = persoon or n.b = persoon;
+  delete from gezochten p where p.id = persoon;
+end;
+$$;
+
+-- Managing: two persons are the same; van goes into naar (circles, voorstellen, contact, link).
+create or replace function public.speur_samenvoegen(van uuid, naar uuid)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  if van = naar or not exists (select 1 from gezochten p where p.id = naar) then return; end if;
+  update cirkels k set gezocht = naar where k.gezocht = van;
+  update voorstellen v set gezocht = naar where v.gezocht = van;
+  delete from voorstellen v using cirkels k where v.cirkel = k.id and v.gezocht = k.gezocht;
+  insert into gezocht_contact (gezocht, email, telefoon, notitie)
+    select naar, k.email, k.telefoon, k.notitie from gezocht_contact k where k.gezocht = van
+    on conflict on constraint gezocht_contact_pkey do update set
+      email = coalesce(gezocht_contact.email, excluded.email),
+      telefoon = coalesce(gezocht_contact.telefoon, excluded.telefoon),
+      notitie = left(concat_ws(' · ', gezocht_contact.notitie, excluded.notitie), 500);
+  update gezochten p set
+    bijnaam = case when p.bijnaam = '' then (select o.bijnaam from gezochten o where o.id = van) else p.bijnaam end,
+    link_door = coalesce(p.link_door, (select o.link_door from gezochten o where o.id = van)),
+    link_op = coalesce(p.link_op, (select o.link_op from gezochten o where o.id = van))
+    where p.id = naar;
+  delete from speur_nee n where n.a = van or n.b = van;
+  delete from gezochten p where p.id = van;
+end;
+$$;
+
+-- Comité: a person turned out to be registered. Their circles and voorstellen move to the
+-- registration; the person (and the contact details) go.
+create or replace function public.speur_koppel(persoon uuid, deelnemer uuid)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+#variable_conflict use_variable
+begin
+  if not is_beheerder() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  if not exists (select 1 from deelnemers d where d.id = deelnemer) then raise exception 'weg' using errcode = 'P0002'; end if;
+  update cirkels k set gezocht = null, deelnemer = deelnemer where k.gezocht = persoon;
+  update voorstellen v set gezocht = null, deelnemer = deelnemer where v.gezocht = persoon;
+  delete from voorstellen v using cirkels k where v.cirkel = k.id and v.deelnemer = k.deelnemer;
+  delete from speur_nee n where n.a = persoon or n.b = persoon;
+  delete from gezochten p where p.id = persoon;
+end;
+$$;
+
+-- Managing: two persons (or a person and a registration) are not the same; stop suggesting it.
+create or replace function public.speur_niet_dubbel(een uuid, ander uuid)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  insert into speur_nee (a, b) values (least(een, ander), greatest(een, ander)) on conflict do nothing;
+end;
+$$;
+
+-- Managing: accept a voorstel (the circle gets that name; other voorstellen for it go) or reject it.
+create or replace function public.speur_voorstel(voorstel uuid, aannemen boolean)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v voorstellen;
+begin
+  if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  select * into v from voorstellen where id = voorstel;
+  if v.id is null then return; end if;
+  if aannemen then
+    update cirkels k set gezocht = v.gezocht, deelnemer = v.deelnemer, genoemd_door = v.door where k.id = v.cirkel;
+    delete from voorstellen w where w.cirkel = v.cirkel;
+  else
+    delete from voorstellen w where w.id = v.id;
+  end if;
+end;
+$$;
+
+-- Managing: a reported circle: 'tonen' (the name is fine) or 'wissen' (remove the name).
+create or replace function public.speur_melding(cirkel uuid, actie text)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+#variable_conflict use_variable
+begin
+  if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  if actie = 'tonen' then
+    update cirkels k set gemeld = false, melding = null, gemeld_door = null, gemeld_op = null where k.id = cirkel;
+  elsif actie = 'wissen' then
+    update cirkels k set gemeld = false, melding = null, gemeld_door = null, gemeld_op = null,
+                         gezocht = null, deelnemer = null, genoemd_door = null where k.id = cirkel;
+    delete from voorstellen v where v.cirkel = cirkel;
+  else
+    raise exception 'onbekende actie' using errcode = '22023';
+  end if;
+end;
+$$;
+
+revoke all on function public.mag_speur_beheren() from public, anon, authenticated;
+revoke all on function public.speur_wie(text) from public, anon, authenticated;
+revoke all on function public.speur_sleutel(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.speur_bestand(text) from public, anon, authenticated;
+revoke all on function public.speur_aantal() from public, anon, authenticated;
+revoke all on function public.speurtocht() from public, anon, authenticated;
+revoke all on function public.speur_noem(uuid, text, jsonb) from public, anon, authenticated;
+revoke all on function public.speur_wis_naam(uuid) from public, anon, authenticated;
+revoke all on function public.speur_link(uuid, boolean) from public, anon, authenticated;
+revoke all on function public.speur_meld(uuid, text) from public, anon, authenticated;
+revoke all on function public.speur_beheer() from public, anon, authenticated;
+revoke all on function public.speur_nieuw_dossier(text, text, int, int, int) from public, anon, authenticated;
+revoke all on function public.speur_bewerk_dossier(uuid, text, text, int, text) from public, anon, authenticated;
+revoke all on function public.speur_verwijder_dossier(uuid) from public, anon, authenticated;
+revoke all on function public.speur_bewaar_cirkels(uuid, jsonb) from public, anon, authenticated;
+revoke all on function public.speur_bewerk_persoon(uuid, text, text, text, text) from public, anon, authenticated;
+revoke all on function public.speur_contact(uuid, text, text, text) from public, anon, authenticated;
+revoke all on function public.speur_verwijder_persoon(uuid) from public, anon, authenticated;
+revoke all on function public.speur_samenvoegen(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.speur_koppel(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.speur_niet_dubbel(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.speur_voorstel(uuid, boolean) from public, anon, authenticated;
+revoke all on function public.speur_melding(uuid, text) from public, anon, authenticated;
+grant execute on function public.mag_speur_beheren() to authenticated;
+grant execute on function public.speur_bestand(text) to authenticated;
+grant execute on function public.speur_aantal() to anon, authenticated;
+grant execute on function public.speurtocht() to authenticated;
+grant execute on function public.speur_noem(uuid, text, jsonb) to authenticated;
+grant execute on function public.speur_wis_naam(uuid) to authenticated;
+grant execute on function public.speur_link(uuid, boolean) to authenticated;
+grant execute on function public.speur_meld(uuid, text) to authenticated;
+grant execute on function public.speur_beheer() to authenticated;
+grant execute on function public.speur_nieuw_dossier(text, text, int, int, int) to authenticated;
+grant execute on function public.speur_bewerk_dossier(uuid, text, text, int, text) to authenticated;
+grant execute on function public.speur_verwijder_dossier(uuid) to authenticated;
+grant execute on function public.speur_bewaar_cirkels(uuid, jsonb) to authenticated;
+grant execute on function public.speur_bewerk_persoon(uuid, text, text, text, text) to authenticated;
+grant execute on function public.speur_contact(uuid, text, text, text) to authenticated;
+grant execute on function public.speur_verwijder_persoon(uuid) to authenticated;
+grant execute on function public.speur_samenvoegen(uuid, uuid) to authenticated;
+grant execute on function public.speur_koppel(uuid, uuid) to authenticated;
+grant execute on function public.speur_niet_dubbel(uuid, uuid) to authenticated;
+grant execute on function public.speur_voorstel(uuid, boolean) to authenticated;
+grant execute on function public.speur_melding(uuid, text) to authenticated;
 
 -- Comité members: hoofdbeheerders add ordinary beheerders on the site (Beheer > Comité).
 -- Hoofdbeheerders are set here only:

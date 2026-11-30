@@ -50,6 +50,15 @@
 // says whether a conversation has something new for you; nieuwVoorMij() gives the counts
 // { overleg, beoordelen_nieuw, beoordelen } for the menu and the tabs.
 //
+// Speurtocht (Kampvuur): group photos (dossiers) with numbered circles; participants put names to
+// faces. speurtocht() gives { dossiers: [{ id, pad, titel, speltak, jaar, breedte, hoogte,
+//   cirkels: [{ id, nr, x, y, r, wie, eigen, gemeld, voorstel }] }], personen, deelnemers }
+// x, y: fraction of width and height, r: of the width. wie = 'p:<id>' (a person in personen:
+// { id, voornaam, achternaam, bijnaam, status: 'gezocht' | 'link' | 'comite', link_naam, link_eigen })
+// or 'd:<key>' (a participant in deelnemers, with what they show on "Wie doen er mee?"), or null.
+// speurBeheer() gives the same for whoever manages it, plus concepts, contact details (comité),
+// voorstellen (a different name for a named circle) and nee (pairs that are not the same person).
+//
 // Comité members (beheerders) can also list all registrations and mark payments.
 // Hoofdbeheerders can also add and remove beheerders. Comité member record:
 //   { email, rol: 'beheerder' | 'hoofdbeheerder', toegevoegd_door, toegevoegd_op, naam }
@@ -300,6 +309,313 @@ const Data = (() => {
     return r ? `${r.voornaam} ${r.achternaam}`.trim() : null;
   };
 
+  // ---- Speurtocht in DEMO ----
+  // One object in localStorage, shaped like the tables: dossiers, cirkels, gezochten, contact
+  // ({ id: {email, telefoon, notitie} }), voorstellen and nee (pairs). A deelnemer is the
+  // record id ('voorbeeld-N', or the e-mail for your own). The group photos are drawn.
+  const DEMO_SPEUR = 'reunie25.demo.speurtocht';
+  const LINK_DAGEN = 14;
+  // Faces of a drawn group photo, as fractions: back row and front row.
+  function speurGezichten(n) {
+    const achter = Math.ceil(n / 2), voor = n - achter, uit = [];
+    for (let i = 0; i < achter; i++) uit.push({ x: (i + 0.5) / achter * 0.86 + 0.07, y: 0.42, r: 0.036 });
+    for (let i = 0; i < voor; i++) uit.push({ x: (i + 0.5) / voor * 0.80 + 0.10, y: 0.66, r: 0.038 });
+    return uit;
+  }
+  function groepsfoto(n, kleur) {
+    const W = 1200, H = 800, huid = ['#f1c9a5', '#e0b08a', '#d9a77c', '#f3d1b3', '#c98d62'];
+    const haar = ['#5a3a1a', '#e8c25a', '#2b1a0e', '#8a5a2a', '#b06a2a', '#3b2a1a'];
+    const shirt = ['#2c4696', '#3d6b35', '#2c4696', '#7a5230', '#2c4696', '#5f6b80'];
+    let mensen = '';
+    speurGezichten(n).forEach(({ x, y, r }, i) => {
+      const cx = x * W, cy = y * H, k = r * W * 0.85;
+      mensen += `<rect x="${cx - k * 1.15}" y="${cy + k * 0.8}" width="${k * 2.3}" height="${k * 3.2}" rx="${k * 0.6}" fill="${shirt[i % 6]}"/>`
+        + `<path d="M${cx - k * 0.5} ${cy + k * 0.85} L${cx} ${cy + k * 1.6} L${cx + k * 0.5} ${cy + k * 0.85} Z" fill="#ffe400"/>`
+        + `<circle cx="${cx}" cy="${cy}" r="${k}" fill="${huid[i % 5]}"/>`
+        + `<path d="M${cx - k} ${cy - k * 0.1} Q${cx} ${cy - k * (1.5 + (i % 3) * 0.2)} ${cx + k} ${cy - k * 0.1}" fill="${haar[(i * 7) % 6]}"/>`
+        + `<circle cx="${cx - k * 0.35}" cy="${cy + k * 0.05}" r="${k * 0.1}" fill="#222"/><circle cx="${cx + k * 0.35}" cy="${cy + k * 0.05}" r="${k * 0.1}" fill="#222"/>`
+        + `<path d="M${cx - k * 0.3} ${cy + k * 0.42} Q${cx} ${cy + k * (0.55 + (i % 2) * 0.2)} ${cx + k * 0.3} ${cy + k * 0.42}" stroke="#8a3a32" stroke-width="${k * 0.08}" fill="none"/>`
+        + (i % 4 === 1 ? `<circle cx="${cx - k * 0.35}" cy="${cy + k * 0.05}" r="${k * 0.26}" fill="none" stroke="#222" stroke-width="${k * 0.05}"/><circle cx="${cx + k * 0.35}" cy="${cy + k * 0.05}" r="${k * 0.26}" fill="none" stroke="#222" stroke-width="${k * 0.05}"/>` : '')
+        + (i % 5 === 2 ? `<path d="M${cx - k * 1.05} ${cy - k * 0.35} L${cx + k * 1.05} ${cy - k * 0.35} L${cx} ${cy - k * 1.5} Z" fill="#bc4b51"/>` : '');
+    });
+    return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`
+      + `<rect width="${W}" height="${H}" fill="${kleur}"/><rect y="${H * 0.58}" width="${W}" height="${H * 0.42}" fill="#6f9a5e"/>`
+      + `<path d="M60 ${H * 0.58} L230 ${H * 0.18} L400 ${H * 0.58} Z" fill="#c9a46a"/><path d="M200 ${H * 0.58} L230 ${H * 0.3} L260 ${H * 0.58} Z" fill="#7a5a32"/>`
+      + `<rect x="${W * 0.78}" y="${H * 0.12}" width="${W * 0.16}" height="${H * 0.46}" fill="#8a6a42"/>${mensen}</svg>`);
+  }
+  const SPEUR_FOTOS = { 'speurtocht/demo-1': [12, '#a9cbe0'], 'speurtocht/demo-2': [9, '#cfe0a9'], 'speurtocht/demo-3': [8, '#e0d3a9'] };
+  const speurStore = () => lees(DEMO_SPEUR, null) ?? (() => {
+    const p = (id, voornaam, achternaam = '', extra = {}) => ({ id, voornaam, achternaam, bijnaam: '', status: 'gezocht',
+      link_door: null, link_op: null, door: 'lotte.smits@voorbeeld.nl', aangemaakt: geleden(200), ...extra });
+    const gezochten = [
+      p('demo-p1', 'Kevin', 'Bakker', { link_door: 'lotte.smits@voorbeeld.nl', link_op: geleden(72) }),
+      p('demo-p2', 'Joris'),
+      p('demo-p3', 'Koen', 'van den Broek'),
+      p('demo-p4', 'Sander', 'Janssen'),
+      p('demo-p5', 'Sander', 'Jansen', { door: 'mark.devries@voorbeeld.nl' }),
+      p('demo-p6', 'Ilse', 'Martens', { status: 'onbereikbaar' }),
+      p('demo-p7', 'Dirk', 'van Loon', { status: 'comite' }),
+      p('demo-p8', 'Anouk', 'Gerritsen'),
+      p('demo-p9', 'Jorrit', 'Willemsen', { door: 'tim.hendriks@voorbeeld.nl' }),
+    ];
+    const dossier = (n, titel, speltak, jaar, status, dag) => ({ id: 'demo-d' + n, pad: 'speurtocht/demo-' + n, titel, speltak, jaar,
+      breedte: 1200, hoogte: 800, status, door: 'Mark', aangemaakt: `2026-11-${dag}T12:00:00Z` });
+    const dossiers = [dossier(1, 'Zomerkamp Scouts', 'Scouts', 2008, 'zichtbaar', 24), dossier(2, 'Opening van de blokhut', null, 2004, 'zichtbaar', 25),
+      dossier(3, 'Bevers op de Pinksterkamp', 'Bevers', 2013, 'concept', 29)];
+    const namen = {
+      1: ['d:voorbeeld-2', 'd:voorbeeld-4', 'p:demo-p1', 'p:demo-p2', null, 'd:voorbeeld-5', 'p:demo-p3', null, 'd:voorbeeld-8', null, 'p:demo-p4', 'p:demo-p6'],
+      2: ['d:voorbeeld-1', 'd:voorbeeld-7', 'p:demo-p7', 'p:demo-p5', 'p:demo-p6', 'p:demo-p8', null, null, 'd:voorbeeld-0'],
+      3: [null, null, null, null, null],
+    };
+    const cirkels = Object.entries(namen).flatMap(([d, lijst]) => {
+      const vlakken = speurGezichten(SPEUR_FOTOS['speurtocht/demo-' + d][0]);
+      return lijst.map((wie, i) => ({ id: `demo-c${d}-${i + 1}`, dossier: 'demo-d' + d, nr: i + 1, ...vlakken[i],
+        gezocht: wie?.startsWith('p:') ? wie.slice(2) : null, deelnemer: wie?.startsWith('d:') ? wie.slice(2) : null,
+        genoemd_door: wie ? 'mark.devries@voorbeeld.nl' : null, gemeld: false, melding: null, gemeld_door: null, gemeld_op: null }));
+    });
+    Object.assign(cirkels.find(c => c.id === 'demo-c1-12'), { gemeld: true, melding: 'Dat is Ilse niet, dat is haar zus.', gemeld_door: 'Eva', gemeld_op: geleden(5) });
+    const st = { dossiers, cirkels, gezochten,
+      contact: { 'demo-p7': { email: 'dirk.vanloon@voorbeeld.nl', telefoon: null, notitie: 'Mail gestuurd op 20 november' },
+                 'demo-p6': { email: null, telefoon: null, notitie: 'Verhuisd naar Canada, geen adres' } },
+      voorstellen: [{ id: 'demo-v1', cirkel: 'demo-c1-4', gezocht: 'demo-p9', deelnemer: null, door: 'tim.hendriks@voorbeeld.nl', door_naam: 'Tim', aangemaakt: geleden(20) }],
+      nee: [] };
+    schrijf(DEMO_SPEUR, st);
+    return st;
+  })();
+  const speurBewaar = st => schrijf(DEMO_SPEUR, st);
+  const speurRecords = () => {
+    const p = geparkeerdLijst();
+    return new Map([...voorbeeldVol(), ...alle()].map(r => [r.id || r.email, { ...r, geparkeerd: !!p[r.id || r.email] }]));
+  };
+  const sleutelVan = (g, d) => g ? 'p:' + g : d ? 'd:' + d : null;
+  const linkActief = p => p.link_op && Date.parse(p.link_op) > Date.now() - LINK_DAGEN * 864e5;
+  // DEMO keeps who did what as an e-mail; a record is found by id or by e-mail.
+  const recVan = (recs, wie) => recs.get(wie) || [...recs.values()].find(x => x.email === wie);
+  const voornaamVan = (recs, wie) => recVan(recs, wie)?.voornaam || 'iemand';
+  // A participant (or the comité itself) forgets a registration: circles become unnamed.
+  function speurVergeet(id) {
+    const st = speurStore();
+    st.cirkels.forEach(c => { if (c.deelnemer === id) Object.assign(c, { deelnemer: null, genoemd_door: null }); });
+    st.voorstellen = st.voorstellen.filter(v => v.deelnemer !== id);
+    speurBewaar(st);
+  }
+  const demoSpeur = {
+    async speurAantal() {
+      const st = speurStore(), zicht = new Set(st.dossiers.filter(o => o.status === 'zichtbaar').map(o => o.id));
+      const namen = new Set(st.cirkels.filter(c => zicht.has(c.dossier) && !c.gemeld && (c.gezocht || c.deelnemer)).map(c => c.gezocht || c.deelnemer));
+      return { dossiers: zicht.size, gevonden: namen.size };
+    },
+    async speurtocht() {
+      const ik = lees(DEMO_SESSIE, null);
+      if (!ik || geparkeerdLijst()[ik]) throw fout('sessie', MELD.sessie);
+      const st = speurStore(), recs = speurRecords();
+      return {
+        dossiers: st.dossiers.filter(o => o.status === 'zichtbaar').sort((a, b) => a.aangemaakt.localeCompare(b.aangemaakt))
+          .map(({ status, door, aangemaakt, ...o }) => ({ ...o,
+            cirkels: st.cirkels.filter(c => c.dossier === o.id).sort((a, b) => a.nr - b.nr).map(c => ({
+              id: c.id, nr: c.nr, x: c.x, y: c.y, r: c.r,
+              wie: c.gemeld || (c.deelnemer && recs.get(c.deelnemer)?.geparkeerd) ? null : sleutelVan(c.gezocht, c.deelnemer),
+              eigen: c.genoemd_door === ik, gemeld: c.gemeld, voorstel: st.voorstellen.some(v => v.cirkel === c.id && v.door === ik) })) })),
+        personen: st.gezochten.map(p => ({ id: 'p:' + p.id, voornaam: p.voornaam, achternaam: p.achternaam || null, bijnaam: p.bijnaam || null,
+          status: p.status === 'comite' ? 'comite' : linkActief(p) ? 'link' : 'gezocht',
+          link_naam: p.status !== 'comite' && linkActief(p) && p.link_door !== ik ? (recVan(recs, p.link_door) ? publiek(recVan(recs, p.link_door)).voornaam || 'iemand' : 'iemand') : null,
+          link_eigen: p.status !== 'comite' && !!linkActief(p) && p.link_door === ik }))
+          .sort((a, b) => (a.voornaam + (a.achternaam || '')).localeCompare(b.voornaam + (b.achternaam || ''))),
+        deelnemers: [...recs.entries()].filter(([, r]) => !r.geparkeerd).map(([id, r]) => {
+          const n = publiek(r);
+          return { id: 'd:' + id, voornaam: n.voornaam, achternaam: n.achternaam, bijnaam: n.bijnaam, takken: n.takken, ik: r.email === ik };
+        }),
+      };
+    },
+    async speurNoem(cirkel, { wie = null, nieuw = null } = {}) {
+      const ik = lees(DEMO_SESSIE, null);
+      if (!ik) throw fout('sessie', MELD.sessie);
+      const st = speurStore(), c = st.cirkels.find(x => x.id === cirkel && !x.gemeld);
+      if (!c) throw fout('weg', MELD.weg);
+      let g = null, d = null;
+      if (nieuw) {
+        const vn = String(nieuw.voornaam || '').trim().slice(0, 60), an = String(nieuw.achternaam || '').trim().slice(0, 80);
+        const bn = String(nieuw.bijnaam || '').trim().slice(0, 40);
+        if (!vn) throw fout('voornaam', 'Vul in elk geval een voornaam in.');
+        const bestaand = st.gezochten.find(p => p.voornaam.toLowerCase() === vn.toLowerCase() && p.achternaam.toLowerCase() === an.toLowerCase());
+        if (bestaand) { g = bestaand.id; if (bn && !bestaand.bijnaam) bestaand.bijnaam = bn; }
+        else { g = demoId('p'); st.gezochten.push({ id: g, voornaam: vn, achternaam: an, bijnaam: bn, status: 'gezocht', link_door: null, link_op: null, door: ik, aangemaakt: nu() }); }
+      } else if (wie?.startsWith('p:') && st.gezochten.some(p => p.id === wie.slice(2))) g = wie.slice(2);
+      else if (wie?.startsWith('d:') && speurRecords().has(wie.slice(2))) d = wie.slice(2);
+      else throw fout('weg', MELD.weg);
+      if (c.gezocht === g && c.deelnemer === d) { speurBewaar(st); return 'al'; }
+      if ((!c.gezocht && !c.deelnemer) || c.genoemd_door === ik) {
+        Object.assign(c, { gezocht: g, deelnemer: d, genoemd_door: ik });
+        st.voorstellen = st.voorstellen.filter(v => !(v.cirkel === cirkel && v.gezocht === g && v.deelnemer === d));
+        speurBewaar(st);
+        return 'genoemd';
+      }
+      st.voorstellen = st.voorstellen.filter(v => !(v.cirkel === cirkel && v.door === ik));
+      st.voorstellen.push({ id: demoId('v'), cirkel, gezocht: g, deelnemer: d, door: ik, door_naam: (await demo.ik())?.voornaam || ik, aangemaakt: nu() });
+      speurBewaar(st);
+      return 'voorstel';
+    },
+    async speurWisNaam(cirkel) {
+      const ik = lees(DEMO_SESSIE, null), st = speurStore();
+      if (!ik) return;
+      let g = null;
+      const v = st.voorstellen.find(x => x.cirkel === cirkel && x.door === ik);
+      if (v) { g = v.gezocht; st.voorstellen = st.voorstellen.filter(x => x !== v); }
+      else {
+        const c = st.cirkels.find(x => x.id === cirkel);     // DEMO: logged in = comité, so any circle
+        if (c) { g = c.gezocht; Object.assign(c, { gezocht: null, deelnemer: null, genoemd_door: null }); }
+      }
+      const p = st.gezochten.find(x => x.id === g);
+      if (p && p.door === ik && Date.parse(p.aangemaakt) > Date.now() - 864e5
+        && !st.cirkels.some(c => c.gezocht === g) && !st.voorstellen.some(x => x.gezocht === g)) st.gezochten = st.gezochten.filter(x => x !== p);
+      speurBewaar(st);
+    },
+    async speurLink(persoon, aan) {
+      const ik = lees(DEMO_SESSIE, null), st = speurStore(), p = st.gezochten.find(x => 'p:' + x.id === persoon || x.id === persoon);
+      if (!ik || !p) return;
+      if (aan && p.status !== 'comite' && (!linkActief(p) || p.link_door === ik)) Object.assign(p, { link_door: ik, link_op: nu() });
+      if (!aan) Object.assign(p, { link_door: null, link_op: null });
+      speurBewaar(st);
+    },
+    async speurMeld(cirkel, reden = '') {
+      const st = speurStore(), c = st.cirkels.find(x => x.id === cirkel && !x.gemeld && (x.gezocht || x.deelnemer));
+      if (!c) return;
+      Object.assign(c, { gemeld: true, melding: reden.trim().slice(0, 500) || null, gemeld_door: (await demo.ik())?.voornaam || lees(DEMO_SESSIE, null), gemeld_op: nu() });
+      speurBewaar(st);
+    },
+    async speurBeheer() {
+      if (!lees(DEMO_SESSIE, null)) throw fout('sessie', MELD.sessie);
+      const st = speurStore(), recs = speurRecords();
+      const genoemd = new Set([...st.cirkels.map(c => c.deelnemer), ...st.voorstellen.map(v => v.deelnemer)].filter(Boolean));
+      return {
+        dossiers: st.dossiers.slice().sort((a, b) => a.aangemaakt.localeCompare(b.aangemaakt)).map(o => ({ ...o,
+          cirkels: st.cirkels.filter(c => c.dossier === o.id).sort((a, b) => a.nr - b.nr).map(c => ({
+            id: c.id, nr: c.nr, x: c.x, y: c.y, r: c.r, wie: sleutelVan(c.gezocht, c.deelnemer),
+            genoemd_door: c.genoemd_door ? voornaamVan(recs, c.genoemd_door) : null,
+            gemeld: c.gemeld, melding: c.melding, gemeld_door: c.gemeld_door, gemeld_op: c.gemeld_op })) })),
+        personen: st.gezochten.map(p => ({ id: 'p:' + p.id, voornaam: p.voornaam, achternaam: p.achternaam || null, bijnaam: p.bijnaam || null,
+          status: p.status, link_naam: linkActief(p) ? voornaamVan(recs, p.link_door) : null, link_op: linkActief(p) ? p.link_op : null,
+          door: p.door ? voornaamVan(recs, p.door) : null, aangemaakt: p.aangemaakt,
+          email: st.contact[p.id]?.email || null, telefoon: st.contact[p.id]?.telefoon || null, notitie: st.contact[p.id]?.notitie || null }))
+          .sort((a, b) => (a.voornaam + (a.achternaam || '')).localeCompare(b.voornaam + (b.achternaam || ''))),
+        deelnemers: [...genoemd].filter(id => recs.has(id)).map(id => {
+          const r = recs.get(id);
+          return { id: 'd:' + id, voornaam: r.voornaam, achternaam: r.achternaam || null, bijnaam: r.bijnaam || null, deelnemer: id };
+        }),
+        voorstellen: st.voorstellen.map(v => ({ id: v.id, cirkel: v.cirkel, wie: sleutelVan(v.gezocht, v.deelnemer), door: v.door_naam, aangemaakt: v.aangemaakt })),
+        nee: st.nee,
+      };
+    },
+    // { titel, speltak, jaar, groot, klein (JPEG blobs), breedte, hoogte }; starts as concept.
+    async speurNieuwDossier({ titel = '', speltak = null, jaar = null, groot, klein, breedte, hoogte }) {
+      const st = speurStore(), id = demoId('d'), pad = 'speurtocht/' + id;
+      if (groot) demoBestanden.set(pad + '.jpg', URL.createObjectURL(groot));
+      if (klein) demoBestanden.set(pad + '-klein.jpg', URL.createObjectURL(klein));
+      st.dossiers.push({ id, pad, titel: titel.trim().slice(0, 80), speltak: speltak || null, jaar: jaar || null, breedte, hoogte,
+        status: 'concept', door: (await demo.ik())?.voornaam || lees(DEMO_SESSIE, null), aangemaakt: nu() });
+      speurBewaar(st);
+      return id;
+    },
+    async speurBewerkDossier(id, { titel = '', speltak = null, jaar = null, status = null }) {
+      const st = speurStore(), o = st.dossiers.find(x => x.id === id);
+      if (!o) return;
+      Object.assign(o, { titel: titel.trim().slice(0, 80), speltak: speltak || null, jaar: jaar || null, status: status || o.status });
+      speurBewaar(st);
+    },
+    async speurVerwijderDossier(id) {
+      const st = speurStore(), o = st.dossiers.find(x => x.id === id);
+      if (!o) return;
+      const weg = new Set(st.cirkels.filter(c => c.dossier === id).map(c => c.id));
+      st.dossiers = st.dossiers.filter(x => x !== o);
+      st.cirkels = st.cirkels.filter(c => !weg.has(c.id));
+      st.voorstellen = st.voorstellen.filter(v => !weg.has(v.cirkel));
+      speurBewaar(st);
+    },
+    // lijst: [{ id?, x, y, r }] in order; circles not in the list go, names stay with their circle.
+    async speurBewaarCirkels(dossier, lijst) {
+      const st = speurStore(), oud = new Map(st.cirkels.filter(c => c.dossier === dossier).map(c => [c.id, c]));
+      const klem = (v, a, b) => Math.min(b, Math.max(a, +v));
+      const nieuw = lijst.map((e, i) => ({ ...(oud.get(e.id) || { id: demoId('c'), dossier, gezocht: null, deelnemer: null, genoemd_door: null,
+        gemeld: false, melding: null, gemeld_door: null, gemeld_op: null }), nr: i + 1, x: klem(e.x, 0, 1), y: klem(e.y, 0, 1), r: klem(e.r, 0.003, 0.5) }));
+      const blijft = new Set(nieuw.map(c => c.id));
+      st.cirkels = [...st.cirkels.filter(c => c.dossier !== dossier), ...nieuw];
+      st.voorstellen = st.voorstellen.filter(v => !oud.has(v.cirkel) || blijft.has(v.cirkel));
+      speurBewaar(st);
+    },
+    async speurBewerkPersoon(persoon, { voornaam, achternaam = '', bijnaam = '', status = null }) {
+      const st = speurStore(), p = st.gezochten.find(x => 'p:' + x.id === persoon);
+      if (!p) return;
+      if (!String(voornaam || '').trim()) throw fout('voornaam', 'Vul in elk geval een voornaam in.');
+      Object.assign(p, { voornaam: voornaam.trim().slice(0, 60), achternaam: achternaam.trim().slice(0, 80), bijnaam: bijnaam.trim().slice(0, 40), status: status || p.status });
+      speurBewaar(st);
+    },
+    async speurContact(persoon, { email = '', telefoon = '', notitie = '' }) {
+      const st = speurStore(), id = persoon.replace(/^p:/, '');
+      const k = { email: email.trim().slice(0, 200) || null, telefoon: telefoon.trim().slice(0, 40) || null, notitie: notitie.trim().slice(0, 500) || null };
+      if (k.email || k.telefoon || k.notitie) st.contact[id] = k; else delete st.contact[id];
+      speurBewaar(st);
+    },
+    async speurVerwijderPersoon(persoon) {
+      const st = speurStore(), id = persoon.replace(/^p:/, '');
+      st.gezochten = st.gezochten.filter(p => p.id !== id);
+      st.cirkels.forEach(c => { if (c.gezocht === id) Object.assign(c, { gezocht: null, genoemd_door: null }); });
+      st.voorstellen = st.voorstellen.filter(v => v.gezocht !== id);
+      st.nee = st.nee.filter(([a, b]) => a !== id && b !== id);
+      delete st.contact[id];
+      speurBewaar(st);
+    },
+    async speurSamenvoegen(van, naar) {
+      const st = speurStore(), v = van.replace(/^p:/, ''), n = naar.replace(/^p:/, '');
+      const pv = st.gezochten.find(p => p.id === v), pn = st.gezochten.find(p => p.id === n);
+      if (!pv || !pn || v === n) return;
+      st.cirkels.forEach(c => { if (c.gezocht === v) c.gezocht = n; });
+      st.voorstellen.forEach(x => { if (x.gezocht === v) x.gezocht = n; });
+      st.voorstellen = st.voorstellen.filter(x => !st.cirkels.some(c => c.id === x.cirkel && x.gezocht && c.gezocht === x.gezocht));
+      const kv = st.contact[v], kn = st.contact[n];
+      if (kv) st.contact[n] = { email: kn?.email || kv.email, telefoon: kn?.telefoon || kv.telefoon,
+        notitie: [kn?.notitie, kv.notitie].filter(Boolean).join(' · ').slice(0, 500) || null };
+      delete st.contact[v];
+      if (!pn.bijnaam) pn.bijnaam = pv.bijnaam;
+      if (!pn.link_door) Object.assign(pn, { link_door: pv.link_door, link_op: pv.link_op });
+      st.gezochten = st.gezochten.filter(p => p !== pv);
+      st.nee = st.nee.filter(([a, b]) => a !== v && b !== v);
+      speurBewaar(st);
+    },
+    // A person turned out to be registered: deelnemer = the id from inschrijvingen().
+    async speurKoppel(persoon, deelnemer) {
+      const st = speurStore(), id = persoon.replace(/^p:/, '');
+      if (!speurRecords().has(deelnemer)) throw fout('weg', MELD.weg);
+      st.cirkels.forEach(c => { if (c.gezocht === id) Object.assign(c, { gezocht: null, deelnemer }); });
+      st.voorstellen.forEach(x => { if (x.gezocht === id) Object.assign(x, { gezocht: null, deelnemer }); });
+      st.voorstellen = st.voorstellen.filter(x => !st.cirkels.some(c => c.id === x.cirkel && x.deelnemer && c.deelnemer === x.deelnemer));
+      st.gezochten = st.gezochten.filter(p => p.id !== id);
+      st.nee = st.nee.filter(([a, b]) => a !== id && b !== id);
+      delete st.contact[id];
+      speurBewaar(st);
+    },
+    async speurNietDubbel(een, ander) {
+      const st = speurStore(), [a, b] = [een.replace(/^p:/, ''), ander.replace(/^p:/, '')].sort();
+      if (!st.nee.some(([x, y]) => x === a && y === b)) st.nee.push([a, b]);
+      speurBewaar(st);
+    },
+    async speurVoorstel(id, aannemen) {
+      const st = speurStore(), v = st.voorstellen.find(x => x.id === id);
+      if (!v) return;
+      if (aannemen) {
+        Object.assign(st.cirkels.find(c => c.id === v.cirkel) || {}, { gezocht: v.gezocht, deelnemer: v.deelnemer, genoemd_door: v.door });
+        st.voorstellen = st.voorstellen.filter(x => x.cirkel !== v.cirkel);
+      } else st.voorstellen = st.voorstellen.filter(x => x !== v);
+      speurBewaar(st);
+    },
+    async speurMelding(cirkel, actie) {
+      const st = speurStore(), c = st.cirkels.find(x => x.id === cirkel);
+      if (!c) return;
+      Object.assign(c, { gemeld: false, melding: null, gemeld_door: null, gemeld_op: null });
+      if (actie === 'wissen') { Object.assign(c, { gezocht: null, deelnemer: null, genoemd_door: null }); st.voorstellen = st.voorstellen.filter(v => v.cirkel !== cirkel); }
+      speurBewaar(st);
+    },
+  };
+
   const demo = {
     async deelnemers() {
       const p = geparkeerdLijst();
@@ -345,6 +661,7 @@ const Data = (() => {
       schrijf(DEMO_KEY, alle().filter(r => r.email !== email));
       schrijf(DEMO_PROFIEL, profielStore().filter(x => x.auteur !== email));
       schrijf(DEMO_REACTIES, reactiesStore().filter(x => x.auteur !== email));
+      speurVergeet(email);
       schrijf(DEMO_SESSIE, null);
     },
     async uitloggen() { schrijf(DEMO_SESSIE, null); },
@@ -383,6 +700,7 @@ const Data = (() => {
       else schrijf(DEMO_KEY, alle().filter(x => x.email !== r.email));
       schrijf(DEMO_PROFIEL, profielStore().filter(x => x.auteur !== r.email));
       schrijf(DEMO_REACTIES, reactiesStore().filter(x => x.auteur !== r.email));
+      speurVergeet(id);
     },
     async geblokkeerde() { return lees(DEMO_GEBLOKKEERD, []); },
     async deblokkeer(email) { schrijf(DEMO_GEBLOKKEERD, lees(DEMO_GEBLOKKEERD, []).filter(g => g.email !== norm(email))); },
@@ -465,7 +783,8 @@ const Data = (() => {
     },
     async fotoUrls(paden) {
       const pf = profielStore();
-      return Object.fromEntries(paden.map(p => [p, pf.find(x => x.pad + '.jpg' === p)?.data || demoBestanden.get(p) || plaatje(p)]));
+      const groep = p => { const f = SPEUR_FOTOS[p.replace(/(-klein)?\.jpg$/, '')]; return f && groepsfoto(...f); };
+      return Object.fromEntries(paden.map(p => [p, pf.find(x => x.pad + '.jpg' === p)?.data || demoBestanden.get(p) || groep(p) || plaatje(p)]));
     },
     // ---- profile photos (toen en nu) ----
     async mijnProfielfotos() {
@@ -1247,5 +1566,61 @@ const Data = (() => {
     },
   };
 
-  return { DEMO, DEMO_CODE, publiek, isNieuw, ...(DEMO ? demo : live) };
+  // ---- Speurtocht (Supabase) ----
+  // Persons are 'p:<id>', participants 'd:<key>' (never their id); see speurtocht() in the schema.
+  const rpc = async (naam, body = {}, { anoniem = false } = {}) =>
+    verzoek('/rest/v1/rpc/' + naam, { method: 'POST', token: anoniem ? undefined : await moetToken(), body });
+  const pid = p => String(p).replace(/^p:/, '');
+  const speurFout = e => { throw MELD[e.message] ? fout(e.message, MELD[e.message]) : e.message === 'voornaam' ? fout('voornaam', 'Vul in elk geval een voornaam in.') : e; };
+  const liveSpeur = {
+    async speurAantal() { return await rpc('speur_aantal', {}, { anoniem: true }); },
+    async speurtocht() { return await rpc('speurtocht'); },
+    async speurNoem(cirkel, { wie = null, nieuw = null } = {}) {
+      return await rpc('speur_noem', { cirkel, wie, nieuw }).catch(speurFout);
+    },
+    async speurWisNaam(cirkel) { await rpc('speur_wis_naam', { cirkel }); },
+    async speurLink(persoon, aan) { await rpc('speur_link', { persoon: pid(persoon), aan: !!aan }); },
+    async speurMeld(cirkel, reden = '') { await rpc('speur_meld', { cirkel, reden: reden || null }); },
+    async speurBeheer() { return await rpc('speur_beheer'); },
+    // Row first (the storage rule checks it), then both files; a failed upload removes the row again.
+    async speurNieuwDossier({ titel = '', speltak = null, jaar = null, groot, klein, breedte, hoogte }) {
+      const t = await moetToken();
+      const pad = await rpc('speur_nieuw_dossier', { titel, speltak, jaar, breedte, hoogte });
+      const id = pad.replace(/^speurtocht\//, '');
+      try {
+        await opslag(`/fotos/${pad}.jpg`, { method: 'POST', token: t, type: 'image/jpeg', body: groot });
+        await opslag(`/fotos/${pad}-klein.jpg`, { method: 'POST', token: t, type: 'image/jpeg', body: klein });
+      } catch {
+        await rpc('speur_verwijder_dossier', { dossier: id }).catch(() => {});
+        await wisBestanden([pad], t);
+        throw fout('upload', MELD.upload);
+      }
+      return id;
+    },
+    async speurBewerkDossier(id, { titel = '', speltak = null, jaar = null, status = null }) {
+      await rpc('speur_bewerk_dossier', { dossier: id, titel, speltak, jaar, status });
+    },
+    async speurVerwijderDossier(id) {
+      const t = await moetToken();
+      const pad = await rpc('speur_verwijder_dossier', { dossier: id });
+      if (pad) { await wisBestanden([pad], t); urlCache.delete(pad + '.jpg'); urlCache.delete(pad + '-klein.jpg'); }
+    },
+    async speurBewaarCirkels(dossier, lijst) {
+      await rpc('speur_bewaar_cirkels', { dossier, lijst: lijst.map(({ id, x, y, r }) => (id ? { id, x, y, r } : { x, y, r })) });
+    },
+    async speurBewerkPersoon(persoon, { voornaam, achternaam = '', bijnaam = '', status = null }) {
+      await rpc('speur_bewerk_persoon', { persoon: pid(persoon), voornaam, achternaam, bijnaam, status }).catch(speurFout);
+    },
+    async speurContact(persoon, { email = '', telefoon = '', notitie = '' }) {
+      await rpc('speur_contact', { persoon: pid(persoon), email, telefoon, notitie });
+    },
+    async speurVerwijderPersoon(persoon) { await rpc('speur_verwijder_persoon', { persoon: pid(persoon) }); },
+    async speurSamenvoegen(van, naar) { await rpc('speur_samenvoegen', { van: pid(van), naar: pid(naar) }); },
+    async speurKoppel(persoon, deelnemer) { await rpc('speur_koppel', { persoon: pid(persoon), deelnemer }).catch(speurFout); },
+    async speurNietDubbel(een, ander) { await rpc('speur_niet_dubbel', { een: pid(een), ander: pid(ander) }); },
+    async speurVoorstel(id, aannemen) { await rpc('speur_voorstel', { voorstel: id, aannemen: !!aannemen }); },
+    async speurMelding(cirkel, actie) { await rpc('speur_melding', { cirkel, actie }); },
+  };
+
+  return { DEMO, DEMO_CODE, publiek, isNieuw, ...(DEMO ? { ...demo, ...demoSpeur } : { ...live, ...liveSpeur }) };
 })();

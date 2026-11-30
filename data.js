@@ -314,6 +314,9 @@ const Data = (() => {
   // ({ id: {email, telefoon, notitie} }), voorstellen and nee (pairs). A deelnemer is the
   // record id ('voorbeeld-N', or the e-mail for your own). The group photos are drawn.
   const DEMO_SPEUR = 'reunie25.demo.speurtocht';
+  const DEMO_SPEL = 'reunie25.demo.spel';              // spelbeheerders: [{ email, toegevoegd_door, toegevoegd_op }]
+  // Trying the spelbeheerder view in DEMO: localStorage 'reunie25.demo.rol' = '"spelbeheerder"'.
+  const demoSpel = () => !!lees(DEMO_SESSIE, null) && lees('reunie25.demo.rol', null) === 'spelbeheerder';
   const LINK_DAGEN = 14;
   // Faces of a drawn group photo, as fractions: back row and front row.
   function speurGezichten(n) {
@@ -400,6 +403,21 @@ const Data = (() => {
     speurBewaar(st);
   }
   const demoSpeur = {
+    async spelbeheerder() { return demoSpel(); },
+    async spelbeheerders() {
+      return lees(DEMO_SPEL, [{ email: 'merel.coolen@voorbeeld.nl', toegevoegd_door: 'Mark', toegevoegd_op: '2026-11-30' }])
+        .map(s => ({ ...s, naam: demoNaam(s.email) }));
+    },
+    async spelToevoegen(email) {
+      const a = norm(email);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a)) throw fout('adres', MELD.adres);
+      const lijst = (await this.spelbeheerders()).map(({ naam, ...s }) => s);
+      if (!lijst.some(s => s.email === a)) lijst.push({ email: a, toegevoegd_door: (await demo.ik())?.voornaam || lees(DEMO_SESSIE, null), toegevoegd_op: new Date().toLocaleDateString('sv') });
+      schrijf(DEMO_SPEL, lijst);
+    },
+    async spelWeghalen(email) {
+      schrijf(DEMO_SPEL, (await this.spelbeheerders()).map(({ naam, ...s }) => s).filter(s => s.email !== norm(email)));
+    },
     async speurAantal() {
       const st = speurStore(), zicht = new Set(st.dossiers.filter(o => o.status === 'zichtbaar').map(o => o.id));
       const namen = new Set(st.cirkels.filter(c => zicht.has(c.dossier) && !c.gemeld && (c.gezocht || c.deelnemer)).map(c => c.gezocht || c.deelnemer));
@@ -496,7 +514,7 @@ const Data = (() => {
         personen: st.gezochten.map(p => ({ id: 'p:' + p.id, voornaam: p.voornaam, achternaam: p.achternaam || null, bijnaam: p.bijnaam || null,
           status: p.status, link_naam: linkActief(p) ? voornaamVan(recs, p.link_door) : null, link_op: linkActief(p) ? p.link_op : null,
           door: p.door ? voornaamVan(recs, p.door) : null, aangemaakt: p.aangemaakt,
-          email: st.contact[p.id]?.email || null, telefoon: st.contact[p.id]?.telefoon || null, notitie: st.contact[p.id]?.notitie || null }))
+          ...(demoSpel() ? {} : { email: st.contact[p.id]?.email || null, telefoon: st.contact[p.id]?.telefoon || null, notitie: st.contact[p.id]?.notitie || null }) }))
           .sort((a, b) => (a.voornaam + (a.achternaam || '')).localeCompare(b.voornaam + (b.achternaam || ''))),
         deelnemers: [...genoemd].filter(id => recs.has(id)).map(id => {
           const r = recs.get(id);
@@ -666,8 +684,8 @@ const Data = (() => {
     },
     async uitloggen() { schrijf(DEMO_SESSIE, null); },
     // In DEMO everyone who is logged in is a comité member, so the page can be tried out.
-    async beheerder() { return !!lees(DEMO_SESSIE, null); },
-    async rol() { return lees(DEMO_SESSIE, null) ? 'hoofdbeheerder' : null; },
+    async beheerder() { return !!lees(DEMO_SESSIE, null) && !demoSpel(); },
+    async rol() { return lees(DEMO_SESSIE, null) && !demoSpel() ? 'hoofdbeheerder' : null; },
     async comite() {
       const ik = lees(DEMO_SESSIE, null);
       if (!ik) throw fout('sessie', MELD.sessie);
@@ -1573,6 +1591,15 @@ const Data = (() => {
   const pid = p => String(p).replace(/^p:/, '');
   const speurFout = e => { throw MELD[e.message] ? fout(e.message, MELD[e.message]) : e.message === 'voornaam' ? fout('voornaam', 'Vul in elk geval een voornaam in.') : e; };
   const liveSpeur = {
+    async spelbeheerder() {
+      if (!await token()) return false;
+      return !!(await rpc('is_spelbeheerder').catch(() => false));
+    },
+    async spelbeheerders() { return await rpc('spelbeheerders'); },
+    async spelToevoegen(email) {
+      await rpc('spel_toevoegen', { adres: norm(email) }).catch(e => { throw e.message === 'adres' ? fout('adres', MELD.adres) : e; });
+    },
+    async spelWeghalen(email) { await rpc('spel_weghalen', { adres: norm(email) }); },
     async speurAantal() { return await rpc('speur_aantal', {}, { anoniem: true }); },
     async speurtocht() { return await rpc('speurtocht'); },
     async speurNoem(cirkel, { wie = null, nieuw = null } = {}) {

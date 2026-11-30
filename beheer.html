@@ -53,6 +53,7 @@
 
   <div id="tab-speurtocht" hidden>
     <p style="margin-top:0">Groepsfoto's waarop deelnemers namen bij de gezichten zetten, zodat we weten wie we nog moeten uitnodigen. Een nieuw dossier is eerst een concept: zet de cirkels en maak het dan zichtbaar bij het Kampvuur. Deelnemers vullen nooit contactgegevens in, alleen namen, en kunnen zeggen dat ze de link doorsturen.</p>
+    <p class="note" id="sp-spel" hidden>Je bent spelbeheerder: je helpt het comité met de Speurtocht. Je kunt dossiers uploaden, cirkels zetten, namen aanpassen en samenvoegen, en beslissen over meldingen, twijfel en dubbelen. Contactgegevens en inschrijvingen ziet alleen het comité.</p>
     <h2 style="margin:18px 0 6px">Dossiers</h2>
     <div class="sp-dossiers" id="sp-dossiers"><p class="muted">Laden…</p></div>
     <section class="card sp-editor" id="sp-editor" hidden></section>
@@ -102,6 +103,22 @@
       <small class="muted">Diegene logt in met dit adres en ziet daarna "Beheer" in het menu. Zelf inschrijven voor de reünie hoeft niet.</small>
     </form>
 
+    <h2 style="margin-top:28px">Spelbeheerders</h2>
+    <p class="muted" style="font-size:14px;margin-top:-6px">Deelnemers die het comité helpen met de Speurtocht: dossiers uploaden, cirkels zetten, namen aanpassen en samenvoegen, beslissen over meldingen, twijfel en dubbelen. Ze zien geen contactgegevens en geen inschrijvingen. Ze moeten zelf ingeschreven zijn; ze zien dan "Beheer" in het menu, met alleen het tabblad Speurtocht. Elke beheerder kan ze toevoegen en weghalen.</p>
+    <div class="scroll">
+      <table class="lijst">
+        <thead><tr><th>E-mail</th><th>Toegevoegd</th><th></th></tr></thead>
+        <tbody id="spel-rijen"></tbody>
+      </table>
+    </div>
+    <form class="card" id="spel-form" style="margin-top:14px" novalidate>
+      <div class="toevoegen" style="margin-top:0">
+        <label>E-mailadres van een deelnemer<input type="email" id="spel-email" placeholder="naam@voorbeeld.nl" autocomplete="off" required></label>
+        <button class="btn" type="submit">Toevoegen als spelbeheerder</button>
+      </div>
+      <p class="err" id="spel-fout" hidden></p>
+    </form>
+
     <h2 style="margin-top:28px">Geblokkeerde adressen</h2>
     <p class="muted" style="font-size:14px;margin-top:-6px">Deze adressen kunnen zich niet opnieuw inschrijven. Blokkeren gaat via Verwijderen bij een geparkeerde inschrijving.</p>
     <div class="scroll">
@@ -114,27 +131,27 @@
     <h2 style="margin-top:28px">Wie mag wat?</h2>
     <div class="scroll">
       <table class="lijst rechten">
-        <thead><tr><th></th><th>Bezoeker</th><th>Deelnemer</th><th>Beheerder</th><th>Hoofd&shy;beheerder</th></tr></thead>
+        <thead><tr><th></th><th>Bezoeker</th><th>Deelnemer</th><th>Spel&shy;beheerder</th><th>Beheerder</th><th>Hoofd&shy;beheerder</th></tr></thead>
         <tbody>
-          <tr><td>Programma, vragen en "Wie doen er mee?" bekijken</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td></tr>
-          <tr><td>Eigen inschrijving aanpassen of uitschrijven</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td></tr>
-          <tr><td>Alle inschrijvingen met e-mail, CSV, adressen kopiëren</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
-          <tr><td>Inschrijving parkeren of vrijgeven</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
-          <tr><td>Geparkeerde inschrijving verwijderen, adres blokkeren of deblokkeren</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
-          <tr><td>Verhalen bij het Kampvuur lezen en delen</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td></tr>
-          <tr><td>Kletsen: berichten en reacties plaatsen, eigen bericht verwijderen, een bericht melden</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td></tr>
-          <tr><td>Kletsen: elk bericht weghalen, of na een melding weer tonen</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
-          <tr><td>Foto's bekijken en delen (max. 30 per persoon)</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td></tr>
-          <tr><td>Profielfoto's (toen en nu) zien, eigen foto's kiezen, een foto melden</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td></tr>
-          <tr><td>Profielfoto's weghalen of na een melding weer tonen</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
-          <tr><td>Foto's plaatsen of afwijzen (met toelichting)</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
-          <tr><td>Verhalen plaatsen, afwijzen, aanpassen of verwijderen</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
-          <tr><td>Speurtocht: namen bij gezichten zetten, "Ik stuur de link door", een naam melden</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td></tr>
-          <tr><td>Speurtocht: dossiers en cirkels, namen aanpassen, samenvoegen, beslissen</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
-          <tr><td>Speurtocht: contactgegevens en notities, koppelen aan een inschrijving</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
-          <tr><td>Overleg binnen het comité</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
-          <tr><td>Betalingen afvinken</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
-          <tr><td>Beheerders toevoegen en weghalen</td><td class="nee">–</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td></tr>
+          <tr><td>Programma, vragen en "Wie doen er mee?" bekijken</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td></tr>
+          <tr><td>Eigen inschrijving aanpassen of uitschrijven</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td></tr>
+          <tr><td>Alle inschrijvingen met e-mail, CSV, adressen kopiëren</td><td class="nee">–</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
+          <tr><td>Inschrijving parkeren of vrijgeven</td><td class="nee">–</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
+          <tr><td>Geparkeerde inschrijving verwijderen, adres blokkeren of deblokkeren</td><td class="nee">–</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
+          <tr><td>Verhalen bij het Kampvuur lezen en delen</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td></tr>
+          <tr><td>Kletsen: berichten en reacties plaatsen, eigen bericht verwijderen, een bericht melden</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td></tr>
+          <tr><td>Kletsen: elk bericht weghalen, of na een melding weer tonen</td><td class="nee">–</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
+          <tr><td>Foto's bekijken en delen (max. 30 per persoon)</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td></tr>
+          <tr><td>Profielfoto's (toen en nu) zien, eigen foto's kiezen, een foto melden</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td></tr>
+          <tr><td>Profielfoto's weghalen of na een melding weer tonen</td><td class="nee">–</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
+          <tr><td>Foto's plaatsen of afwijzen (met toelichting)</td><td class="nee">–</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
+          <tr><td>Verhalen plaatsen, afwijzen, aanpassen of verwijderen</td><td class="nee">–</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
+          <tr><td>Speurtocht: namen bij gezichten zetten, "Ik stuur de link door", een naam melden</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td></tr>
+          <tr><td>Speurtocht: dossiers en cirkels, namen aanpassen, samenvoegen, beslissen</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td></tr>
+          <tr><td>Speurtocht: contactgegevens en notities, koppelen aan een inschrijving</td><td class="nee">–</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
+          <tr><td>Overleg binnen het comité</td><td class="nee">–</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
+          <tr><td>Betalingen afvinken</td><td class="nee">–</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
+          <tr><td>Beheerders toevoegen en weghalen</td><td class="nee">–</td><td class="nee">–</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td></tr>
         </tbody>
       </table>
     </div>
@@ -452,13 +469,42 @@
       </tr>`).join('') || '<tr><td colspan="4" class="muted">Geen geblokkeerde adressen.</td></tr>';
   }
 
+  let spelers = [];
   async function laadComite() {
-    try { [comite, blokkades] = await Promise.all([Data.comite(), Data.geblokkeerde()]); }
+    try { [comite, blokkades, spelers] = await Promise.all([Data.comite(), Data.geblokkeerde(), Data.spelbeheerders().catch(() => [])]); }
     catch (e) { $('comite-laden').textContent = e.message; return; }
     $('comite-laden').hidden = true;
     toonComite();
     toonBlokkades();
+    toonSpelers();
   }
+
+  // Spelbeheerders: registered participants? Otherwise they cannot get in yet.
+  function toonSpelers() {
+    const ingeschreven = a => !lijst || lijst.some(r => r.email.toLowerCase() === a && !r.geparkeerd);
+    $('spel-rijen').innerHTML = spelers.map(s => `<tr>
+        <td>${E(s.email)}<br><small class="muted">${s.naam ? E(s.naam) : ''}${ingeschreven(s.email) ? '' : `${s.naam ? ' · ' : ''}<span style="color:var(--red)">niet ingeschreven (of geparkeerd): kan nog niet bij de Speurtocht</span>`}</small></td>
+        <td>${datum(s.toegevoegd_op)}${s.toegevoegd_door ? `<br><small class="muted">door ${E(s.toegevoegd_door)}</small>` : ''}</td>
+        <td><button class="linkbtn" type="button" data-spel-weg="${E(s.email)}">Weghalen</button></td>
+      </tr>`).join('') || '<tr><td colspan="3" class="muted">Nog geen spelbeheerders.</td></tr>';
+  }
+  $('spel-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const knop = e.target.querySelector('button'), adres = $('spel-email').value.trim();
+    $('spel-fout').hidden = true;
+    if (!adres) return;
+    knop.disabled = true;
+    try { await Data.spelToevoegen(adres); $('spel-email').value = ''; spelers = await Data.spelbeheerders(); toonSpelers(); }
+    catch (err) { $('spel-fout').textContent = err.message; $('spel-fout').hidden = false; }
+    knop.disabled = false;
+  });
+  $('spel-rijen').addEventListener('click', async e => {
+    const adres = e.target.closest('button[data-spel-weg]')?.dataset.spelWeg;
+    if (!adres || !confirm(`${adres} is dan geen spelbeheerder meer. Doorgaan?`)) return;
+    e.target.disabled = true;
+    try { await Data.spelWeghalen(adres); spelers = await Data.spelbeheerders(); toonSpelers(); }
+    catch (err) { alert('Weghalen lukte niet: ' + err.message); e.target.disabled = false; }
+  });
 
   $('blok-rijen').addEventListener('click', async e => {
     const adres = e.target.closest('button[data-deblok]')?.dataset.deblok;
@@ -879,9 +925,18 @@
   }
   $('tabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) tab(b.dataset.tab); });
 
+  // Spelbeheerders only get the Speurtocht tab (without contact details and registrations).
+  function spelModus() {
+    $('laden').hidden = true; $('tabs').hidden = false;
+    document.querySelectorAll('#tabs button').forEach(b => { b.hidden = b.dataset.tab !== 'speurtocht'; });
+    $('sp-spel').hidden = false;
+    tab('speurtocht');
+  }
+
   (async () => {
     await Reunie.laadSpeltakken();
     rol = await Data.rol();
+    if (!rol && await Data.spelbeheerder().catch(() => false)) return spelModus();
     if (!rol) { $('laden').hidden = true; $('geen').hidden = false; return; }
     $('tabs').hidden = false;
     [gezien, nieuw] = await Promise.all([Data.gezien().catch(() => ({})), Data.nieuwVoorMij()]);

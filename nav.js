@@ -58,8 +58,12 @@
 
   // Comité members get a "Beheer" link at the end of the row, with a yellow number for what is new. They also get the
   // overleg buttons (overleg.js), loaded here unless the page loads it itself.
-  if (ingelogd) Data.beheerder().then(ja => {
-    if (!ja) return;
+  // Spelbeheerders (Speurtocht) get the link too, without number and overleg.
+  if (ingelogd) Data.beheerder().then(async ja => {
+    if (!ja) {
+      if (await Data.spelbeheerder().catch(() => false)) { nav.insertAdjacentHTML('beforeend', link('beheer.html', 'Beheer')); opDeHuidige(); }
+      return;
+    }
     nav.insertAdjacentHTML('beforeend', link('beheer.html', 'Beheer<span class="vlag" id="vlag-beheer" hidden></span>'));
     opDeHuidige();
     // Yellow number = new for you since you last looked: overleg plus stories and photos to review.

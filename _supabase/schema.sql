@@ -1615,11 +1615,64 @@ alter table public.speur_nee enable row level security;
 revoke all on table public.dossiers, public.gezochten, public.gezocht_contact, public.cirkels,
                     public.voorstellen, public.speur_sleutels, public.speur_nee from anon, authenticated;
 
--- Who may manage dossiers, circles and names (not contact details): the comité.
+-- Spelbeheerders: participants who help the comité with the Speurtocht. They manage dossiers,
+-- circles and names, but never see contact details or registrations. Any comité member adds or
+-- removes them (Beheer > Comité). They must be registered (and not parked). No policies.
+create table if not exists public.spelbeheerders (
+  email          text primary key,
+  toegevoegd_door text,
+  toegevoegd_op  date not null default current_date
+);
+alter table public.spelbeheerders enable row level security;
+revoke all on table public.spelbeheerders from anon, authenticated;
+
+create or replace function public.is_spelbeheerder()
+returns boolean
+language sql stable security definer set search_path = public
+as $$ select exists (select 1 from spelbeheerders where email = lower(auth.jwt() ->> 'email')) and public.mag_verhalen(); $$;
+
+-- Who may manage dossiers, circles and names (not contact details): the comité and spelbeheerders.
 create or replace function public.mag_speur_beheren()
 returns boolean
 language sql stable security definer set search_path = public
-as $$ select public.is_beheerder(); $$;
+as $$ select public.is_beheerder() or public.is_spelbeheerder(); $$;
+
+-- Comité: the spelbeheerders, with their name if they registered.
+create or replace function public.spelbeheerders()
+returns table (email text, naam text, toegevoegd_door text, toegevoegd_op date)
+language plpgsql stable security definer set search_path = public
+as $$
+begin
+  if not is_beheerder() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  return query
+    select s.email, (select nullif(trim(d.voornaam || ' ' || d.achternaam), '') from deelnemers d where lower(d.email) = s.email limit 1),
+           s.toegevoegd_door, s.toegevoegd_op
+    from spelbeheerders s order by s.toegevoegd_op, s.email;
+end;
+$$;
+
+create or replace function public.spel_toevoegen(adres text)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+declare
+  a text := lower(trim(adres));
+begin
+  if not is_beheerder() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  if a !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then raise exception 'adres' using errcode = '22023'; end if;
+  insert into spelbeheerders (email, toegevoegd_door) values (a, mijn_naam()) on conflict do nothing;
+end;
+$$;
+
+create or replace function public.spel_weghalen(adres text)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if not is_beheerder() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  delete from spelbeheerders where email = lower(trim(adres));
+end;
+$$;
 
 -- 'p:<id>' (gezochten) or 'd:<sleutel>' (deelnemers) to ids; nulls when unknown.
 create or replace function public.speur_wie(wie text, out g_id uuid, out d_id uuid)
@@ -2095,6 +2148,14 @@ begin
 end;
 $$;
 
+revoke all on function public.is_spelbeheerder() from public, anon, authenticated;
+revoke all on function public.spelbeheerders() from public, anon, authenticated;
+revoke all on function public.spel_toevoegen(text) from public, anon, authenticated;
+revoke all on function public.spel_weghalen(text) from public, anon, authenticated;
+grant execute on function public.is_spelbeheerder() to authenticated;
+grant execute on function public.spelbeheerders() to authenticated;
+grant execute on function public.spel_toevoegen(text) to authenticated;
+grant execute on function public.spel_weghalen(text) to authenticated;
 revoke all on function public.mag_speur_beheren() from public, anon, authenticated;
 revoke all on function public.speur_wie(text) from public, anon, authenticated;
 revoke all on function public.speur_sleutel(uuid, uuid) from public, anon, authenticated;

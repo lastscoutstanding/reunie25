@@ -12,7 +12,7 @@
 <main>
   <h1>Beheer</h1>
   <div class="seg tabs" id="tabs" hidden>
-    <button type="button" data-tab="inschrijvingen" class="on">Inschrijvingen</button><button type="button" data-tab="beoordelen">Te beoordelen<span id="aantal-beoordelen"></span></button><button type="button" data-tab="overleg">Overleg<span id="aantal-overleg"></span></button><button type="button" data-tab="comite">Comité</button>
+    <button type="button" data-tab="inschrijvingen" class="on">Inschrijvingen</button><button type="button" data-tab="beoordelen">Te beoordelen<span id="aantal-beoordelen"></span></button><button type="button" data-tab="overleg">Overleg<span id="aantal-overleg"></span></button><button type="button" data-tab="speurtocht">Speurtocht<span id="aantal-speurtocht"></span></button><button type="button" data-tab="comite">Comité</button>
   </div>
   <p class="muted" id="laden">Laden…</p>
   <div class="card narrow" id="geen" hidden>
@@ -49,6 +49,13 @@
     <div class="verhalen" id="beoordelen"></div>
     <h2 style="margin:22px 0 6px">Kletsen</h2>
     <div class="verhalen" id="reactie-beoordelen"></div>
+  </div>
+
+  <div id="tab-speurtocht" hidden>
+    <p style="margin-top:0">Groepsfoto's waarop deelnemers namen bij de gezichten zetten, zodat we weten wie we nog moeten uitnodigen. Een nieuw dossier is eerst een concept: zet de cirkels en maak het dan zichtbaar bij het Kampvuur. Deelnemers vullen nooit contactgegevens in, alleen namen, en kunnen zeggen dat ze de link doorsturen.</p>
+    <h2 style="margin:18px 0 6px">Dossiers</h2>
+    <div class="sp-dossiers" id="sp-dossiers"><p class="muted">Laden…</p></div>
+    <section class="card sp-editor" id="sp-editor" hidden></section>
   </div>
 
   <div id="tab-overleg" hidden>
@@ -167,6 +174,8 @@
 <script src="data.js"></script>
 <script src="nav.js"></script>
 <script src="overleg.js"></script>
+<script src="speurtocht.js"></script>
+<script src="speurbeheer.js"></script>
 <script>
   if (!Data.ingelogd()) location.replace('inloggen.html');
   const E = Reunie.esc;
@@ -838,6 +847,7 @@
     $('tab-beoordelen').hidden = naam !== 'beoordelen';
     $('tab-comite').hidden = naam !== 'comite';
     $('tab-overleg').hidden = naam !== 'overleg';
+    $('tab-speurtocht').hidden = naam !== 'speurtocht';
     document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === naam));
     history.replaceState(null, '', naam === 'inschrijvingen' ? location.pathname
       : naam === 'overleg' && gekozen ? '#overleg-' + gekozen : '#' + naam);
@@ -851,6 +861,7 @@
       }
     }
     if (naam === 'overleg') laadOverleg();
+    if (naam === 'speurtocht') SpeurBeheer.laad();
   }
   $('tabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) tab(b.dataset.tab); });
 
@@ -865,7 +876,7 @@
     Overleg.klaar.then(() => { overlegKlaar = true; toonVlaggen(); if (lijst) toon(); });   // buttons in the details
     const m = location.hash.match(/^#overleg-([\w-]+)$/);
     if (m) { gekozen = m[1]; tab('overleg'); }
-    else if (['#beoordelen', '#comite', '#overleg'].includes(location.hash)) tab(location.hash.slice(1));
+    else if (['#beoordelen', '#comite', '#overleg', '#speurtocht'].includes(location.hash)) tab(location.hash.slice(1));
     if (huidig !== 'beoordelen') laadBeoordelen();          // for the count on the tab
     betalen = await Reunie.laadBetalen();
     try { lijst = await Data.inschrijvingen(); }

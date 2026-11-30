@@ -562,3 +562,36 @@ dialog.lightbox { overflow-y: auto; }
   .post .tekst, .post .voet, .post .over, .draad { margin-left: 0; }
   .post .over { width: 100%; }
 }
+
+/* Speurtocht: group photos with numbered circles (Kampvuur and Beheer) */
+svg.speur-foto { width: 100%; height: auto; display: block; border-radius: 10px; background: var(--chip); user-select: none; -webkit-user-select: none; }
+svg.speur-foto.in { cursor: grab; }
+.sp-c .ring { fill: rgba(242, 183, 5, .14); stroke: var(--accent); stroke-width: 2; cursor: move; }
+.sp-c.sel .ring { stroke-width: 3.5; fill: rgba(242, 183, 5, .22); }
+.sp-c .nr { fill: var(--accent); stroke: #412402; stroke-width: 1; }
+.sp-c.benoemd .nr { fill: #fff; }
+.sp-c text { fill: #412402; font-weight: 700; font-family: system-ui, sans-serif; pointer-events: none; }
+.sp-c .rand { fill: #fff; stroke: #2c4696; stroke-width: 2; cursor: nwse-resize; }
+.sp-dossiers { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.sp-dossier { font: inherit; color: inherit; text-align: left; background: var(--card); border: 2px solid var(--line); border-radius: 12px; padding: 8px; cursor: pointer; display: flex; flex-direction: column; gap: 3px; }
+.sp-dossier:hover { border-color: var(--brand); }
+.sp-dossier.on { border-color: var(--accent); }
+.sp-dossier img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 8px; background: var(--chip); }
+.sp-dossier .t { font-weight: 700; }
+.sp-dossier .muted { font-size: 13px; }
+.sp-dossier.nieuw { border-style: dashed; justify-content: center; align-items: center; min-height: 150px; color: var(--brand); font-weight: 600; }
+.sp-editor { margin-top: 16px; }
+.sp-kop { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.sp-velden { display: grid; grid-template-columns: 2fr 1.2fr 1fr; gap: 10px; }
+#sp-g-form { margin: 8px 0 12px; display: block; }
+.sp-nieuw { display: grid; grid-template-columns: 220px 1fr; gap: 16px; align-items: start; }
+.sp-nieuw img { width: 100%; border-radius: 8px; }
+.sp-uitleg { font-size: 14px; margin: 4px 0 8px; }
+.sp-balk { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; font-size: 15px; min-height: 40px; }
+.sp-grootte { display: inline-flex; align-items: center; gap: 8px; font-weight: 400; }
+.sp-grootte input { width: 140px; padding: 0; }
+.sp-opgeslagen { margin-left: auto; font-size: 13px; }
+@media (max-width: 600px) {
+  .sp-velden, .sp-nieuw { grid-template-columns: 1fr; }
+}
+.sp-balk .btn { padding: 7px 14px; font-size: 14px; }

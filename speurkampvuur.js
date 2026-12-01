@@ -141,6 +141,12 @@ const SpeurKampvuur = (() => {
     const ook = waarOok(p.id);
     return ['gevonden', ook.length ? 'ook op ' + E(dossierNaam(ook[0].d)) : ''].filter(Boolean).join(' · ');
   }
+  // "zaten in 2008 bij de Scouts", "waren in 2008 bestuur of vrijwilliger", "waren er in 2008 bij".
+  function bijDeFoto() {
+    const { speltak, jaar } = dossier, inJaar = jaar ? `in ${jaar} ` : '';
+    if (!speltak) return `waren er ${inJaar}bij`;
+    return Reunie.isRol(speltak) ? `waren ${inJaar}bestuur of vrijwilliger` : `zaten ${inJaar}bij de ${speltak}`;
+  }
   function suggesties() {
     const q = invoer.trim();
     let lijst;
@@ -152,7 +158,7 @@ const SpeurKampvuur = (() => {
     }
     const rijen = lijst.map(p => `<button type="button" class="sk-sug" data-wie="${E(p.id)}">${E(naam(p))}${p.ik ? ' <span class="pill jij">jij</span>' : ''}
         <small class="muted">${uitleg(p)}</small></button>`).join('');
-    const kop = !q && lijst.length ? `<p class="muted sk-sugkop">Doen mee en zaten ${E(wat(dossier))} erbij:</p>` : '';
+    const kop = !q && lijst.length ? `<p class="muted sk-sugkop">Is het misschien een van hen? Ze doen mee en ${E(bijDeFoto())}.</p>` : '';
     const nieuw = q ? `<button type="button" class="sk-sug nieuw" id="sk-nieuw">+ Iemand anders: “${E(q)}”</button>` : '';
     return kop + rijen + nieuw;
   }
@@ -171,7 +177,7 @@ const SpeurKampvuur = (() => {
     if (!c) { el.innerHTML = '<p class="muted">Op deze foto staan nog geen nummers.</p>'; return; }
     const { x, y, r } = Speur.px(c, dossier);
     $('sk-loep').setAttribute('viewBox', `${x - r * 1.5} ${y - r * 1.5} ${r * 3} ${r * 3}`);
-    const kop = `<div class="sk-nrkop"><span class="vlag" style="margin:0">${c.nr}</span> <small class="muted">${c.nr} van ${dossier.cirkels.length}</small></div>`;
+    const kop = `<div class="sk-nrkop"><span class="vlag" style="margin:0">${c.nr}</span> <small class="muted">van ${dossier.cirkels.length}</small></div>`;
     const bericht = melding ? `<p class="note ok" style="margin:8px 0 0">${melding}</p>` : '';
     if (c.gemeld) { el.innerHTML = kop + '<p style="margin:6px 0 0">Bij dit gezicht is iets gemeld. Het comité kijkt ernaar.</p>' + bericht; return; }
     const p = wieVan(c.wie);

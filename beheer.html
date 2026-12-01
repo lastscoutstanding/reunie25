@@ -733,7 +733,7 @@
   const VOLGORDE = { hot: 0, open: 1, done: 2 };
   const FILTERS = [['niet-af', 'Niet af', g => g.status !== 'done'], ['hot', 'Hot', g => g.status === 'hot'],
                    ['done', 'Done', g => g.status === 'done'], ['alles', 'Alles', () => true]];
-  let gekozen = null, ovFilter = 'niet-af';
+  let gekozen = null, ovFilter = 'niet-af', sluitBuitenFilter = false;
   // Only the conversations about one item (link "2 gesprekken" next to it): beheer.html?over=foto:<id>
   let over = (() => {
     const v = new URLSearchParams(location.search).get('over'), i = v ? v.indexOf(':') : -1;
@@ -784,6 +784,10 @@
     const rijen = alle.filter(FILTERS.find(f => f[0] === ovFilter)[2])
       .sort((a, b) => VOLGORDE[a.status] - VOLGORDE[b.status] || b.bijgewerkt.localeCompare(a.bijgewerkt));
     if (gekozen && !alle.some(g => g.id === gekozen)) gekozen = null;
+    // After a status change or another filter, a conversation that no longer fits the filter
+    // (e.g. "Done" under "Niet af") closes instead of staying on screen while it's gone from the list.
+    if (sluitBuitenFilter && gekozen && !rijen.some(g => g.id === gekozen)) gekozen = null;
+    sluitBuitenFilter = false;
     // On a computer the first conversation opens by itself (and counts as seen): the first new one, if any.
     if (!gekozen && rijen.length && matchMedia('(min-width: 761px)').matches) gekozen = (rijen.find(ongelezen) || rijen[0]).id;
     $('ov-lijst').innerHTML = rijen.map(g => {
@@ -794,14 +798,14 @@
         <div class="rij2">${Overleg.status(g.status)}<span class="ond">${E(Overleg.onderwerp(g.soort, g.ref_naam))}</span>
           <span>· ${g.berichten.filter(b => !b.systeem).length} · ${tijd(g.bijgewerkt)}</span></div>
       </button>`;
-    }).join('') || `<p class="muted" style="margin:0">${alle.length || over ? 'Niets in deze lijst.' : 'Nog geen overleg. Start er een met "+ Nieuw overleg", of met 💬 bij een deelnemer, verhaal, foto of pagina.'}</p>`;
+    }).join('') || `<p class="muted" style="margin:0">${alle.length || over ? (ovFilter === 'niet-af' && alle.length ? 'Alles is af.' : 'Niets in deze lijst.') : 'Nog geen overleg. Start er een met "+ Nieuw overleg", of met 💬 bij een deelnemer, verhaal, foto of pagina.'}</p>`;
     toonGesprek();
   }
 
   function toonGesprek() {
     const g = Overleg.lijst().find(x => x.id === gekozen);
     $('ov-gesprek').hidden = !g;
-    if (!g) return;
+    if (!g) { if (huidig === 'overleg') history.replaceState(null, '', location.pathname + location.search + '#overleg'); return; }
     zetGezien(g);
     $('ov-gesprek').innerHTML = `<div class="kop">
         <div><h2>${E(g.titel)}</h2>${onderwerpLink(g)}
@@ -842,7 +846,7 @@
   });
   $('ov-filter').addEventListener('click', e => {
     const b = e.target.closest('button[data-f]');
-    if (b) { ovFilter = b.dataset.f; toonOverleg(); }
+    if (b) { ovFilter = b.dataset.f; sluitBuitenFilter = true; toonOverleg(); }
   });
   $('ov-lijst').addEventListener('click', e => {
     const b = e.target.closest('button[data-g]');
@@ -860,7 +864,7 @@
         ovActie(async () => { await Data.verwijderOverleg(g.id); gekozen = null; }, wegG);
       }
     }
-    if (s && !s.classList.contains('on')) ovActie(() => Data.zetOverlegStatus(gekozen, s.dataset.status), s);
+    if (s && !s.classList.contains('on')) { sluitBuitenFilter = true; ovActie(() => Data.zetOverlegStatus(gekozen, s.dataset.status), s); }
     if (weg && confirm('Dit bericht verwijderen?')) ovActie(() => Data.verwijderBericht(weg.dataset.wegBericht), weg);
     if (d) {
       open.clear(); open.add(d.dataset.naarDeelnemer); zetFiltersTerug();

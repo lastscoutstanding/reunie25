@@ -421,8 +421,8 @@ const Data = (() => {
     async speurAantal() {
       const st = speurStore(), zicht = new Set(st.dossiers.filter(o => o.status === 'zichtbaar').map(o => o.id));
       const namen = new Set(st.cirkels.filter(c => zicht.has(c.dossier) && !c.gemeld && (c.gezocht || c.deelnemer)).map(c => c.gezocht || c.deelnemer));
-      const open = st.cirkels.filter(c => zicht.has(c.dossier) && (c.gemeld || (!c.gezocht && !c.deelnemer))).length;
-      return { dossiers: zicht.size, gevonden: namen.size, open };
+      const open = st.cirkels.filter(c => zicht.has(c.dossier) && (c.gemeld || (!c.gezocht && !c.deelnemer)));
+      return { dossiers: zicht.size, gevonden: namen.size, open: open.length, open_dossiers: new Set(open.map(c => c.dossier)).size };
     },
     async speurtocht() {
       const ik = lees(DEMO_SESSIE, null);

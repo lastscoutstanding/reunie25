@@ -980,8 +980,11 @@
         // The Speurtocht tile only once a dossier is visible.
         if (speur.dossiers) {
           $('d-speur').hidden = false; $('tabs').classList.add('vier');
-          $('d-speur-n').textContent = speur.gevonden;
-          $('d-speur-voor').textContent = `gevonden op ${speur.dossiers} ${speur.dossiers === 1 ? 'groepsfoto' : "groepsfoto's"}`;
+          // The number is what is left to do: faces without a name. All named: how many were found.
+          const fotos = `${speur.dossiers} ${speur.dossiers === 1 ? 'groepsfoto' : "groepsfoto's"}`;
+          const open = speur.open ?? 0;
+          $('d-speur-n').textContent = open || speur.gevonden;
+          $('d-speur-voor').textContent = open ? `${open === 1 ? 'gezicht' : 'gezichten'} zonder naam op ${fotos}` : `gevonden op ${fotos}`;
         }
         tab(location.hash === '#fotos' ? 'fotos' : location.hash === '#verhalen' || DOEL.startsWith('verhaal-') ? 'verhalen'
           : speur.dossiers && location.hash.startsWith('#speurtocht') ? 'speurtocht' : 'kletsen');

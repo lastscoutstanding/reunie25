@@ -1713,7 +1713,8 @@ create policy "speurtocht verwijderen" on storage.objects
   for delete to authenticated
   using (bucket_id = 'fotos' and (storage.foldername(name))[1] = 'speurtocht' and public.mag_speur_beheren());
 
--- Everyone: how many dossiers are visible and how many people are named on them (tile, teaser).
+-- Everyone: how many dossiers are visible, how many people are named on them, and how many
+-- faces still have no name (open) (tile, teaser).
 create or replace function public.speur_aantal()
 returns jsonb
 language sql stable security definer set search_path = public
@@ -1721,7 +1722,9 @@ as $$
   select jsonb_build_object(
     'dossiers', (select count(*)::int from dossiers where status = 'zichtbaar'),
     'gevonden', (select count(distinct coalesce(c.gezocht, c.deelnemer))::int from cirkels c
-                 join dossiers o on o.id = c.dossier where o.status = 'zichtbaar' and not c.gemeld));
+                 join dossiers o on o.id = c.dossier where o.status = 'zichtbaar' and not c.gemeld),
+    'open', (select count(*)::int from cirkels c join dossiers o on o.id = c.dossier
+             where o.status = 'zichtbaar' and (c.gemeld or (c.gezocht is null and c.deelnemer is null))));
 $$;
 
 -- Participants: the visible dossiers with their circles, all persons we look for, and the

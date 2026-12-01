@@ -657,3 +657,12 @@ svg.sp-gezicht { border-radius: 50%; background: var(--chip); flex: none; displa
   .sp-beslis { flex-direction: column; }
   .sp-lijst .sp-plekken { display: none; }
 }
+/* Foto's: link with the Speurtocht */
+.tegel .lup { position: absolute; top: 6px; left: 6px; z-index: 1; background: var(--accent); color: #412402; border-radius: 999px; font-size: 12px; padding: 1px 7px; }
+.tegel .label + .lup { top: 30px; }
+.lb-speur { margin-top: 6px; font-size: 14px; }
+.lb-speur a { color: var(--accent); }
+.keuze-velden { display: grid; gap: 6px; flex: 1; min-width: 0; }
+.sp-album { font-size: 14px; margin-top: 4px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.sp-album .check { font-size: 14px; font-weight: 400; }
+img.sp-fotovoorstel { width: 120px; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 8px; flex: none; background: var(--chip); }

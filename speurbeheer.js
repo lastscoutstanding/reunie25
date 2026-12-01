@@ -16,7 +16,8 @@ const SpeurBeheer = (() => {
     try {
       comite = await Data.beheerder();
       [data, inschrijvingen] = await Promise.all([Data.speurBeheer(), comite ? Data.inschrijvingen().catch(() => []) : []]);
-      const paden = data.dossiers.flatMap(d => [d.pad + '-klein.jpg', d.pad + '.jpg']).filter(p => !urls[p]);
+      const paden = [...data.dossiers.flatMap(d => [d.pad + '-klein.jpg', (d.beeld || d.pad) + '.jpg']),
+                     ...(data.fotovoorstellen || []).map(f => f.pad + '-klein.jpg')].filter(p => !urls[p]);
       if (paden.length) urls = { ...urls, ...await Data.fotoUrls(paden) };
       if (gekozen && !data.dossiers.some(d => d.id === gekozen)) gekozen = null;
       toonDossiers();
@@ -124,7 +125,11 @@ const SpeurBeheer = (() => {
     el.hidden = false;
     el.innerHTML = `<div class="sp-kop">
         <div><h3 style="margin:0">${E(dossierNaam(d))} ${d.status === 'zichtbaar' ? '<span class="pill ok">zichtbaar</span>' : '<span class="pill wacht">concept</span>'}</h3>
-          <small class="muted">${E(wat(d))}${wat(d) ? ' · ' : ''}geüpload ${datum(d.aangemaakt)}${d.door ? ' door ' + E(d.door) : ''}</small></div>
+          <small class="muted">${E(wat(d))}${wat(d) ? ' · ' : ''}${d.foto ? 'dossier gemaakt' : 'geüpload'} ${datum(d.aangemaakt)}${d.door ? ' door ' + E(d.door) : ''}</small>
+          <div class="sp-album">${d.foto
+            ? `📷 Ook bij Foto's, gedeeld door ${E(d.deler || 'iemand')}${d.foto_status && d.foto_status !== 'geplaatst' ? ' · <span style="color:var(--red)">de foto is nu niet zichtbaar (gemeld of afgewezen), het dossier dus ook niet</span>' : ''}`
+            : `<label class="check"><input type="checkbox" id="sp-album"${d.album ? ' checked' : ''}> Ook bij Foto's tonen <span class="muted">(gedeeld door het comité)</span></label>`}
+            · <label class="linkbtn" style="font-weight:400">Scherpere versie…<input type="file" accept="image/*" id="sp-beeld" hidden></label></div></div>
         <div class="acties" style="margin:0">
           <button class="btn ghost" type="button" id="sp-gegevens">Titel, speltak, jaar</button>
           <button class="btn${d.status === 'zichtbaar' ? ' ghost' : ''}" type="button" id="sp-status">${d.status === 'zichtbaar' ? 'Terug naar concept' : 'Zichtbaar maken'}</button>
@@ -137,7 +142,7 @@ const SpeurBeheer = (() => {
       <div id="sp-foto" class="sp-foto"></div>
       <div class="sp-balk" id="sp-balk"></div>`;
     editor = { d, cirkels: d.cirkels.map(c => ({ id: c.id, wie: c.wie, ...Speur.px(c, d) })), sel: null };
-    editor.k = Speur.kijker($('sp-foto'), { src: urls[d.pad + '.jpg'] || '', w: d.breedte, h: d.hoogte, onTik: nieuweCirkel, onZoom: () => editor?.k && teken() });
+    editor.k = Speur.kijker($('sp-foto'), { src: urls[(d.beeld || d.pad) + '.jpg'] || '', w: d.breedte, h: d.hoogte, onTik: nieuweCirkel, onZoom: () => editor?.k && teken() });
     teken();
     el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -245,9 +250,9 @@ const SpeurBeheer = (() => {
     }
     if (id === 'sp-weg') {
       const n = editor.cirkels.filter(c => c.wie).length;
-      if (!confirm(`"${dossierNaam(d)}" verwijderen, met ${editor.cirkels.length} cirkels${n ? ` (waarvan ${n} met een naam)` : ''}? De personen zelf blijven in de lijst staan. Dit kan niet ongedaan worden gemaakt.`)) return;
+      if (!confirm(`"${dossierNaam(d)}" verwijderen, met ${editor.cirkels.length} cirkels${n ? ` (waarvan ${n} met een naam)` : ''}? De personen zelf blijven in de lijst staan.${d.foto ? ' De foto zelf blijft bij Foto\'s.' : d.album ? ' De foto gaat ook uit het album bij Foto\'s.' : ''} Dit kan niet ongedaan worden gemaakt.`)) return;
       clearTimeout(bewaarTimer); bewaarTimer = null;
-      try { await Data.speurVerwijderDossier(d.id); } catch (err) { return alert('Dat lukte niet: ' + err.message); }
+      try { await Data.speurVerwijderDossier(d.id, d.beeld); } catch (err) { return alert('Dat lukte niet: ' + err.message); }
       sluitEditor(); return laad();
     }
   });
@@ -259,6 +264,33 @@ const SpeurBeheer = (() => {
     catch (err) { return alert('Dat lukte niet: ' + err.message); }
     await bewaarNu();
     editor = null; await laad(); openEditor(d.id);
+  });
+
+  // "Ook bij Foto's tonen" and "Scherpere versie…".
+  $('sp-editor').addEventListener('change', async e => {
+    if (!editor) return;
+    const d = editor.d;
+    if (e.target.id === 'sp-album') {
+      e.target.disabled = true;
+      await bewaarNu();
+      try { await Data.speurAlbum(d.id, e.target.checked); } catch (err) { alert('Dat lukte niet: ' + err.message); }
+      editor = null; await laad(); return openEditor(d.id);
+    }
+    if (e.target.id === 'sp-beeld' && e.target.files[0]) {
+      const bestand = e.target.files[0];
+      e.target.value = '';
+      try {
+        const g = await Speur.verklein(bestand, 3000);
+        // Circles are stored as a share of width and height, so the photo must not be cropped differently.
+        if (Math.abs(g.w / g.h - d.breedte / d.hoogte) / (d.breedte / d.hoogte) > 0.02) {
+          return alert('Deze foto heeft een andere verhouding dan de huidige (anders bijgesneden?). Dan kloppen de cirkels niet meer. Kies dezelfde foto, alleen scherper.');
+        }
+        await bewaarNu();
+        $('sp-opgeslagen') && ($('sp-opgeslagen').textContent = 'Foto uploaden…');
+        await Data.speurNieuwBeeld(d.id, g.blob, d.beeld);
+      } catch (err) { return alert('Dat lukte niet: ' + err.message); }
+      editor = null; await laad(); openEditor(d.id);
+    }
   });
 
   function weghalen() {
@@ -318,7 +350,7 @@ const SpeurBeheer = (() => {
     if (!d || !c) return '';
     const { x, y, r } = Speur.px(c, d);
     return `<svg class="sp-gezicht" viewBox="${x - r * 1.4} ${y - r * 1.4} ${r * 2.8} ${r * 2.8}" width="${maat}" height="${maat}" aria-hidden="true">
-      <image href="${E(urls[d.pad + '.jpg'] || '')}" width="${d.breedte}" height="${d.hoogte}" preserveAspectRatio="none"/></svg>`;
+      <image href="${E(urls[(d.beeld || d.pad) + '.jpg'] || '')}" width="${d.breedte}" height="${d.hoogte}" preserveAspectRatio="none"/></svg>`;
   }
   const plek = ({ d, c }) => `${E(dossierNaam(d))} (${c.nr})`;
   const isNee = (a, b) => data.nee.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
@@ -328,7 +360,7 @@ const SpeurBeheer = (() => {
   // ---- Beslissen: reports, voorstellen, registrations and duplicates ------------------
 
   function beslissingen() {
-    const uit = [];
+    const uit = (data.fotovoorstellen || []).map(f => ({ soort: 'foto', f }));
     for (const d of data.dossiers) for (const c of d.cirkels) if (c.gemeld) uit.push({ soort: 'melding', d, c });
     for (const v of data.voorstellen) { const { d, c } = cirkelVan(v.cirkel); if (c) uit.push({ soort: 'voorstel', v, d, c }); }
     if (comite) for (const p of data.personen) for (const r of inschrijvingen) {
@@ -347,6 +379,10 @@ const SpeurBeheer = (() => {
     $('aantal-speurtocht').innerHTML = n ? `<span class="vlag" title="${n} om te beslissen">${n}</span>` : '';
     $('sp-beslis-aantal').textContent = n ? `(${n})` : '';
     $('sp-beslissen').innerHTML = lijst.map(x => {
+      if (x.soort === 'foto') return `<div class="card sp-beslis" data-fotovoorstel="${E(x.f.id)}"><img class="sp-fotovoorstel" src="${E(urls[x.f.pad + '-klein.jpg'] || '')}" alt=""><div>
+          <small class="muted">🖼 Voorgestelde groepsfoto</small>
+          <p><b>${E(x.f.titel || 'Zonder titel')}</b>${[x.f.speltak, x.f.jaar].filter(Boolean).length ? ' · ' + E([x.f.speltak, x.f.jaar].filter(Boolean).join(' ')) : ''} · van ${E(x.f.deler)}, ${datum(x.f.aangemaakt)}</p>
+          <div class="acties"><button class="btn" type="button" data-van-foto>Maak er een dossier van</button><button class="btn ghost" type="button" data-foto-nee>Niet geschikt</button></div></div></div>`;
       if (x.soort === 'melding') return `<div class="card sp-beslis" data-cirkel="${E(x.c.id)}">${gezicht(x.d, x.c)}<div>
           <small class="muted">⚑ Gemeld · ${plek(x)}</small>
           <p>Bij <b>${E(naamVanWie(x.c.wie))}</b> meldde ${E(x.c.gemeld_door || 'iemand')} op ${datum(x.c.gemeld_op)}${x.c.melding ? `: “${E(x.c.melding)}”` : '.'} De naam is nu niet te zien.</p>
@@ -384,6 +420,12 @@ const SpeurBeheer = (() => {
     const b = e.target.closest('button');
     if (!b) return;
     const kaart = b.closest('.sp-beslis');
+    if ('vanFoto' in b.dataset) {
+      b.disabled = true;
+      return Data.speurVanFoto(kaart.dataset.fotovoorstel).then(async id => { gekozen = id; editor = null; await laad(); openEditor(id); })
+        .catch(err => { alert('Dat lukte niet: ' + err.message); b.disabled = false; });
+    }
+    if ('fotoNee' in b.dataset) return actie(b, () => Data.speurFotoNee(kaart.dataset.fotovoorstel));
     if (b.dataset.melding) return actie(b, () => Data.speurMelding(kaart.dataset.cirkel, b.dataset.melding));
     if (b.dataset.kies) return actie(b, () => Data.speurVoorstel(kaart.dataset.voorstel, b.dataset.kies === 'voorstel'));
     if ('koppelJa' in b.dataset) { const [p, r] = kaart.dataset.koppel.split('|'); return actie(b, () => Data.speurKoppel(p, r)); }

@@ -17,12 +17,12 @@ const SpeurKampvuur = (() => {
   async function laad({ houd = true } = {}) {
     try {
       st = await Data.speurtocht();
-      const paden = st.dossiers.flatMap(d => [d.pad + '-klein.jpg', d.pad + '.jpg']).filter(p => !urls[p]);
+      const paden = st.dossiers.flatMap(d => [d.pad + '-klein.jpg', (d.beeld || d.pad) + '.jpg']).filter(p => !urls[p]);
       if (paden.length) urls = { ...urls, ...await Data.fotoUrls(paden) };
     } catch (e) { $('sk-dossiers').innerHTML = `<p class="err">${E(e.message)}</p>`; return; }
     toonOverzicht();
     const gevraagd = location.hash.match(/^#speurtocht-([\w-]+)$/)?.[1];
-    const id = houd && dossier ? dossier.id : gevraagd;
+    const id = gevraagd || (houd && dossier ? dossier.id : null);
     if (id && st.dossiers.some(d => d.id === id)) open(id, { houdSel: houd });
     else if (dossier) sluit();
   }
@@ -73,12 +73,12 @@ const SpeurKampvuur = (() => {
         <p class="muted sp-uitleg">Tik op een nummer. Inzoomen: twee vingers, Ctrl + scrollwiel of dubbelklik; slepen om te schuiven.</p>
         <div class="card sk-paneel">
           <div class="sk-loep-kol">
-            <svg id="sk-loep" class="sk-loep" viewBox="0 0 10 10" aria-hidden="true"><image href="${E(urls[dossier.pad + '.jpg'] || '')}" width="${dossier.breedte}" height="${dossier.hoogte}" preserveAspectRatio="none"/></svg>
+            <svg id="sk-loep" class="sk-loep" viewBox="0 0 10 10" aria-hidden="true"><image href="${E(urls[(dossier.beeld || dossier.pad) + '.jpg'] || '')}" width="${dossier.breedte}" height="${dossier.hoogte}" preserveAspectRatio="none"/></svg>
             <div class="sk-pijlen"><button class="btn ghost" type="button" id="sk-vorige" aria-label="Vorige">‹</button><button class="btn ghost" type="button" id="sk-volgende" aria-label="Volgende">›</button></div>
           </div>
           <div id="sk-naam" aria-live="polite"></div>
         </div>`;
-      k = Speur.kijker($('sk-foto'), { src: urls[dossier.pad + '.jpg'] || '', w: dossier.breedte, h: dossier.hoogte, onTik: tik, onZoom: () => k && tekenLaag() });
+      k = Speur.kijker($('sk-foto'), { src: urls[(dossier.beeld || dossier.pad) + '.jpg'] || '', w: dossier.breedte, h: dossier.hoogte, onTik: tik, onZoom: () => k && tekenLaag() });
     }
     $('sk-telling').textContent = `· ${herkend(dossier)} van ${dossier.cirkels.length} herkend`;
     tekenLaag(); toonNaam();

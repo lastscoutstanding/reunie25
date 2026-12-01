@@ -95,6 +95,7 @@
         </div>
       </form>
 
+      <p class="note sk-banner" id="f-speur" hidden></p>
       <p class="summary" id="f-telling"></p>
       <div class="fotogrid" id="f-grid"></div>
     </div>
@@ -468,6 +469,8 @@
 
   const MAX = 30;
   let fotos = null, zichtbaar = [], urls = {}, lbIndex = 0, keuzes = [];
+  // Speurtocht: dossiers per photo (photo id -> dossier), and what you proposed (photo id -> 'voorgesteld' | 'nee').
+  let speur = null, perFoto = new Map(), mijnVoorstellen = {};
   let comite = false;      // comité members may change the details of any photo
   if (Data.ingelogd()) Data.beheerder().then(ja => { comite = ja; }).catch(() => {});
   const fotoLabel = { nieuw: 'binnenkort', gemeld: 'tijdelijk verborgen' };
@@ -494,8 +497,12 @@
     const geplaatst = fotos.filter(f => f.status === 'geplaatst').length;
     $('f-telling').innerHTML = t || j ? `<b>${zichtbaar.length}</b> van de ${fotos.length} foto's`
       : geplaatst ? `Al <b>${geplaatst}</b> ${geplaatst === 1 ? 'foto' : "foto's"} gedeeld!` : '';
+    const nDossiers = speur?.dossiers.length || 0;
+    $('f-speur').hidden = !nDossiers;
+    $('f-speur').innerHTML = nDossiers ? `🔍 Ook ${nDossiers === 1 ? 'een groepsfoto' : `${nDossiers} groepsfoto's`} in de Speurtocht. Herken jij iemand? <a href="#speurtocht" data-naar-speur="">Help zoeken →</a>` : '';
     $('f-grid').innerHTML = zichtbaar.map((f, i) => `<button type="button" class="tegel${f.eigen ? ' eigen' : ''}" data-i="${i}">
         ${f.eigen && fotoLabel[f.status] ? `<span class="label pill wacht">${fotoLabel[f.status]}</span>` : ''}
+        ${perFoto.has(f.id) ? '<span class="lup" title="Ook in de Speurtocht">🔍</span>' : ''}
         <img src="${E(urls[f.pad + '-klein.jpg'] || '')}" alt="${E(f.titel)}" loading="lazy">${hartje(f)}
         <span class="onder"><b>${E(f.titel) || '&nbsp;'}</b><span>${E([f.speltak, f.jaar, f.eigen ? 'door jou' : ''].filter(Boolean).join(' · '))}</span></span>
       </button>`).join('')
@@ -506,7 +513,9 @@
   async function laadFotos() {
     let af = [];
     try {
-      [fotos, af] = await Promise.all([Data.fotos(), Data.afgewezenFotos().catch(() => []), laadHartjes()]);
+      [fotos, af, speur, mijnVoorstellen] = await Promise.all([Data.fotos(), Data.afgewezenFotos().catch(() => []),
+        Data.speurtocht().catch(() => null), Data.mijnFotoVoorstellen().catch(() => ({})), laadHartjes()]);
+      perFoto = new Map((speur?.dossiers || []).filter(d => d.foto).map(d => [d.foto, d]));
       Object.assign(urls, await Data.fotoUrls([...fotos, ...af].map(f => f.pad + '-klein.jpg')));
     } catch (err) { $('f-telling').textContent = err.message; return; }
     toonFotos();
@@ -540,12 +549,13 @@
     $('lb-img').src = urls[f.pad + '-klein.jpg'] || '';           // sharp version follows
     $('lb-img').alt = f.titel;
     const chips = [f.speltak, f.jaar].filter(Boolean).map(c => `<span class="chip">${E(c)}</span>`).join('');
-    $('lb-tekst').innerHTML = `${f.titel ? `<b>${E(f.titel)}</b><br>` : ''}${chips} <span class="zacht">gedeeld door ${E(f.eigen ? 'jou' : Reunie.naam(f) || 'iemand van de club')}</span>`
-      + (hart('foto', f) ? `<div class="lb-hart">${hart('foto', f)}</div>` : '');
+    const door = f.pad.startsWith('speurtocht/') ? 'het comité' : f.eigen ? 'jou' : Reunie.naam(f) || 'iemand van de club';
+    $('lb-tekst').innerHTML = `${f.titel ? `<b>${E(f.titel)}</b><br>` : ''}${chips} <span class="zacht">gedeeld door ${E(door)}</span>`
+      + speurRegel(f) + (hart('foto', f) ? `<div class="lb-hart">${hart('foto', f)}</div>` : '');
     $('lb-nr').textContent = `${lbIndex + 1} / ${zichtbaar.length}`;
     const aanpassen = f.eigen || comite ? `<button class="linkbtn" type="button" id="lb-bewerk">Aanpassen</button> ` : '';
     const ov = Overleg.knop('foto', f.id, f.titel || 'zonder titel');
-    $('lb-actie').innerHTML = aanpassen + (f.eigen ? `<button class="linkbtn" type="button" id="lb-weg">Verwijderen</button>`
+    $('lb-actie').innerHTML = speurKnop(f) + aanpassen + (f.eigen ? `<button class="linkbtn" type="button" id="lb-weg">Verwijderen</button>`
       : `<button class="linkbtn" type="button" id="lb-meld">Sta jij hierop en wil je dat niet? Meld het</button>`) + (ov ? '<br>' + ov : '');
     $('lb-vorige').hidden = $('lb-volgende').hidden = zichtbaar.length < 2;
     toonLbReacties(f);
@@ -553,6 +563,41 @@
     if (!urls[groot]) Object.assign(urls, await Data.fotoUrls([groot]).catch(() => ({})));
     if (zichtbaar[lbIndex] === f && urls[groot]) $('lb-img').src = urls[groot];
   }
+  // Speurtocht: first names of who is on the photo, and a way to help; or, on your own group
+  // photo, a way to propose it.
+  function speurRegel(f) {
+    const d = perFoto.get(f.id);
+    if (!d) return '';
+    const namen = [], wie = w => w && (w.startsWith('p:') ? speur.personen : speur.deelnemers).find(p => p.id === w);
+    let onbekend = 0;
+    for (const c of d.cirkels) {
+      const p = wie(c.wie), n = p && (p.voornaam || p.bijnaam);
+      if (n) namen.push(n); else if (!p) onbekend++;
+    }
+    const lijst = namen.length > 1 ? `${namen.slice(0, -1).join(', ')} en ${namen.at(-1)}` : namen[0];
+    return `<div class="lb-speur">${lijst ? `Op deze foto: ${E(lijst)}` : 'Wie staan erop?'}${onbekend && lijst ? ` · nog ${onbekend} onbekend` : ''}
+      · <a href="#speurtocht-${E(d.id)}" data-naar-speur="${E(d.id)}">🔍 ${onbekend ? 'Help zoeken' : 'In de Speurtocht'}</a></div>`;
+  }
+  function speurKnop(f) {
+    if (!f.eigen || f.pad.startsWith('speurtocht/') || perFoto.has(f.id) || f.status === 'afgewezen') return '';
+    const s = mijnVoorstellen[f.id];
+    if (s === 'nee') return '';
+    if (s === 'dossier') return '<span class="zacht">🔍 Komt in de Speurtocht</span><br>';
+    return s === 'voorgesteld'
+      ? '<span class="zacht">🔍 Voorgesteld voor de Speurtocht</span> <button class="linkbtn" type="button" id="lb-speur-uit">Intrekken</button><br>'
+      : '<button class="linkbtn" type="button" id="lb-speur-aan">🔍 Voorstellen voor de Speurtocht</button><br>';
+  }
+  // "Help zoeken": to the Speurtocht, at that dossier.
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[data-naar-speur]');
+    if (!a) return;
+    e.preventDefault();
+    history.replaceState(null, '', a.dataset.naarSpeur ? '#speurtocht-' + a.dataset.naarSpeur : '#speurtocht');
+    if ($('lb').open) $('lb').close();
+    tab('speurtocht');
+    $('tab-speurtocht').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
   // Reactions beside the photo (below it on a phone); only on placed photos.
   function toonLbReacties(f) {
     const p = $('lb-reacties'), re = f.status === 'geplaatst' && reactiesKlaar ? bij('foto', f.id) : null;
@@ -587,8 +632,20 @@
     const f = zichtbaar[lbIndex];
     if (e.target.id === 'lb-meld') meld('foto', f.id);
     if (e.target.id === 'lb-bewerk') bewerkFoto(f);
+    if (e.target.id === 'lb-speur-aan' || e.target.id === 'lb-speur-uit') {
+      e.target.disabled = true;
+      try {
+        await Data.speurStelVoor(f.id, e.target.id === 'lb-speur-aan');
+        mijnVoorstellen = await Data.mijnFotoVoorstellen().catch(() => mijnVoorstellen);
+        toonGroot(lbIndex);
+      } catch (err) { alert('Dat lukte niet: ' + err.message); e.target.disabled = false; }
+    }
     if (e.target.id === 'lb-weg') {
-      if (!confirm('Deze foto verwijderen? Dat kan niet ongedaan worden gemaakt.')) return;
+      const d = perFoto.get(f.id), n = d ? d.cirkels.filter(c => c.wie).length : 0;
+      const vraag = f.pad.startsWith('speurtocht/') ? 'Deze foto uit het album halen? In de Speurtocht blijft hij staan.'
+        : d ? `Deze foto verwijderen? Hij staat ook in de Speurtocht${n ? `, met ${n} ${n === 1 ? 'naam' : 'namen'}` : ''}. ${n === 1 ? 'Die naam gaat' : n ? 'Die namen gaan' : 'Hij verdwijnt daar'} dan ook${n ? ' weg' : ''}. Dat kan niet ongedaan worden gemaakt.`
+        : 'Deze foto verwijderen? Dat kan niet ongedaan worden gemaakt.';
+      if (!confirm(vraag)) return;
       e.target.disabled = true;
       try { await Data.verwijderFoto(f.id); $('lb').close(); $('f-bedankt').hidden = true; await laadFotos(); }
       catch (err) { alert('Verwijderen lukte niet: ' + err.message); e.target.disabled = false; }
@@ -652,7 +709,8 @@
     $('f-keuzes').innerHTML = keuzes.map((k, i) => `<div class="keuze">
         ${k.voorbeeld ? `<img class="mini" src="${k.voorbeeld}" alt="">` : '<span class="mini"></span>'}
         ${k.fout || !k.klein ? `<span class="muted" style="font-size:14px">${E(k.naam)}: ${E(k.fout || 'even geduld…')}</span>`
-                 : `<label style="font-weight:400"><span>Titel <span class="muted">(optioneel)</span></span><input data-titel="${i}" maxlength="80" value="${E(k.titel)}" placeholder="bijv. Hike naar Asten"></label>`}
+                 : `<div class="keuze-velden"><label style="font-weight:400"><span>Titel <span class="muted">(optioneel)</span></span><input data-titel="${i}" maxlength="80" value="${E(k.titel)}" placeholder="bijv. Hike naar Asten"></label>
+                    <label class="check" style="font-weight:400;font-size:14px"><input type="checkbox" data-groep="${i}"${k.speur ? ' checked' : ''}> Groepsfoto? Stel hem voor voor de Speurtocht</label></div>`}
         <button class="linkbtn" type="button" data-weg="${i}">Weghalen</button>
       </div>`).join('');
     const goed = keuzes.filter(k => k.klein).length;
@@ -690,6 +748,7 @@
     voegToe([...e.dataTransfer.files].filter(f => f.type.startsWith('image/')));
   });
   $('f-keuzes').addEventListener('input', e => { const i = e.target.dataset.titel; if (i != null) keuzes[i].titel = e.target.value; });
+  $('f-keuzes').addEventListener('change', e => { const i = e.target.dataset.groep; if (i != null) keuzes[i].speur = e.target.checked; });
   $('f-keuzes').addEventListener('click', e => {
     const i = e.target.dataset.weg;
     if (i == null) return;
@@ -710,7 +769,9 @@
       for (const [i, k] of goed.entries()) {
         stap(i, `Foto ${i + 1} van ${goed.length} verkleinen…`);
         const g = await verklein(k.bestand, 1600);
-        items.push({ groot: g.blob, klein: k.klein, breedte: g.w, hoogte: g.h, titel: k.titel.trim() });
+        // A group photo for the Speurtocht is also kept sharper, for zooming in on faces.
+        const extra = k.speur ? (await Speur.verklein(k.bestand, 3000).catch(() => null))?.blob : null;
+        items.push({ groot: g.blob, klein: k.klein, breedte: g.w, hoogte: g.h, titel: k.titel.trim(), speur: !!k.speur, extra });
       }
       await Data.stuurFotos(items, { speltak: $('fu-speltak').value || null, jaar: +$('fu-jaar').value || null, toon_naam: $('f-naam').checked },
         i => stap(i, i < goed.length ? `Foto ${i + 1} van ${goed.length} versturen…` : 'Klaar!'));

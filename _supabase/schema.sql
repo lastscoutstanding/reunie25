@@ -658,6 +658,12 @@ alter table public.fotos add column if not exists toelichting text check (char_l
 alter table public.fotos drop constraint if exists fotos_status_check;
 alter table public.fotos add constraint fotos_status_check check (status in ('nieuw', 'geplaatst', 'gemeld', 'afgewezen'));
 
+-- Group photos for the Speurtocht: speur = 'voorgesteld' (the uploader proposes it), 'dossier' (a
+-- dossier was made of it) or 'nee' (not chosen); groot = there is also a sharper <pad>-groot.jpg
+-- (max 3000 px) for zooming in.
+alter table public.fotos add column if not exists speur text check (speur in ('voorgesteld', 'dossier', 'nee'));
+alter table public.fotos add column if not exists groot boolean not null default false;
+
 -- When a photo last needed the comité (upload or report), for the "new since you looked" badges.
 alter table public.fotos add column if not exists bijgewerkt timestamptz;
 update public.fotos set bijgewerkt = coalesce(gemeld_op::timestamptz, aangemaakt) where bijgewerkt is null;
@@ -674,6 +680,7 @@ begin
   end if;
   new.auteur := auth.uid(); new.status := 'nieuw'; new.aangemaakt := now(); new.bijgewerkt := now();
   new.melding := null; new.gemeld_door := null; new.gemeld_op := null; new.toelichting := null;
+  new.speur := case when new.speur = 'voorgesteld' then 'voorgesteld' end;   -- see the Speurtocht below
   if new.pad not like auth.uid()::text || '/%' then raise exception 'pad' using errcode = '22023'; end if;
   return new;
 end;
@@ -703,14 +710,14 @@ language plpgsql stable security definer set search_path = public
 as $$
 begin
   return exists (select 1 from fotos f
-    where naam in (f.pad || '.jpg', f.pad || '-klein.jpg')
+    where naam in (f.pad || '.jpg', f.pad || '-klein.jpg', f.pad || '-groot.jpg')
       and (f.auteur = auth.uid() or public.is_beheerder() or (f.status = 'geplaatst' and public.mag_verhalen())))
   or exists (select 1 from profielfotos p
     where naam = p.pad || '.jpg'
       and (p.auteur = auth.uid() or public.is_beheerder() or (p.status = 'zichtbaar' and public.mag_verhalen())))
   or exists (select 1 from dossiers o
-    where naam in (o.pad || '.jpg', o.pad || '-klein.jpg')
-      and (public.mag_speur_beheren() or (o.status = 'zichtbaar' and public.mag_verhalen())));
+    where naam in (o.pad || '.jpg', o.pad || '-klein.jpg', coalesce(o.beeld, o.pad) || '.jpg')
+      and (public.mag_speur_beheren() or (public.dossier_zichtbaar(o.id) and public.mag_verhalen())));
 end;
 $$;
 
@@ -1615,6 +1622,25 @@ alter table public.speur_nee enable row level security;
 revoke all on table public.dossiers, public.gezochten, public.gezocht_contact, public.cirkels,
                     public.voorstellen, public.speur_sleutels, public.speur_nee from anon, authenticated;
 
+-- Link with Foto's. foto: the dossier was made from a participant's group photo (same files; the
+-- dossier goes when the photo goes). album: a dossier the comité uploaded is also shown at Foto's
+-- as a photo "gedeeld door het comité" (that row goes when the box is unticked). beeld: path of
+-- the big image without .jpg when it is not <pad>.jpg (a -groot version, or a sharper one).
+alter table public.dossiers add column if not exists foto uuid references public.fotos (id) on delete cascade;
+alter table public.dossiers add column if not exists album uuid references public.fotos (id) on delete set null;
+alter table public.dossiers add column if not exists beeld text;
+create unique index if not exists dossiers_foto on public.dossiers (foto) where foto is not null;
+
+-- Visible at the Kampvuur: made visible, and when made from a photo, that photo is placed
+-- (a reported photo hides its dossier too, until the comité decides).
+create or replace function public.dossier_zichtbaar(dossier uuid)
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select exists (select 1 from dossiers o where o.id = dossier and o.status = 'zichtbaar'
+                 and (o.foto is null or exists (select 1 from fotos f where f.id = o.foto and f.status = 'geplaatst')));
+$$;
+
 -- Spelbeheerders: participants who help the comité with the Speurtocht. They manage dossiers,
 -- circles and names, but never see contact details or registrations. Any comité member adds or
 -- removes them (Beheer > Comité). They must be registered (and not parked). No policies.
@@ -1701,7 +1727,8 @@ create or replace function public.speur_bestand(naam text)
 returns boolean
 language sql stable security definer set search_path = public
 as $$
-  select public.mag_speur_beheren() and exists (select 1 from dossiers o where naam in (o.pad || '.jpg', o.pad || '-klein.jpg'));
+  select public.mag_speur_beheren() and exists (select 1 from dossiers o
+    where naam in (o.pad || '.jpg', o.pad || '-klein.jpg', coalesce(o.beeld, o.pad) || '.jpg'));
 $$;
 
 drop policy if exists "speurtocht uploaden" on storage.objects;
@@ -1720,13 +1747,13 @@ returns jsonb
 language sql stable security definer set search_path = public
 as $$
   select jsonb_build_object(
-    'dossiers', (select count(*)::int from dossiers where status = 'zichtbaar'),
+    'dossiers', (select count(*)::int from dossiers o where dossier_zichtbaar(o.id)),
     'gevonden', (select count(distinct coalesce(c.gezocht, c.deelnemer))::int from cirkels c
-                 join dossiers o on o.id = c.dossier where o.status = 'zichtbaar' and not c.gemeld),
-    'open', (select count(*)::int from cirkels c join dossiers o on o.id = c.dossier
-             where o.status = 'zichtbaar' and (c.gemeld or (c.gezocht is null and c.deelnemer is null))),
-    'open_dossiers', (select count(distinct o.id)::int from cirkels c join dossiers o on o.id = c.dossier
-             where o.status = 'zichtbaar' and (c.gemeld or (c.gezocht is null and c.deelnemer is null))));
+                 where dossier_zichtbaar(c.dossier) and not c.gemeld),
+    'open', (select count(*)::int from cirkels c
+             where dossier_zichtbaar(c.dossier) and (c.gemeld or (c.gezocht is null and c.deelnemer is null))),
+    'open_dossiers', (select count(distinct c.dossier)::int from cirkels c
+             where dossier_zichtbaar(c.dossier) and (c.gemeld or (c.gezocht is null and c.deelnemer is null))));
 $$;
 
 -- Participants: the visible dossiers with their circles, all persons we look for, and the
@@ -1743,8 +1770,8 @@ begin
   insert into speur_sleutels (deelnemer) select d.id from deelnemers d on conflict do nothing;
   return jsonb_build_object(
     'dossiers', coalesce((select jsonb_agg(jsonb_build_object(
-        'id', o.id, 'pad', o.pad, 'titel', o.titel, 'speltak', o.speltak, 'jaar', o.jaar,
-        'breedte', o.breedte, 'hoogte', o.hoogte,
+        'id', o.id, 'pad', o.pad, 'beeld', coalesce(o.beeld, o.pad), 'titel', o.titel, 'speltak', o.speltak, 'jaar', o.jaar,
+        'breedte', o.breedte, 'hoogte', o.hoogte, 'foto', coalesce(o.foto, o.album),
         'cirkels', coalesce((select jsonb_agg(jsonb_build_object(
             'id', c.id, 'nr', c.nr, 'x', c.x, 'y', c.y, 'r', c.r,
             'wie', case when c.gemeld then null
@@ -1754,7 +1781,7 @@ begin
             'gemeld', c.gemeld,
             'voorstel', exists (select 1 from voorstellen v where v.cirkel = c.id and v.door = ik)
           ) order by c.nr) from cirkels c where c.dossier = o.id), '[]'::jsonb)
-      ) order by o.aangemaakt) from dossiers o where o.status = 'zichtbaar'), '[]'::jsonb),
+      ) order by o.aangemaakt) from dossiers o where dossier_zichtbaar(o.id)), '[]'::jsonb),
     'personen', coalesce((select jsonb_agg(jsonb_build_object(
         'id', 'p:' || p.id, 'voornaam', p.voornaam, 'achternaam', nullif(p.achternaam, ''), 'bijnaam', nullif(p.bijnaam, ''),
         'status', case when p.status = 'comite' then 'comite' when p.link_op > grens then 'link' else 'gezocht' end,
@@ -1793,7 +1820,7 @@ declare
 begin
   if not mag_verhalen() then raise exception 'alleen voor deelnemers' using errcode = '42501'; end if;
   select k.* into c from cirkels k join dossiers o on o.id = k.dossier
-    where k.id = cirkel and not k.gemeld and (o.status = 'zichtbaar' or mag_speur_beheren());
+    where k.id = cirkel and not k.gemeld and (dossier_zichtbaar(o.id) or mag_speur_beheren());
   if c.id is null then raise exception 'weg' using errcode = 'P0002'; end if;
   if nieuw is not null then
     vn := left(trim(coalesce(nieuw ->> 'voornaam', '')), 60);
@@ -1898,8 +1925,12 @@ begin
   insert into speur_sleutels (deelnemer) select d.id from deelnemers d on conflict do nothing;
   return jsonb_build_object(
     'dossiers', coalesce((select jsonb_agg(jsonb_build_object(
-        'id', o.id, 'pad', o.pad, 'titel', o.titel, 'speltak', o.speltak, 'jaar', o.jaar,
+        'id', o.id, 'pad', o.pad, 'beeld', coalesce(o.beeld, o.pad), 'titel', o.titel, 'speltak', o.speltak, 'jaar', o.jaar,
         'breedte', o.breedte, 'hoogte', o.hoogte, 'status', o.status, 'door', o.door, 'aangemaakt', o.aangemaakt,
+        'foto', o.foto, 'album', o.album,
+        'deler', case when o.foto is not null then (select case when f.toon_naam then coalesce(nullif(trim(d.voornaam), ''), 'iemand') else 'iemand van de club' end
+                                                   from fotos f left join deelnemers d on d.id = f.auteur where f.id = o.foto) end,
+        'foto_status', (select f.status from fotos f where f.id = o.foto),
         'cirkels', coalesce((select jsonb_agg(jsonb_build_object(
             'id', c.id, 'nr', c.nr, 'x', c.x, 'y', c.y, 'r', c.r,
             'wie', speur_sleutel(c.gezocht, c.deelnemer),
@@ -1930,7 +1961,13 @@ begin
     'voorstellen', coalesce((select jsonb_agg(jsonb_build_object(
         'id', v.id, 'cirkel', v.cirkel, 'wie', speur_sleutel(v.gezocht, v.deelnemer), 'door', v.door_naam, 'aangemaakt', v.aangemaakt
       ) order by v.aangemaakt) from voorstellen v), '[]'::jsonb),
-    'nee', coalesce((select jsonb_agg(jsonb_build_array(n.a, n.b)) from speur_nee n), '[]'::jsonb));
+    'nee', coalesce((select jsonb_agg(jsonb_build_array(n.a, n.b)) from speur_nee n), '[]'::jsonb),
+    'fotovoorstellen', coalesce((select jsonb_agg(jsonb_build_object(
+        'id', f.id, 'pad', f.pad, 'titel', f.titel, 'speltak', f.speltak, 'jaar', f.jaar, 'groot', f.groot,
+        'breedte', f.breedte, 'hoogte', f.hoogte, 'aangemaakt', f.aangemaakt,
+        'deler', coalesce((select nullif(trim(d.voornaam), '') from deelnemers d where d.id = f.auteur), 'iemand')
+      ) order by f.aangemaakt) from fotos f
+      where f.speur = 'voorgesteld' and f.status = 'geplaatst' and not exists (select 1 from dossiers o where o.foto = f.id)), '[]'::jsonb));
 end;
 $$;
 
@@ -1974,7 +2011,10 @@ declare
   weg text;
 begin
   if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
-  delete from dossiers o where o.id = dossier returning o.pad into weg;
+  -- Made from a photo: the files belong to that photo and stay; it may be proposed again.
+  update fotos f set speur = null where f.id = (select o.foto from dossiers o where o.id = dossier);
+  delete from fotos f where f.id = (select o.album from dossiers o where o.id = dossier);
+  delete from dossiers o where o.id = dossier returning case when o.foto is null then o.pad end into weg;
   return weg;
 end;
 $$;
@@ -2153,6 +2193,107 @@ begin
 end;
 $$;
 
+-- Participants: propose your own group photo for the Speurtocht (aan), or take it back. Not once
+-- it is a dossier, nor after it was not chosen.
+create or replace function public.speur_stel_voor(foto uuid, aan boolean)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if not mag_verhalen() then raise exception 'alleen voor deelnemers' using errcode = '42501'; end if;
+  update fotos f set speur = case when aan then 'voorgesteld' end
+    where f.id = speur_stel_voor.foto and f.auteur = auth.uid() and f.status <> 'afgewezen'
+      and coalesce(f.speur, '') not in ('nee', 'dossier') and not exists (select 1 from dossiers o where o.foto = f.id);
+end;
+$$;
+
+-- Managing: make a dossier (concept) from a proposed photo, with its title, speltak and year.
+-- Same files; the sharper -groot version when there is one. Returns the new dossier id.
+create or replace function public.speur_van_foto(foto uuid)
+returns uuid
+language plpgsql security definer set search_path = public
+as $$
+declare
+  f fotos;
+  i uuid := gen_random_uuid();
+begin
+  if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  select * into f from fotos where id = speur_van_foto.foto and status = 'geplaatst';
+  if f.id is null then raise exception 'weg' using errcode = 'P0002'; end if;
+  if exists (select 1 from dossiers o where o.foto = f.id) then return (select o.id from dossiers o where o.foto = f.id); end if;
+  insert into dossiers (id, pad, beeld, titel, speltak, jaar, breedte, hoogte, door, foto)
+    values (i, f.pad, case when f.groot then f.pad || '-groot' end, f.titel, f.speltak, f.jaar,
+            coalesce(f.breedte, 1600), coalesce(f.hoogte, 1067), mijn_naam(), f.id);
+  update fotos set speur = 'dossier' where id = f.id;
+  return i;
+end;
+$$;
+
+-- Managing: a proposed photo is not used for the Speurtocht.
+create or replace function public.speur_foto_nee(foto uuid)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  update fotos f set speur = 'nee' where f.id = speur_foto_nee.foto and f.speur = 'voorgesteld';
+end;
+$$;
+
+-- Managing: also show a dossier the comité uploaded at Foto's (aan), as a placed photo
+-- "gedeeld door het comité" with hearts and reactions, or take it out again (uit).
+create or replace function public.speur_album(dossier uuid, aan boolean)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+#variable_conflict use_variable
+declare
+  o dossiers;
+  i uuid := gen_random_uuid();
+begin
+  if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  select * into o from dossiers d where d.id = dossier;
+  if o.id is null or o.foto is not null then return; end if;
+  if aan and o.album is null then
+    perform set_config('reunie.comite', '1', true);
+    insert into fotos (id, auteur, pad, groep, titel, speltak, jaar, toon_naam, breedte, hoogte, status)
+      values (i, auth.uid(), o.pad, gen_random_uuid(), o.titel, o.speltak, case when o.jaar >= 1990 then o.jaar end, false, o.breedte, o.hoogte, 'geplaatst');
+    update dossiers d set album = i where d.id = dossier;
+  elsif not aan and o.album is not null then
+    delete from fotos f where f.id = o.album;
+  end if;
+end;
+$$;
+
+-- Managing: point a dossier at another big image (a sharper version): null = <pad>.jpg, else
+-- 'speurtocht/<dossier>-…' (or back to the photo's <pad>-groot). The row first, so the storage rule allows the upload.
+create or replace function public.speur_zet_beeld(dossier uuid, beeld text)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+#variable_conflict use_variable
+begin
+  if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  if beeld = (select d.pad from dossiers d where d.id = dossier) then beeld := null; end if;
+  if beeld is not null and beeld not like 'speurtocht/' || dossier || '-%'
+     and beeld is distinct from (select d.pad || '-groot' from dossiers d where d.id = dossier) then
+    raise exception 'beeld' using errcode = '22023';
+  end if;
+  update dossiers d set beeld = beeld where d.id = dossier;
+end;
+$$;
+
+revoke all on function public.dossier_zichtbaar(uuid) from public, anon, authenticated;
+revoke all on function public.speur_stel_voor(uuid, boolean) from public, anon, authenticated;
+revoke all on function public.speur_van_foto(uuid) from public, anon, authenticated;
+revoke all on function public.speur_foto_nee(uuid) from public, anon, authenticated;
+revoke all on function public.speur_album(uuid, boolean) from public, anon, authenticated;
+revoke all on function public.speur_zet_beeld(uuid, text) from public, anon, authenticated;
+grant execute on function public.speur_stel_voor(uuid, boolean) to authenticated;
+grant execute on function public.speur_van_foto(uuid) to authenticated;
+grant execute on function public.speur_foto_nee(uuid) to authenticated;
+grant execute on function public.speur_album(uuid, boolean) to authenticated;
+grant execute on function public.speur_zet_beeld(uuid, text) to authenticated;
 revoke all on function public.is_spelbeheerder() from public, anon, authenticated;
 revoke all on function public.spelbeheerders() from public, anon, authenticated;
 revoke all on function public.spel_toevoegen(text) from public, anon, authenticated;

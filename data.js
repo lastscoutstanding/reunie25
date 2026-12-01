@@ -234,7 +234,11 @@ const Data = (() => {
   ].map(([auteur, titel, speltak, jaar, status, dag], i) => ({
     id: 'demo-f' + i, pad: `demo/${i}`, groep: status === 'nieuw' ? 'demo-g1' : 'demo-g0' + i, auteur, titel, speltak: speltak || null, jaar,
     toon_naam: i !== 1, status, aangemaakt: `${dag}T12:00:00Z`,
-  }));
+  })).concat([
+    // A group photo Tim proposed for the Speurtocht (drawn, see groepsfoto()).
+    { id: 'demo-fg1', pad: 'demo/groep1', groep: 'demo-gg1', auteur: 'tim.hendriks@voorbeeld.nl', titel: 'Pinksterkamp', speltak: 'Welpen', jaar: 2006,
+      toon_naam: true, status: 'geplaatst', aangemaakt: '2026-11-26T12:00:00Z', breedte: 1200, hoogte: 800, speur: 'voorgesteld', groot: true },
+  ]);
   // Hearts in DEMO: {soort, ref, auteur}; the samples come from made-up participants.
   const hartjesStore = () => lees(DEMO_HARTJES, null)
     ?? [['verhaal', 'demo-v1', 4], ['verhaal', 'demo-v2', 7], ['foto', 'demo-f0', 3], ['foto', 'demo-f1', 12], ['foto', 'demo-f3', 1]]
@@ -346,7 +350,9 @@ const Data = (() => {
       + `<path d="M60 ${H * 0.58} L230 ${H * 0.18} L400 ${H * 0.58} Z" fill="#c9a46a"/><path d="M200 ${H * 0.58} L230 ${H * 0.3} L260 ${H * 0.58} Z" fill="#7a5a32"/>`
       + `<rect x="${W * 0.78}" y="${H * 0.12}" width="${W * 0.16}" height="${H * 0.46}" fill="#8a6a42"/>${mensen}</svg>`);
   }
-  const SPEUR_FOTOS = { 'speurtocht/demo-1': [12, '#a9cbe0'], 'speurtocht/demo-2': [9, '#cfe0a9'], 'speurtocht/demo-3': [8, '#e0d3a9'] };
+  const SPEUR_FOTOS = { 'speurtocht/demo-1': [12, '#a9cbe0'], 'speurtocht/demo-2': [9, '#cfe0a9'], 'speurtocht/demo-3': [8, '#e0d3a9'], 'demo/groep1': [10, '#d8c8e8'] };
+  // Visible at the Kampvuur: made visible and, when made from a photo, that photo is placed.
+  const dz = o => o.status === 'zichtbaar' && (!o.foto || fotosStore().some(f => f.id === o.foto && f.status === 'geplaatst'));
   const speurStore = () => lees(DEMO_SPEUR, null) ?? (() => {
     const p = (id, voornaam, achternaam = '', extra = {}) => ({ id, voornaam, achternaam, bijnaam: '', status: 'gezocht',
       link_door: null, link_op: null, door: 'lotte.smits@voorbeeld.nl', aangemaakt: geleden(200), ...extra });
@@ -419,7 +425,7 @@ const Data = (() => {
       schrijf(DEMO_SPEL, (await this.spelbeheerders()).map(({ naam, ...s }) => s).filter(s => s.email !== norm(email)));
     },
     async speurAantal() {
-      const st = speurStore(), zicht = new Set(st.dossiers.filter(o => o.status === 'zichtbaar').map(o => o.id));
+      const st = speurStore(), zicht = new Set(st.dossiers.filter(dz).map(o => o.id));
       const namen = new Set(st.cirkels.filter(c => zicht.has(c.dossier) && !c.gemeld && (c.gezocht || c.deelnemer)).map(c => c.gezocht || c.deelnemer));
       const open = st.cirkels.filter(c => zicht.has(c.dossier) && (c.gemeld || (!c.gezocht && !c.deelnemer)));
       return { dossiers: zicht.size, gevonden: namen.size, open: open.length, open_dossiers: new Set(open.map(c => c.dossier)).size };
@@ -429,8 +435,8 @@ const Data = (() => {
       if (!ik || geparkeerdLijst()[ik]) throw fout('sessie', MELD.sessie);
       const st = speurStore(), recs = speurRecords();
       return {
-        dossiers: st.dossiers.filter(o => o.status === 'zichtbaar').sort((a, b) => a.aangemaakt.localeCompare(b.aangemaakt))
-          .map(({ status, door, aangemaakt, ...o }) => ({ ...o,
+        dossiers: st.dossiers.filter(dz).sort((a, b) => a.aangemaakt.localeCompare(b.aangemaakt))
+          .map(({ status, door, aangemaakt, album, ...o }) => ({ ...o, beeld: o.beeld || o.pad, foto: o.foto || album || null,
             cirkels: st.cirkels.filter(c => c.dossier === o.id).sort((a, b) => a.nr - b.nr).map(c => ({
               id: c.id, nr: c.nr, x: c.x, y: c.y, r: c.r,
               wie: c.gemeld || (c.deelnemer && recs.get(c.deelnemer)?.geparkeerd) ? null : sleutelVan(c.gezocht, c.deelnemer),
@@ -508,6 +514,9 @@ const Data = (() => {
       const genoemd = new Set([...st.cirkels.map(c => c.deelnemer), ...st.voorstellen.map(v => v.deelnemer)].filter(Boolean));
       return {
         dossiers: st.dossiers.slice().sort((a, b) => a.aangemaakt.localeCompare(b.aangemaakt)).map(o => ({ ...o,
+          beeld: o.beeld || o.pad, foto: o.foto || null, album: o.album || null,
+          ...(o.foto ? (f => ({ foto_status: f?.status || null,
+            deler: f ? (f.toon_naam ? voornaamVan(recs, f.auteur) : 'iemand van de club') : null }))(fotosStore().find(f => f.id === o.foto)) : {}),
           cirkels: st.cirkels.filter(c => c.dossier === o.id).sort((a, b) => a.nr - b.nr).map(c => ({
             id: c.id, nr: c.nr, x: c.x, y: c.y, r: c.r, wie: sleutelVan(c.gezocht, c.deelnemer),
             genoemd_door: c.genoemd_door ? voornaamVan(recs, c.genoemd_door) : null,
@@ -523,6 +532,9 @@ const Data = (() => {
         }),
         voorstellen: st.voorstellen.map(v => ({ id: v.id, cirkel: v.cirkel, wie: sleutelVan(v.gezocht, v.deelnemer), door: v.door_naam, aangemaakt: v.aangemaakt })),
         nee: st.nee,
+        fotovoorstellen: fotosStore().filter(f => f.speur === 'voorgesteld' && f.status === 'geplaatst' && !st.dossiers.some(o => o.foto === f.id))
+          .map(f => ({ id: f.id, pad: f.pad, titel: f.titel, speltak: f.speltak, jaar: f.jaar, groot: !!f.groot, breedte: f.breedte || 1600,
+            hoogte: f.hoogte || 1067, aangemaakt: f.aangemaakt, deler: voornaamVan(recs, f.auteur) })),
       };
     },
     // { titel, speltak, jaar, groot, klein (JPEG blobs), breedte, hoogte }; starts as concept.
@@ -544,6 +556,8 @@ const Data = (() => {
     async speurVerwijderDossier(id) {
       const st = speurStore(), o = st.dossiers.find(x => x.id === id);
       if (!o) return;
+      // Made from a photo: that photo stays and may be proposed again. An album copy goes.
+      schrijf(DEMO_FOTOS, fotosStore().filter(f => f.id !== o.album).map(f => f.id === o.foto ? { ...f, speur: null } : f));
       const weg = new Set(st.cirkels.filter(c => c.dossier === id).map(c => c.id));
       st.dossiers = st.dossiers.filter(x => x !== o);
       st.cirkels = st.cirkels.filter(c => !weg.has(c.id));
@@ -631,6 +645,50 @@ const Data = (() => {
       if (!c) return;
       Object.assign(c, { gemeld: false, melding: null, gemeld_door: null, gemeld_op: null });
       if (actie === 'wissen') { Object.assign(c, { gezocht: null, deelnemer: null, genoemd_door: null }); st.voorstellen = st.voorstellen.filter(v => v.cirkel !== cirkel); }
+      speurBewaar(st);
+    },
+    // ---- link with Foto's ----
+    async mijnFotoVoorstellen() {
+      const ik = lees(DEMO_SESSIE, null);
+      return Object.fromEntries(fotosStore().filter(f => f.auteur === ik && f.speur).map(f => [f.id, f.speur]));
+    },
+    async speurStelVoor(foto, aan) {
+      const ik = lees(DEMO_SESSIE, null), st = speurStore();
+      schrijf(DEMO_FOTOS, fotosStore().map(f => f.id === foto && f.auteur === ik && f.status !== 'afgewezen' && !['nee', 'dossier'].includes(f.speur)
+        && !st.dossiers.some(o => o.foto === f.id) ? { ...f, speur: aan ? 'voorgesteld' : null } : f));
+    },
+    async speurVanFoto(foto) {
+      const f = fotosStore().find(x => x.id === foto && x.status === 'geplaatst');
+      if (!f) throw fout('weg', MELD.weg);
+      const st = speurStore(), al = st.dossiers.find(o => o.foto === foto);
+      if (al) return al.id;
+      const id = demoId('d');
+      st.dossiers.push({ id, pad: f.pad, beeld: f.groot ? f.pad + '-groot' : null, titel: f.titel || '', speltak: f.speltak || null, jaar: f.jaar || null,
+        breedte: f.breedte || 1600, hoogte: f.hoogte || 1067, status: 'concept', door: (await demo.ik())?.voornaam || lees(DEMO_SESSIE, null), aangemaakt: nu(), foto });
+      speurBewaar(st);
+      schrijf(DEMO_FOTOS, fotosStore().map(x => x.id === foto ? { ...x, speur: 'dossier' } : x));
+      return id;
+    },
+    async speurFotoNee(foto) { schrijf(DEMO_FOTOS, fotosStore().map(f => f.id === foto && f.speur === 'voorgesteld' ? { ...f, speur: 'nee' } : f)); },
+    async speurAlbum(dossier, aan) {
+      const st = speurStore(), o = st.dossiers.find(x => x.id === dossier);
+      if (!o || o.foto) return;
+      if (aan && !o.album) {
+        const id = demoId('f');
+        schrijf(DEMO_FOTOS, [...fotosStore(), { id, pad: o.pad, groep: demoId('g'), auteur: lees(DEMO_SESSIE, null), titel: o.titel, speltak: o.speltak,
+          jaar: o.jaar >= 1990 ? o.jaar : null, toon_naam: false, status: 'geplaatst', aangemaakt: nu(), breedte: o.breedte, hoogte: o.hoogte }]);
+        o.album = id;
+      } else if (!aan && o.album) {
+        schrijf(DEMO_FOTOS, fotosStore().filter(f => f.id !== o.album));
+        o.album = null;
+      }
+      speurBewaar(st);
+    },
+    async speurNieuwBeeld(dossier, blob) {
+      const st = speurStore(), o = st.dossiers.find(x => x.id === dossier), nieuw = `speurtocht/${dossier}-${Date.now()}`;
+      if (!o) return;
+      demoBestanden.set(nieuw + '.jpg', URL.createObjectURL(blob));
+      o.beeld = nieuw;
       speurBewaar(st);
     },
   };
@@ -802,7 +860,7 @@ const Data = (() => {
     },
     async fotoUrls(paden) {
       const pf = profielStore();
-      const groep = p => { const f = SPEUR_FOTOS[p.replace(/(-klein)?\.jpg$/, '')]; return f && groepsfoto(...f); };
+      const groep = p => { const f = SPEUR_FOTOS[p.replace(/(-klein|-groot)?\.jpg$/, '')]; return f && groepsfoto(...f); };
       return Object.fromEntries(paden.map(p => [p, pf.find(x => x.pad + '.jpg' === p)?.data || demoBestanden.get(p) || groep(p) || plaatje(p)]));
     },
     // ---- profile photos (toen en nu) ----
@@ -853,7 +911,9 @@ const Data = (() => {
         const id = 'demo-' + Date.now() + '-' + i, pad = `demo/${id}`;
         demoBestanden.set(pad + '.jpg', URL.createObjectURL(it.groot));
         demoBestanden.set(pad + '-klein.jpg', URL.createObjectURL(it.klein));
-        lijst.push({ id, pad, groep, auteur: ik, titel: it.titel || '', speltak, jaar, toon_naam, status: 'nieuw', aangemaakt: new Date().toISOString() });
+        if (it.speur && it.extra) demoBestanden.set(pad + '-groot.jpg', URL.createObjectURL(it.extra));
+        lijst.push({ id, pad, groep, auteur: ik, titel: it.titel || '', speltak, jaar, toon_naam, status: 'nieuw', aangemaakt: new Date().toISOString(),
+          breedte: it.breedte, hoogte: it.hoogte, speur: it.speur ? 'voorgesteld' : null, groot: !!(it.speur && it.extra) });
         schrijf(DEMO_FOTOS, lijst);
       }
       voortgang(items.length);
@@ -865,7 +925,14 @@ const Data = (() => {
         .map(f => ({ id: f.id, pad: f.pad, titel: f.titel, toelichting: f.toelichting || null }));
     },
     async verwijderFoto(id) {
-      schrijf(DEMO_FOTOS, fotosStore().filter(f => !(f.id === id && f.auteur === lees(DEMO_SESSIE, null))));
+      const ik = lees(DEMO_SESSIE, null);
+      if (!fotosStore().some(f => f.id === id && f.auteur === ik)) return;
+      schrijf(DEMO_FOTOS, fotosStore().filter(f => f.id !== id));
+      // A dossier made from this photo goes with it; an album copy just leaves the album.
+      const st = speurStore(), o = st.dossiers.find(x => x.foto === id);
+      st.dossiers.forEach(x => { if (x.album === id) x.album = null; });
+      speurBewaar(st);
+      if (o) await demoSpeur.speurVerwijderDossier(o.id, null, { stil: true });
     },
     async bewerkFoto(id, { titel = '', speltak = null, jaar = null }) {
       const ik = lees(DEMO_SESSIE, null), lijst = fotosStore(), f = lijst.find(x => x.id === id);
@@ -1155,8 +1222,11 @@ const Data = (() => {
     if (!r.ok) throw Object.assign(new Error(data?.message || data?.error || r.statusText), { status: r.status, data });
     return data;
   }
-  const bestanden = paden => paden.flatMap(p => [p + '.jpg', p + '-klein.jpg']);
-  async function wisBestanden(paden, t) {
+  const bestanden = paden => paden.flatMap(p => [p + '.jpg', p + '-klein.jpg', p + '-groot.jpg']);
+  // Files under speurtocht/ belong to a dossier: photo flows (an album copy of a dossier) leave them
+  // alone; only removing the dossier itself deletes them (speur: true).
+  async function wisBestanden(paden, t, { speur = false } = {}) {
+    paden = paden.filter(p => speur || !String(p).startsWith('speurtocht/'));
     if (!paden.length) return;
     await opslag('/fotos', { method: 'DELETE', token: t, type: 'application/json', body: JSON.stringify({ prefixes: bestanden(paden) }) }).catch(() => {});
   }
@@ -1383,11 +1453,13 @@ const Data = (() => {
         voortgang(i);
         const id = crypto.randomUUID(), pad = `${uid}/${id}`;
         await verzoek('/rest/v1/fotos', { method: 'POST', token: t, headers: { Prefer: 'return=minimal' },
-          body: { id, auteur: uid, pad, groep, titel: it.titel || '', speltak, jaar, toon_naam: !!toon_naam, breedte: it.breedte, hoogte: it.hoogte } })
+          body: { id, auteur: uid, pad, groep, titel: it.titel || '', speltak, jaar, toon_naam: !!toon_naam, breedte: it.breedte, hoogte: it.hoogte,
+                  ...(it.speur ? { speur: 'voorgesteld', groot: !!it.extra } : {}) } })
           .catch(e => { throw e.message === 'max' ? fout('max', MELD.max) : e; });
         try {
           await opslag(`/fotos/${pad}.jpg`, { method: 'POST', token: t, type: 'image/jpeg', body: it.groot });
           await opslag(`/fotos/${pad}-klein.jpg`, { method: 'POST', token: t, type: 'image/jpeg', body: it.klein });
+          if (it.speur && it.extra) await opslag(`/fotos/${pad}-groot.jpg`, { method: 'POST', token: t, type: 'image/jpeg', body: it.extra });
         } catch (e) {
           await verzoek(`/rest/v1/fotos?id=eq.${id}`, { method: 'DELETE', token: t }).catch(() => {});
           await wisBestanden([pad], t);
@@ -1430,10 +1502,10 @@ const Data = (() => {
     async beoordeelFoto(id, actie, notitie = '') {
       const t = await moetToken();
       const pad = await verzoek('/rest/v1/rpc/beoordeel_foto', { method: 'POST', token: t, body: { foto: id, actie, notitie: notitie || null } });
-      if (pad && actie === 'afwijzen') {
-        await opslag('/fotos', { method: 'DELETE', token: t, type: 'application/json', body: JSON.stringify({ prefixes: [pad + '.jpg'] }) }).catch(() => {});
+      if (pad && actie === 'afwijzen' && !pad.startsWith('speurtocht/')) {
+        await opslag('/fotos', { method: 'DELETE', token: t, type: 'application/json', body: JSON.stringify({ prefixes: [pad + '.jpg', pad + '-groot.jpg'] }) }).catch(() => {});
         urlCache.delete(pad + '.jpg');
-      } else if (pad) await wisBestanden([pad], t);
+      } else if (pad && actie !== 'afwijzen') await wisBestanden([pad], t);
     },
     async fotoOpslag() {
       const t = await moetToken();
@@ -1628,10 +1700,34 @@ const Data = (() => {
     async speurBewerkDossier(id, { titel = '', speltak = null, jaar = null, status = null }) {
       await rpc('speur_bewerk_dossier', { dossier: id, titel, speltak, jaar, status });
     },
-    async speurVerwijderDossier(id) {
+    // beeld: the dossier's big image; a sharper version under speurtocht/ goes too.
+    async speurVerwijderDossier(id, beeld = null) {
       const t = await moetToken();
       const pad = await rpc('speur_verwijder_dossier', { dossier: id });
-      if (pad) { await wisBestanden([pad], t); urlCache.delete(pad + '.jpg'); urlCache.delete(pad + '-klein.jpg'); }
+      if (pad) { await wisBestanden([pad], t, { speur: true }); urlCache.delete(pad + '.jpg'); urlCache.delete(pad + '-klein.jpg'); }
+      if (beeld?.startsWith('speurtocht/') && beeld !== pad) await opslag('/fotos', { method: 'DELETE', token: t, type: 'application/json', body: JSON.stringify({ prefixes: [beeld + '.jpg'] }) }).catch(() => {});
+    },
+    // ---- link with Foto's ----
+    async mijnFotoVoorstellen() {
+      const t = await moetToken();
+      const rows = await verzoek('/rest/v1/fotos?select=id,speur&speur=not.is.null', { token: t }).catch(() => []);
+      return Object.fromEntries(rows.map(r => [r.id, r.speur]));
+    },
+    async speurStelVoor(foto, aan) { await rpc('speur_stel_voor', { foto, aan: !!aan }); },
+    async speurVanFoto(foto) { return await rpc('speur_van_foto', { foto }).catch(speurFout); },
+    async speurFotoNee(foto) { await rpc('speur_foto_nee', { foto }); },
+    async speurAlbum(dossier, aan) { await rpc('speur_album', { dossier, aan: !!aan }); },
+    // A sharper big image: row first (the storage rule checks it), then the file; the old
+    // sharper version (under speurtocht/) goes, the photo's own files stay.
+    async speurNieuwBeeld(dossier, blob, oud) {
+      const t = await moetToken(), nieuw = `speurtocht/${dossier}-${crypto.randomUUID()}`;
+      await rpc('speur_zet_beeld', { dossier, beeld: nieuw });
+      try { await opslag(`/fotos/${nieuw}.jpg`, { method: 'POST', token: t, type: 'image/jpeg', body: blob }); }
+      catch {
+        await rpc('speur_zet_beeld', { dossier, beeld: oud || null }).catch(() => {});
+        throw fout('upload', MELD.upload);
+      }
+      if (oud?.startsWith(`speurtocht/${dossier}-`)) await opslag('/fotos', { method: 'DELETE', token: t, type: 'application/json', body: JSON.stringify({ prefixes: [oud + '.jpg'] }) }).catch(() => {});
     },
     async speurBewaarCirkels(dossier, lijst) {
       await rpc('speur_bewaar_cirkels', { dossier, lijst: lijst.map(({ id, x, y, r }) => (id ? { id, x, y, r } : { x, y, r })) });

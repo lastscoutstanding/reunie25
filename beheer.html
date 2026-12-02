@@ -24,6 +24,14 @@
     <div class="filters">
       <input type="search" id="zoek" placeholder="Zoek op naam of e-mail" aria-label="Zoek op naam of e-mail">
       <label class="check"><input type="checkbox" id="f-nieuw"> Nieuw deze week</label>
+      <select id="sorteer" aria-label="Sorteren">
+        <option value="">Volgorde van inschrijven</option>
+        <option value="nieuw">Nieuwste eerst</option>
+        <option value="voornaam">Voornaam A–Z</option>
+        <option value="achternaam">Achternaam A–Z</option>
+        <option value="erbij">Erbij? ja, misschien, nee</option>
+        <option value="betaald">Nog niet betaald eerst</option>
+      </select>
       <button class="btn ghost" id="kopieer" type="button">Kopieer e-mailadressen</button>
       <button class="btn ghost" id="csv" type="button">Download CSV</button>
     </div>
@@ -34,7 +42,7 @@
         <tbody id="rijen"></tbody>
       </table>
     </div>
-    <p class="muted" style="font-size:14px">Klik op een naam voor alle gegevens, ook wat iemand niet op "Wie doen er mee?" laat zien, en om iemand te parkeren. Geparkeerd = even niet op de site en geen toegang tot het Kampvuur, bijvoorbeeld als je iets wilt nagaan; vrijgeven werkt meteen. Verwijderen (en blokkeren) kan pas als iemand geparkeerd is. E-mailadressen zijn alleen voor berichten van het comité. "Nieuw" = ingeschreven in de afgelopen 7 dagen. Klik op een tegel om de lijst daarop te filteren (nog een keer klikken toont iedereen); zoeken en "Nieuw deze week" werken daar bovenop. Kopiëren en de CSV gebruiken de rijen die je ziet. "Al langer dan een week ja" telt vanaf wanneer iemand "ja" koos: handig voor een betaalherinnering.<br>
+    <p class="muted" style="font-size:14px">Klik op een naam voor alle gegevens, ook wat iemand niet op "Wie doen er mee?" laat zien, en om iemand te parkeren. Geparkeerd = even niet op de site en geen toegang tot het Kampvuur, bijvoorbeeld als je iets wilt nagaan; vrijgeven werkt meteen. Verwijderen (en blokkeren) kan pas als iemand geparkeerd is. E-mailadressen zijn alleen voor berichten van het comité. "Nieuw" = ingeschreven in de afgelopen 7 dagen. Klik op een tegel om de lijst daarop te filteren (nog een keer klikken toont iedereen); zoeken en "Nieuw deze week" werken daar bovenop. Kopiëren en de CSV gebruiken de rijen die je ziet, in de volgorde die je ziet. "Al langer dan een week ja" telt vanaf wanneer iemand "ja" koos: handig voor een betaalherinnering.<br>
       Een andere keuze bij "Erbij?" en een vinkje bij "Betaald" worden meteen opgeslagen. "Sinds" = wanneer de keuze voor het laatst veranderde. Het betaalvinkje staat alleen bij "ja" (en bij wie al betaald heeft). De deelnemer ziet beide op Mijn inschrijving; anderen zien alleen de aantallen.</p>
   </div>
 
@@ -258,10 +266,31 @@
   const filters = () => ({ q: $('zoek').value.trim().toLowerCase(), tegel, langer: tegel === 'open' && alleenLanger, nieuw: $('f-nieuw').checked });
   function gefilterd() {
     const f = filters(), past = TEGELS.find(t => t[0] === f.tegel)[2];
-    return lijst.filter(r => (!f.q || `${volNaam(r)} ${r.email}`.toLowerCase().includes(f.q))
+    return gesorteerd(lijst.filter(r => (!f.q || `${volNaam(r)} ${r.email}`.toLowerCase().includes(f.q))
       && past(r) && (!f.langer || langerJa(r))
-      && (!f.nieuw || isNieuw(r)));
+      && (!f.nieuw || isNieuw(r))));
   }
+  // Sorting; '' = the order of signing up (as the list comes in). Ties: first name.
+  const naamVgl = (a, b) => a.localeCompare(b, 'nl', { sensitivity: 'base' });
+  const opVoornaam = (a, b) => naamVgl(`${a.voornaam} ${a.achternaam}`, `${b.voornaam} ${b.achternaam}`);
+  // "van Dijk" under D, "van den Broek" under B (lower-case words in front are skipped).
+  const zonderVoorvoegsel = n => (n || '').replace(/^(?:(?:[a-z']+)\s+)+(?=\S)/, '');
+    const ERBIJ_VOLGORDE = { ja: 0, misschien: 1, nee: 2 };
+  const SORTEER = {
+    nieuw: (a, b) => lijst.indexOf(b) - lijst.indexOf(a),
+    voornaam: opVoornaam,
+    achternaam: (a, b) => naamVgl(`${zonderVoorvoegsel(a.achternaam)} ${a.voornaam}`, `${zonderVoorvoegsel(b.achternaam)} ${b.voornaam}`),
+    erbij: (a, b) => ERBIJ_VOLGORDE[a.erbij] - ERBIJ_VOLGORDE[b.erbij] || opVoornaam(a, b),
+    // Who said yes and hasn't paid first, then the rest who haven't paid, then who has.
+    betaald: (a, b) => (!!a.betaald - !!b.betaald) || ((a.erbij !== 'ja') - (b.erbij !== 'ja')) || opVoornaam(a, b),
+  };
+  const gesorteerd = rijen => SORTEER[$('sorteer').value] ? rijen.slice().sort(SORTEER[$('sorteer').value]) : rijen;
+  try { $('sorteer').value = localStorage.getItem('reunie25.beheer.sorteer') || ''; } catch {}   // unknown value = ''
+  $('sorteer').addEventListener('change', () => {
+    try { localStorage.setItem('reunie25.beheer.sorteer', $('sorteer').value); } catch {}
+    toon();
+  });
+
   function zetFiltersTerug() { $('zoek').value = ''; tegel = 'alle'; alleenLanger = false; $('f-nieuw').checked = false; tegels(); }
 
   function toon() {

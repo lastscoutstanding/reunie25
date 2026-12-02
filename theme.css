@@ -652,6 +652,8 @@ svg.sp-gezicht { border-radius: 50%; background: var(--chip); flex: none; displa
 .sp-gezichten { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
 .sp-gezichten span { display: flex; flex-direction: column; align-items: center; gap: 2px; max-width: 110px; text-align: center; font-size: 12px; }
 .sp-details form { display: block; }
+.sp-details textarea.sp-notitie { min-height: 64px; resize: vertical; }
+.sp-toevoegen { margin: 10px 0; }
 .sp-details .sp-kies { width: auto; font-size: 14px; padding: 6px 30px 6px 10px; }
 @media (max-width: 600px) {
   .sp-beslis { flex-direction: column; }

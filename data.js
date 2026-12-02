@@ -580,6 +580,14 @@ const Data = (() => {
       st.voorstellen = st.voorstellen.filter(v => !oud.has(v.cirkel) || blijft.has(v.cirkel));
       speurBewaar(st);
     },
+    async speurNieuwePersoon({ voornaam, achternaam = '', bijnaam = '' }) {
+      if (!String(voornaam || '').trim()) throw fout('voornaam', 'Vul in elk geval een voornaam in.');
+      const st = speurStore(), id = demoId('p');
+      st.gezochten.push({ id, voornaam: voornaam.trim().slice(0, 60), achternaam: achternaam.trim().slice(0, 80), bijnaam: bijnaam.trim().slice(0, 40),
+        status: 'gezocht', link_door: null, link_op: null, door: lees(DEMO_SESSIE, null), aangemaakt: nu() });
+      speurBewaar(st);
+      return 'p:' + id;
+    },
     async speurBewerkPersoon(persoon, { voornaam, achternaam = '', bijnaam = '', status = null }) {
       const st = speurStore(), p = st.gezochten.find(x => 'p:' + x.id === persoon);
       if (!p) return;
@@ -1736,6 +1744,9 @@ const Data = (() => {
     },
     async speurBewaarCirkels(dossier, lijst) {
       await rpc('speur_bewaar_cirkels', { dossier, lijst: lijst.map(({ id, x, y, r }) => (id ? { id, x, y, r } : { x, y, r })) });
+    },
+    async speurNieuwePersoon({ voornaam, achternaam = '', bijnaam = '' }) {
+      return 'p:' + await rpc('speur_nieuwe_persoon', { voornaam, achternaam, bijnaam }).catch(speurFout);
     },
     async speurBewerkPersoon(persoon, { voornaam, achternaam = '', bijnaam = '', status = null }) {
       await rpc('speur_bewerk_persoon', { persoon: pid(persoon), voornaam, achternaam, bijnaam, status }).catch(speurFout);

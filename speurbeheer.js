@@ -469,7 +469,37 @@ const SpeurBeheer = (() => {
           <td class="sp-plekken">${plekken.map(plek).join(', ') || '<span class="muted">op geen foto</span>'}</td></tr>`
         + (pOpen.has(p.id) ? `<tr class="meer"><td colspan="3">${details(p, plekken)}</td></tr>` : '');
     }).join('') || '<tr><td colspan="3" class="muted">Niemand gevonden.</td></tr>';
+    document.querySelectorAll('#sp-personen .sp-notitie').forEach(groei);
   }
+  // The note grows with its text (like the chat boxes); it can also be dragged bigger.
+  const groei = t => { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, 400) + 'px'; };
+  $('sp-personen').addEventListener('input', e => { if (e.target.classList.contains('sp-notitie')) groei(e.target); });
+
+  // Add someone who is not on a photo (yet). Warns first when the name looks like someone
+  // already on the list, or (comité) someone who signed up.
+  $('sp-toevoegen-knop').addEventListener('click', () => {
+    $('sp-toevoegen').hidden = !$('sp-toevoegen').hidden;
+    if (!$('sp-toevoegen').hidden) $('sp-toevoegen').voornaam.focus();
+  });
+  $('sp-toevoegen').addEventListener('click', e => {
+    if ('annuleer' in e.target.dataset) { $('sp-toevoegen').reset(); $('sp-toevoegen').hidden = true; }
+  });
+  $('sp-toevoegen').addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = e.target, knop = f.querySelector('button[type=submit]');
+    const nieuw = { voornaam: f.voornaam.value.trim(), achternaam: f.achternaam.value.trim(), bijnaam: f.bijnaam.value.trim() };
+    if (!nieuw.voornaam) return alert('Vul in elk geval een voornaam in.');
+    const lijkt = [...data.personen.filter(p => Speur.lijktOp(p, nieuw)).map(p => `${Reunie.naam(p)} (staat al op de lijst)`),
+      ...data.deelnemers.filter(p => Speur.lijktOp(p, nieuw)).map(p => `${Reunie.naam(p)} (doet mee)`),
+      ...(comite ? inschrijvingen.filter(r => Speur.lijktOp(r, nieuw)).map(r => `${regNaam(r)} (ingeschreven)`) : [])];
+    if (lijkt.length && !confirm(`Lijkt op: ${[...new Set(lijkt)].join(', ')}.\n\nToch ${Reunie.naam(nieuw)} toevoegen?`)) return;
+    let id;
+    await actie(knop, async () => { id = await Data.speurNieuwePersoon(nieuw); pOpen.add(id); pFilter = 'alle'; pZoek = ''; $('sp-zoek').value = ''; });
+    if (!id) return;
+    f.reset(); f.hidden = true; knop.disabled = false;
+    toonPersonen();
+    document.querySelector(`#sp-personen [data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center' });
+  });
 
   function details(p, plekken) {
     // Both lists alphabetical on first name (then the rest of the name).
@@ -490,7 +520,7 @@ const SpeurBeheer = (() => {
         <div class="sp-velden"><label>Status<select name="status">${['gezocht', 'comite', 'onbereikbaar', 'nee'].map(k => `<option value="${k}"${p.status === k ? ' selected' : ''}>${STATUS[k][0]}</option>`).join('')}</select></label>
           <label>E-mail<input name="email" type="email" maxlength="200" value="${E(p.email || '')}"></label>
           <label>Telefoon<input name="telefoon" maxlength="40" value="${E(p.telefoon || '')}"></label></div>
-        <label style="margin-top:8px">Notitie<input name="notitie" maxlength="500" value="${E(p.notitie || '')}" placeholder="bijv. zus van Femke, woont in Eindhoven"></label>` : ''}
+        <label style="margin-top:8px">Notitie<textarea name="notitie" class="sp-notitie" maxlength="2000" rows="2" placeholder="bijv. zus van Femke, woont in Eindhoven">${E(p.notitie || '')}</textarea></label>` : ''}
         <div class="acties" style="justify-content:flex-start"><button class="btn" type="submit">Opslaan</button></div>
       </form>
       <div class="acties" style="justify-content:flex-start;align-items:center">

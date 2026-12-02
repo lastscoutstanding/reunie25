@@ -1565,8 +1565,11 @@ create table if not exists public.gezocht_contact (
   gezocht     uuid primary key references public.gezochten (id) on delete cascade,
   email       text check (char_length(email) <= 200),
   telefoon    text check (char_length(telefoon) <= 40),
-  notitie     text check (char_length(notitie) <= 500)
+  notitie     text check (char_length(notitie) <= 2000)
 );
+-- Note up to 2000 characters since 2 December 2026 (reasons and updates; was 500).
+alter table public.gezocht_contact drop constraint if exists gezocht_contact_notitie_check;
+alter table public.gezocht_contact add constraint gezocht_contact_notitie_check check (char_length(notitie) <= 2000);
 
 -- A circle on a dossier: x and y as a fraction of the width and height, r of the width.
 -- Named: gezocht or deelnemer (never both). gemeld = reported ("Dat ben ik, haal me weg"):
@@ -2053,6 +2056,23 @@ begin
 end;
 $$;
 
+-- Managing: add someone to the list who is not (yet) on a photo. Returns the new id.
+create or replace function public.speur_nieuwe_persoon(voornaam text, achternaam text, bijnaam text)
+returns uuid
+language plpgsql security definer set search_path = public
+as $$
+#variable_conflict use_variable
+declare g uuid;
+begin
+  if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  if trim(coalesce(voornaam, '')) = '' then raise exception 'voornaam' using errcode = '22023'; end if;
+  insert into gezochten (voornaam, achternaam, bijnaam, door)
+    values (left(trim(voornaam), 60), left(trim(coalesce(achternaam, '')), 80), left(trim(coalesce(bijnaam, '')), 40), auth.uid())
+    returning id into g;
+  return g;
+end;
+$$;
+
 -- Managing: change a person's name. The status (gezocht / comite / onbereikbaar / nee) only the comité;
 -- null leaves it as it is.
 create or replace function public.speur_bewerk_persoon(persoon uuid, voornaam text, achternaam text, bijnaam text, status text default null)
@@ -2082,7 +2102,7 @@ begin
     delete from gezocht_contact k where k.gezocht = persoon;
   else
     insert into gezocht_contact (gezocht, email, telefoon, notitie)
-      values (persoon, left(nullif(trim(email), ''), 200), left(nullif(trim(telefoon), ''), 40), left(nullif(trim(notitie), ''), 500))
+      values (persoon, left(nullif(trim(email), ''), 200), left(nullif(trim(telefoon), ''), 40), left(nullif(trim(notitie), ''), 2000))
       on conflict on constraint gezocht_contact_pkey
       do update set email = excluded.email, telefoon = excluded.telefoon, notitie = excluded.notitie;
   end if;
@@ -2117,7 +2137,7 @@ begin
     on conflict on constraint gezocht_contact_pkey do update set
       email = coalesce(gezocht_contact.email, excluded.email),
       telefoon = coalesce(gezocht_contact.telefoon, excluded.telefoon),
-      notitie = left(concat_ws(' · ', gezocht_contact.notitie, excluded.notitie), 500);
+      notitie = left(concat_ws(' · ', gezocht_contact.notitie, excluded.notitie), 2000);
   update gezochten p set
     bijnaam = case when p.bijnaam = '' then (select o.bijnaam from gezochten o where o.id = van) else p.bijnaam end,
     link_door = coalesce(p.link_door, (select o.link_door from gezochten o where o.id = van)),
@@ -2322,6 +2342,7 @@ revoke all on function public.speur_bewerk_dossier(uuid, text, text, int, text) 
 revoke all on function public.speur_verwijder_dossier(uuid) from public, anon, authenticated;
 revoke all on function public.speur_bewaar_cirkels(uuid, jsonb) from public, anon, authenticated;
 revoke all on function public.speur_bewerk_persoon(uuid, text, text, text, text) from public, anon, authenticated;
+revoke all on function public.speur_nieuwe_persoon(text, text, text) from public, anon, authenticated;
 revoke all on function public.speur_contact(uuid, text, text, text) from public, anon, authenticated;
 revoke all on function public.speur_verwijder_persoon(uuid) from public, anon, authenticated;
 revoke all on function public.speur_samenvoegen(uuid, uuid) from public, anon, authenticated;
@@ -2343,6 +2364,7 @@ grant execute on function public.speur_bewerk_dossier(uuid, text, text, int, tex
 grant execute on function public.speur_verwijder_dossier(uuid) to authenticated;
 grant execute on function public.speur_bewaar_cirkels(uuid, jsonb) to authenticated;
 grant execute on function public.speur_bewerk_persoon(uuid, text, text, text, text) to authenticated;
+grant execute on function public.speur_nieuwe_persoon(text, text, text) to authenticated;
 grant execute on function public.speur_contact(uuid, text, text, text) to authenticated;
 grant execute on function public.speur_verwijder_persoon(uuid) to authenticated;
 grant execute on function public.speur_samenvoegen(uuid, uuid) to authenticated;

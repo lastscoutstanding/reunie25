@@ -70,10 +70,18 @@
     <div class="tegels filtertegels" id="sp-tegels"></div>
     <div class="filters">
       <input type="search" id="sp-zoek" placeholder="Zoek op naam" aria-label="Zoek op naam">
+      <button class="btn ghost" id="sp-toevoegen-knop" type="button">+ Persoon toevoegen</button>
       <button class="btn ghost" id="sp-csv" type="button">Download CSV</button>
     </div>
+    <form class="card sp-toevoegen" id="sp-toevoegen" hidden novalidate>
+      <p style="margin:0 0 8px"><b>Iemand toevoegen die (nog) niet op een foto staat</b></p>
+      <div class="sp-velden"><label>Voornaam<input name="voornaam" maxlength="60" required></label>
+        <label>Achternaam<input name="achternaam" maxlength="80"></label>
+        <label>Bijnaam<input name="bijnaam" maxlength="40"></label></div>
+      <div class="acties" style="justify-content:flex-start"><button class="btn" type="submit">Toevoegen</button><button class="btn ghost" type="button" data-annuleer>Annuleren</button></div>
+    </form>
     <div class="scroll"><table class="lijst sp-lijst"><thead><tr><th>Naam</th><th>Status</th><th>Op de foto's</th></tr></thead><tbody id="sp-personen"></tbody></table></div>
-    <p class="muted" style="font-size:14px">Klik op een naam om die aan te passen, contactgegevens en een notitie toe te voegen (alleen voor het comité), samen te voegen of te koppelen aan een inschrijving. "Link onderweg" = een deelnemer zei dat die de link doorstuurt; na 14 dagen telt dat niet meer en staat iemand weer op "gezocht". Wie zich inschrijft, verschijnt bij Beslissen: na "Ja, koppelen" staat bij de foto's "doet mee".</p>
+    <p class="muted" style="font-size:14px">"+ Persoon toevoegen" zet iemand op de lijst die (nog) op geen foto staat; daarna kun je hem of haar bij een gezicht kiezen. Klik op een naam om die aan te passen, contactgegevens en een notitie toe te voegen (alleen voor het comité), samen te voegen of te koppelen aan een inschrijving. "Link onderweg" = een deelnemer zei dat die de link doorstuurt; na 14 dagen telt dat niet meer en staat iemand weer op "gezocht". Wie zich inschrijft, verschijnt bij Beslissen: na "Ja, koppelen" staat bij de foto's "doet mee".</p>
   </div>
 
   <div id="tab-overleg" hidden>

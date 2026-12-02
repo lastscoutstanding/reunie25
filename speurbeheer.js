@@ -437,9 +437,11 @@ const SpeurBeheer = (() => {
 
   const STATUS = {
     gezocht: ['gezocht', 'wacht', p => p.status === 'gezocht' && !p.link_naam],
-    link: ['link onderweg', 'nieuw', p => p.status !== 'comite' && !!p.link_naam],
+    link: ['link onderweg', 'nieuw', p => !['comite', 'nee'].includes(p.status) && !!p.link_naam],
     comite: ['comité heeft contact', 'ok', p => p.status === 'comite'],
     onbereikbaar: ['niet te bereiken', 'let-op', p => p.status === 'onbereikbaar' && !p.link_naam],
+    // Found, but doesn't want to sign up or take part; the reason goes in the note.
+    nee: ['wil niet meedoen', 'nee', p => p.status === 'nee'],
   };
   const statusVan = p => Object.keys(STATUS).find(k => STATUS[k][2](p)) || 'gezocht';
   let pFilter = 'alle', pZoek = '';
@@ -485,7 +487,7 @@ const SpeurBeheer = (() => {
           <label>Achternaam<input name="achternaam" maxlength="80" value="${E(p.achternaam || '')}"></label>
           <label>Bijnaam<input name="bijnaam" maxlength="40" value="${E(p.bijnaam || '')}"></label></div>
         ${comite ? `<p class="muted" style="margin:10px 0 4px;font-size:13px">🔒 Alleen het comité ziet dit</p>
-        <div class="sp-velden"><label>Status<select name="status">${['gezocht', 'comite', 'onbereikbaar'].map(k => `<option value="${k}"${p.status === k ? ' selected' : ''}>${STATUS[k][0]}</option>`).join('')}</select></label>
+        <div class="sp-velden"><label>Status<select name="status">${['gezocht', 'comite', 'onbereikbaar', 'nee'].map(k => `<option value="${k}"${p.status === k ? ' selected' : ''}>${STATUS[k][0]}</option>`).join('')}</select></label>
           <label>E-mail<input name="email" type="email" maxlength="200" value="${E(p.email || '')}"></label>
           <label>Telefoon<input name="telefoon" maxlength="40" value="${E(p.telefoon || '')}"></label></div>
         <label style="margin-top:8px">Notitie<input name="notitie" maxlength="500" value="${E(p.notitie || '')}" placeholder="bijv. zus van Femke, woont in Eindhoven"></label>` : ''}

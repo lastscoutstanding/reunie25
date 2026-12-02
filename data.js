@@ -54,7 +54,8 @@
 // faces. speurtocht() gives { dossiers: [{ id, pad, titel, speltak, jaar, breedte, hoogte,
 //   cirkels: [{ id, nr, x, y, r, wie, eigen, gemeld, voorstel }] }], personen, deelnemers }
 // x, y: fraction of width and height, r: of the width. wie = 'p:<id>' (a person in personen:
-// { id, voornaam, achternaam, bijnaam, status: 'gezocht' | 'link' | 'comite', link_naam, link_eigen })
+// { id, voornaam, achternaam, bijnaam, status: 'gezocht' | 'link' | 'comite', link_naam, link_eigen });
+// status nee (found, doesn't want to take part) shows as comite here.
 // or 'd:<key>' (a participant in deelnemers, with what they show on "Wie doen er mee?"), or null.
 // speurBeheer() gives the same for whoever manages it, plus concepts, contact details (comité),
 // voorstellen (a different name for a named circle) and nee (pairs that are not the same person).
@@ -366,6 +367,7 @@ const Data = (() => {
       p('demo-p7', 'Dirk', 'van Loon', { status: 'comite' }),
       p('demo-p8', 'Anouk', 'Gerritsen'),
       p('demo-p9', 'Jorrit', 'Willemsen', { door: 'tim.hendriks@voorbeeld.nl' }),
+      p('demo-p10', 'Wouter', 'Dekkers', { status: 'nee' }),
     ];
     const dossier = (n, titel, speltak, jaar, status, dag) => ({ id: 'demo-d' + n, pad: 'speurtocht/demo-' + n, titel, speltak, jaar,
       breedte: 1200, hoogte: 800, status, door: 'Mark', aangemaakt: `2026-11-${dag}T12:00:00Z` });
@@ -373,7 +375,7 @@ const Data = (() => {
       dossier(3, 'Bevers op de Pinksterkamp', 'Bevers', 2013, 'concept', 29)];
     const namen = {
       1: ['d:voorbeeld-2', 'd:voorbeeld-4', 'p:demo-p1', 'p:demo-p2', null, 'd:voorbeeld-5', 'p:demo-p3', null, 'd:voorbeeld-8', null, 'p:demo-p4', 'p:demo-p6'],
-      2: ['d:voorbeeld-1', 'd:voorbeeld-7', 'p:demo-p7', 'p:demo-p5', 'p:demo-p6', 'p:demo-p8', null, null, 'd:voorbeeld-0'],
+      2: ['d:voorbeeld-1', 'd:voorbeeld-7', 'p:demo-p7', 'p:demo-p5', 'p:demo-p6', 'p:demo-p8', 'p:demo-p10', null, 'd:voorbeeld-0'],
       3: [null, null, null, null, null],
     };
     const cirkels = Object.entries(namen).flatMap(([d, lijst]) => {
@@ -385,7 +387,8 @@ const Data = (() => {
     Object.assign(cirkels.find(c => c.id === 'demo-c1-12'), { gemeld: true, melding: 'Dat is Ilse niet, dat is haar zus.', gemeld_door: 'Eva', gemeld_op: geleden(5) });
     const st = { dossiers, cirkels, gezochten,
       contact: { 'demo-p7': { email: 'dirk.vanloon@voorbeeld.nl', telefoon: null, notitie: 'Mail gestuurd op 20 november' },
-                 'demo-p6': { email: null, telefoon: null, notitie: 'Verhuisd naar Canada, geen adres' } },
+                 'demo-p6': { email: null, telefoon: null, notitie: 'Verhuisd naar Canada, geen adres' },
+                 'demo-p10': { email: 'wouter@voorbeeld.nl', telefoon: null, notitie: 'Gesproken op 28 november: leuk dat we hem zochten, maar hij komt liever niet. Groeten aan iedereen.' } },
       voorstellen: [{ id: 'demo-v1', cirkel: 'demo-c1-4', gezocht: 'demo-p9', deelnemer: null, door: 'tim.hendriks@voorbeeld.nl', door_naam: 'Tim', aangemaakt: geleden(20) }],
       nee: [] };
     schrijf(DEMO_SPEUR, st);
@@ -397,6 +400,8 @@ const Data = (() => {
     return new Map([...voorbeeldVol(), ...alle()].map(r => [r.id || r.email, { ...r, geparkeerd: !!p[r.id || r.email] }]));
   };
   const sleutelVan = (g, d) => g ? 'p:' + g : d ? 'd:' + d : null;
+  // Comité has contact, or found but doesn't want to take part: no link to pass on.
+  const klaar = p => p.status === 'comite' || p.status === 'nee';
   const linkActief = p => p.link_op && Date.parse(p.link_op) > Date.now() - LINK_DAGEN * 864e5;
   // DEMO keeps who did what as an e-mail; a record is found by id or by e-mail.
   const recVan = (recs, wie) => recs.get(wie) || [...recs.values()].find(x => x.email === wie);
@@ -442,9 +447,9 @@ const Data = (() => {
               wie: c.gemeld || (c.deelnemer && recs.get(c.deelnemer)?.geparkeerd) ? null : sleutelVan(c.gezocht, c.deelnemer),
               eigen: c.genoemd_door === ik, gemeld: c.gemeld, voorstel: st.voorstellen.some(v => v.cirkel === c.id && v.door === ik) })) })),
         personen: st.gezochten.map(p => ({ id: 'p:' + p.id, voornaam: p.voornaam, achternaam: p.achternaam || null, bijnaam: p.bijnaam || null,
-          status: p.status === 'comite' ? 'comite' : linkActief(p) ? 'link' : 'gezocht',
-          link_naam: p.status !== 'comite' && linkActief(p) && p.link_door !== ik ? (recVan(recs, p.link_door) ? publiek(recVan(recs, p.link_door)).voornaam || 'iemand' : 'iemand') : null,
-          link_eigen: p.status !== 'comite' && !!linkActief(p) && p.link_door === ik }))
+          status: klaar(p) ? 'comite' : linkActief(p) ? 'link' : 'gezocht',
+          link_naam: !klaar(p) && linkActief(p) && p.link_door !== ik ? (recVan(recs, p.link_door) ? publiek(recVan(recs, p.link_door)).voornaam || 'iemand' : 'iemand') : null,
+          link_eigen: !klaar(p) && !!linkActief(p) && p.link_door === ik }))
           .sort((a, b) => (a.voornaam + (a.achternaam || '')).localeCompare(b.voornaam + (b.achternaam || ''))),
         deelnemers: [...recs.entries()].filter(([, r]) => !r.geparkeerd).map(([id, r]) => {
           const n = publiek(r);
@@ -498,7 +503,7 @@ const Data = (() => {
     async speurLink(persoon, aan) {
       const ik = lees(DEMO_SESSIE, null), st = speurStore(), p = st.gezochten.find(x => 'p:' + x.id === persoon || x.id === persoon);
       if (!ik || !p) return;
-      if (aan && p.status !== 'comite' && (!linkActief(p) || p.link_door === ik)) Object.assign(p, { link_door: ik, link_op: nu() });
+      if (aan && !klaar(p) && (!linkActief(p) || p.link_door === ik)) Object.assign(p, { link_door: ik, link_op: nu() });
       if (!aan) Object.assign(p, { link_door: null, link_op: null });
       speurBewaar(st);
     },

@@ -1543,18 +1543,22 @@ create table if not exists public.dossiers (
 );
 
 -- People named on a dossier who are not (yet) registered. status is set by the comité:
--- gezocht, comite (the comité has contact) or onbereikbaar.
+-- gezocht, comite (the comité has contact), onbereikbaar, or nee (found, but doesn't want to take
+-- part; the reason goes in the note). Participants see nee as "het comité heeft contact".
 create table if not exists public.gezochten (
   id          uuid primary key default gen_random_uuid(),
   voornaam    text not null check (char_length(voornaam) between 1 and 60),
   achternaam  text not null default '' check (char_length(achternaam) <= 80),
   bijnaam     text not null default '' check (char_length(bijnaam) <= 40),
-  status      text not null default 'gezocht' check (status in ('gezocht', 'comite', 'onbereikbaar')),
+  status      text not null default 'gezocht' check (status in ('gezocht', 'comite', 'onbereikbaar', 'nee')),
   link_door   uuid references auth.users (id) on delete set null,
   link_op     timestamptz,
   door        uuid references auth.users (id) on delete set null,
   aangemaakt  timestamptz not null default now()
 );
+-- Status nee added 2 December 2026 (the table already existed).
+alter table public.gezochten drop constraint if exists gezochten_status_check;
+alter table public.gezochten add constraint gezochten_status_check check (status in ('gezocht', 'comite', 'onbereikbaar', 'nee'));
 
 -- Comité only: how to reach a person, and notes.
 create table if not exists public.gezocht_contact (
@@ -1784,10 +1788,10 @@ begin
       ) order by o.aangemaakt) from dossiers o where dossier_zichtbaar(o.id)), '[]'::jsonb),
     'personen', coalesce((select jsonb_agg(jsonb_build_object(
         'id', 'p:' || p.id, 'voornaam', p.voornaam, 'achternaam', nullif(p.achternaam, ''), 'bijnaam', nullif(p.bijnaam, ''),
-        'status', case when p.status = 'comite' then 'comite' when p.link_op > grens then 'link' else 'gezocht' end,
-        'link_naam', case when p.status <> 'comite' and p.link_op > grens and p.link_door is distinct from ik then
+        'status', case when p.status in ('comite', 'nee') then 'comite' when p.link_op > grens then 'link' else 'gezocht' end,
+        'link_naam', case when p.status not in ('comite', 'nee') and p.link_op > grens and p.link_door is distinct from ik then
              coalesce((select case when d.toon_voornaam then d.voornaam end from deelnemers d where d.id = p.link_door), 'iemand') end,
-        'link_eigen', coalesce(p.status <> 'comite' and p.link_op > grens and p.link_door = ik, false)
+        'link_eigen', coalesce(p.status not in ('comite', 'nee') and p.link_op > grens and p.link_door = ik, false)
       ) order by p.voornaam, p.achternaam) from gezochten p), '[]'::jsonb),
     'deelnemers', coalesce((select jsonb_agg(jsonb_build_object(
         'id', 'd:' || s.sleutel,
@@ -1888,7 +1892,7 @@ begin
   if not mag_verhalen() then raise exception 'alleen voor deelnemers' using errcode = '42501'; end if;
   if aan then
     update gezochten p set link_door = auth.uid(), link_op = now()
-      where p.id = persoon and p.status <> 'comite'
+      where p.id = persoon and p.status not in ('comite', 'nee')
         and (p.link_op is null or p.link_op < now() - interval '14 days' or p.link_door = auth.uid());
   else
     update gezochten p set link_door = null, link_op = null
@@ -2049,7 +2053,7 @@ begin
 end;
 $$;
 
--- Managing: change a person's name. The status (gezocht / comite / onbereikbaar) only the comité;
+-- Managing: change a person's name. The status (gezocht / comite / onbereikbaar / nee) only the comité;
 -- null leaves it as it is.
 create or replace function public.speur_bewerk_persoon(persoon uuid, voornaam text, achternaam text, bijnaam text, status text default null)
 returns void

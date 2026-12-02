@@ -699,6 +699,13 @@ const Data = (() => {
       speurBewaar(st);
     },
     async speurMiniatuur(beeld, klein) { demoBestanden.set(beeld + '-klein.jpg', URL.createObjectURL(klein)); },
+    async speurOrigineel(dossier) {
+      const st = speurStore(), o = st.dossiers.find(x => x.id === dossier);
+      if (!o?.beeld?.startsWith(`speurtocht/${dossier}-`)) return;
+      o.beeld = null;
+      if (o.album) schrijf(DEMO_FOTOS, fotosStore().map(f => f.id === o.album ? { ...f, pad: o.pad } : f));
+      speurBewaar(st);
+    },
     async speurNieuwBeeld(dossier, blob, oud, klein) {
       const st = speurStore(), o = st.dossiers.find(x => x.id === dossier), nieuw = `speurtocht/${dossier}-${Date.now()}`;
       if (!o) return;
@@ -1736,6 +1743,11 @@ const Data = (() => {
     async speurAlbum(dossier, aan) { await rpc('speur_album', { dossier, aan: !!aan }); },
     // A sharper (or edited) big image with its own thumbnail: row first (the storage rule checks
     // it), then the files; the old version (under speurtocht/) goes, the photo's own files stay.
+    // Head administrators: back to the original; the replaced version's files go.
+    async speurOrigineel(dossier) {
+      const t = await moetToken(), oud = await rpc('speur_origineel', { dossier });
+      if (oud) await opslag('/fotos', { method: 'DELETE', token: t, type: 'application/json', body: JSON.stringify({ prefixes: [oud + '.jpg', oud + '-klein.jpg'] }) }).catch(() => {});
+    },
     // A missing thumbnail for a replaced image (replaced before 3 December 2026).
     async speurMiniatuur(beeld, klein) {
       const t = await moetToken();

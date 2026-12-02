@@ -4,7 +4,7 @@
 const SpeurBeheer = (() => {
   const E = Reunie.esc;
   let data = null, urls = {}, gekozen = null, bezig = false;
-  let comite = false, inschrijvingen = [];
+  let comite = false, hoofd = false, inschrijvingen = [];
 
   const datum = t => t ? new Date(t).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
   const dossierNaam = d => d.titel || 'Dossier zonder titel';
@@ -15,6 +15,7 @@ const SpeurBeheer = (() => {
     bezig = true;
     try {
       comite = await Data.beheerder();
+      hoofd = comite && (await Data.rol().catch(() => null)) === 'hoofdbeheerder';
       [data, inschrijvingen] = await Promise.all([Data.speurBeheer(), comite ? Data.inschrijvingen().catch(() => []) : []]);
       const paden = [...data.dossiers.flatMap(d => [...Speur.miniaturen(d), (d.beeld || d.pad) + '.jpg']),
                      ...(data.fotovoorstellen || []).map(f => f.pad + '-klein.jpg')].filter(p => !urls[p]);
@@ -148,7 +149,8 @@ const SpeurBeheer = (() => {
           <div class="sp-album">${d.foto
             ? `📷 Ook bij Foto's, gedeeld door ${E(d.deler || 'iemand')}${d.foto_status && d.foto_status !== 'geplaatst' ? ' · <span style="color:var(--red)">de foto is nu niet zichtbaar (gemeld of afgewezen), het dossier dus ook niet</span>' : ''}`
             : `<label class="check"><input type="checkbox" id="sp-album"${d.album ? ' checked' : ''}> Ook bij Foto's tonen <span class="muted">(gedeeld door het comité)</span></label>`}
-            · <label class="linkbtn" style="font-weight:400" title="Een scherpere versie, of een die je zelf hebt bewerkt. Dezelfde foto, dezelfde uitsnede.">Foto vervangen…<input type="file" accept="image/*" id="sp-beeld" hidden></label></div></div>
+            · <label class="linkbtn" style="font-weight:400" title="Een scherpere versie, of een die je zelf hebt bewerkt. Dezelfde foto, dezelfde uitsnede.">Foto vervangen…<input type="file" accept="image/*" id="sp-beeld" hidden></label>${Speur.miniaturen(d).length > 1
+            ? ` · <span class="muted">vervangen versie</span>${hoofd ? ' · <button class="linkbtn" type="button" id="sp-origineel" style="font-weight:400">Terug naar het origineel…</button>' : ''}` : ''}</div></div>
         <div class="acties" style="margin:0">
           <button class="btn ghost" type="button" id="sp-gegevens">Titel, speltak, jaar</button>
           <button class="btn${d.status === 'zichtbaar' ? ' ghost' : ''}" type="button" id="sp-status">${d.status === 'zichtbaar' ? 'Terug naar concept' : 'Zichtbaar maken'}</button>
@@ -248,6 +250,14 @@ const SpeurBeheer = (() => {
     if (id === 'sp-c-klaar') { editor.sel = null; return teken(); }
     if (id === 'sp-c-weg') return weghalen();
     if (id === 'sp-c-verberg') return verbergVenster();
+    if (id === 'sp-origineel') {
+      if (!confirm('De oorspronkelijke foto terugzetten? Deelnemers zien dan weer het origineel, ook alle gezichten die verborgen waren'
+        + (d.album ? ', en ook bij Foto\'s' : '') + '. Cirkels en namen die bij het verbergen weggingen, komen niet terug. De vervangen versie wordt gewist.')) return;
+      e.target.disabled = true;
+      await bewaarNu();
+      try { await Data.speurOrigineel(d.id); } catch (err) { alert('Dat lukte niet: ' + err.message); }
+      editor = null; await laad(); return openEditor(d.id);
+    }
     if (id === 'sp-volgorde') {
       // Rows: faces whose centres are within about one circle height of each other.
       const rij = Math.max(...editor.cirkels.map(c => c.r)) * 1.2;

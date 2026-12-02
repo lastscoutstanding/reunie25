@@ -2299,25 +2299,55 @@ $$;
 -- Managing: point a dossier at another big image (a sharper version): null = <pad>.jpg, else
 -- 'speurtocht/<dossier>-…' (or back to the photo's <pad>-groot). The row first, so the storage rule allows the upload.
 -- A new version comes with its own thumbnail <beeld>-klein.jpg (since 3 December 2026).
+-- Going back from a replaced version to the original (a face may have been hidden) is for head
+-- administrators (speur_origineel); others only within 10 minutes, to undo a failed upload.
+alter table public.dossiers add column if not exists beeld_op timestamptz;
 create or replace function public.speur_zet_beeld(dossier uuid, beeld text)
 returns void
 language plpgsql security definer set search_path = public
 as $$
 #variable_conflict use_variable
+declare o dossiers;
 begin
   if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
-  if beeld = (select d.pad from dossiers d where d.id = dossier) then beeld := null; end if;
+  select * into o from dossiers d where d.id = dossier;
+  if beeld = o.pad then beeld := null; end if;
   if beeld is not null and beeld not like 'speurtocht/' || dossier || '-%'
-     and beeld is distinct from (select d.pad || '-groot' from dossiers d where d.id = dossier) then
+     and beeld is distinct from o.pad || '-groot' then
     raise exception 'beeld' using errcode = '22023';
   end if;
-  update dossiers d set beeld = beeld where d.id = dossier;
+  if (beeld is null or beeld not like 'speurtocht/' || dossier || '-%') and o.beeld like 'speurtocht/' || dossier || '-%'
+     and not is_hoofdbeheerder() and coalesce(o.beeld_op, '-infinity'::timestamptz) < now() - interval '10 minutes' then
+    raise exception 'alleen voor hoofdbeheerders' using errcode = '42501';
+  end if;
+  update dossiers d set beeld = beeld, beeld_op = now() where d.id = dossier;
   -- The copy at Foto's (album) shows the same version as the Speurtocht.
   perform set_config('reunie.comite', '1', true);
   update fotos f set pad = case when beeld like 'speurtocht/' || dossier || '-%' then beeld else d.pad end
     from dossiers d where d.id = dossier and f.id = d.album;
 end;
 $$;
+-- Head administrators: back to the original image (the photo's -groot version when there is one).
+-- Returns the replaced version, whose files the site then removes. Hidden faces come back; circles
+-- that went when a face was hidden do not.
+create or replace function public.speur_origineel(dossier uuid)
+returns text
+language plpgsql security definer set search_path = public
+as $$
+#variable_conflict use_variable
+declare o dossiers; terug text;
+begin
+  if not is_hoofdbeheerder() then raise exception 'alleen voor hoofdbeheerders' using errcode = '42501'; end if;
+  select * into o from dossiers d where d.id = dossier;
+  if o.id is null or o.beeld is null or o.beeld not like 'speurtocht/' || dossier || '-%' then return null; end if;
+  select case when f.groot then f.pad || '-groot' end into terug from fotos f where f.id = o.foto;
+  update dossiers d set beeld = terug, beeld_op = now() where d.id = dossier;
+  perform set_config('reunie.comite', '1', true);
+  update fotos f set pad = o.pad where f.id = o.album;
+  return o.beeld;
+end;
+$$;
+
 -- Albums of dossiers replaced before 3 December 2026: show the replaced version too.
 update public.fotos f set pad = o.beeld from public.dossiers o
   where f.id = o.album and o.beeld like 'speurtocht/' || o.id || '-%' and f.pad <> o.beeld;
@@ -2328,11 +2358,13 @@ revoke all on function public.speur_van_foto(uuid) from public, anon, authentica
 revoke all on function public.speur_foto_nee(uuid) from public, anon, authenticated;
 revoke all on function public.speur_album(uuid, boolean) from public, anon, authenticated;
 revoke all on function public.speur_zet_beeld(uuid, text) from public, anon, authenticated;
+revoke all on function public.speur_origineel(uuid) from public, anon, authenticated;
 grant execute on function public.speur_stel_voor(uuid, boolean) to authenticated;
 grant execute on function public.speur_van_foto(uuid) to authenticated;
 grant execute on function public.speur_foto_nee(uuid) to authenticated;
 grant execute on function public.speur_album(uuid, boolean) to authenticated;
 grant execute on function public.speur_zet_beeld(uuid, text) to authenticated;
+grant execute on function public.speur_origineel(uuid) to authenticated;
 revoke all on function public.is_spelbeheerder() from public, anon, authenticated;
 revoke all on function public.spelbeheerders() from public, anon, authenticated;
 revoke all on function public.spel_toevoegen(text) from public, anon, authenticated;

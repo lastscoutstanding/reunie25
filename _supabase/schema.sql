@@ -716,7 +716,7 @@ begin
     where naam = p.pad || '.jpg'
       and (p.auteur = auth.uid() or public.is_beheerder() or (p.status = 'zichtbaar' and public.mag_verhalen())))
   or exists (select 1 from dossiers o
-    where naam in (o.pad || '.jpg', o.pad || '-klein.jpg', coalesce(o.beeld, o.pad) || '.jpg')
+    where naam in (o.pad || '.jpg', o.pad || '-klein.jpg', coalesce(o.beeld, o.pad) || '.jpg', o.beeld || '-klein.jpg')
       and (public.mag_speur_beheren() or (public.dossier_zichtbaar(o.id) and public.mag_verhalen())));
 end;
 $$;
@@ -1735,7 +1735,7 @@ returns boolean
 language sql stable security definer set search_path = public
 as $$
   select public.mag_speur_beheren() and exists (select 1 from dossiers o
-    where naam in (o.pad || '.jpg', o.pad || '-klein.jpg', coalesce(o.beeld, o.pad) || '.jpg'));
+    where naam in (o.pad || '.jpg', o.pad || '-klein.jpg', coalesce(o.beeld, o.pad) || '.jpg', o.beeld || '-klein.jpg'));
 $$;
 
 drop policy if exists "speurtocht uploaden" on storage.objects;
@@ -2291,6 +2291,7 @@ $$;
 
 -- Managing: point a dossier at another big image (a sharper version): null = <pad>.jpg, else
 -- 'speurtocht/<dossier>-…' (or back to the photo's <pad>-groot). The row first, so the storage rule allows the upload.
+-- A new version comes with its own thumbnail <beeld>-klein.jpg (since 3 December 2026).
 create or replace function public.speur_zet_beeld(dossier uuid, beeld text)
 returns void
 language plpgsql security definer set search_path = public

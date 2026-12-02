@@ -16,7 +16,7 @@ const SpeurBeheer = (() => {
     try {
       comite = await Data.beheerder();
       [data, inschrijvingen] = await Promise.all([Data.speurBeheer(), comite ? Data.inschrijvingen().catch(() => []) : []]);
-      const paden = [...data.dossiers.flatMap(d => [d.pad + '-klein.jpg', (d.beeld || d.pad) + '.jpg']),
+      const paden = [...data.dossiers.flatMap(d => [...Speur.miniaturen(d), (d.beeld || d.pad) + '.jpg']),
                      ...(data.fotovoorstellen || []).map(f => f.pad + '-klein.jpg')].filter(p => !urls[p]);
       if (paden.length) urls = { ...urls, ...await Data.fotoUrls(paden) };
       if (gekozen && !data.dossiers.some(d => d.id === gekozen)) gekozen = null;
@@ -33,7 +33,7 @@ const SpeurBeheer = (() => {
   function toonDossiers() {
     const benoemd = d => d.cirkels.filter(c => c.wie && !c.gemeld).length;
     $('sp-dossiers').innerHTML = data.dossiers.map(d => `<button type="button" class="sp-dossier${d.id === gekozen ? ' on' : ''}" data-dossier="${E(d.id)}">
-        <img src="${E(urls[d.pad + '-klein.jpg'] || '')}" alt="" loading="lazy">
+        <img src="${E(Speur.miniatuur(d, urls))}" alt="" loading="lazy">
         <span class="t">${E(dossierNaam(d))}</span>
         <span class="muted">${E(wat(d)) || '&nbsp;'}</span>
         <span>${d.status === 'zichtbaar' ? '<span class="pill ok">zichtbaar</span>' : '<span class="pill wacht">concept</span>'}
@@ -280,14 +280,14 @@ const SpeurBeheer = (() => {
       const bestand = e.target.files[0];
       e.target.value = '';
       try {
-        const g = await Speur.verklein(bestand, 3000);
+        const [g, klein] = await Promise.all([Speur.verklein(bestand, 3000), Speur.verklein(bestand, 600)]);
         // Circles are stored as a share of width and height, so the photo must not be cropped differently.
         if (Math.abs(g.w / g.h - d.breedte / d.hoogte) / (d.breedte / d.hoogte) > 0.02) {
           return alert('Deze foto heeft een andere verhouding dan de huidige (anders bijgesneden?). Dan kloppen de cirkels niet meer. Kies dezelfde foto, alleen scherper.');
         }
         await bewaarNu();
         $('sp-opgeslagen') && ($('sp-opgeslagen').textContent = 'Foto uploaden…');
-        await Data.speurNieuwBeeld(d.id, g.blob, d.beeld);
+        await Data.speurNieuwBeeld(d.id, g.blob, d.beeld, klein.blob);
       } catch (err) { return alert('Dat lukte niet: ' + err.message); }
       editor = null; await laad(); openEditor(d.id);
     }

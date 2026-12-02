@@ -697,10 +697,11 @@ const Data = (() => {
       }
       speurBewaar(st);
     },
-    async speurNieuwBeeld(dossier, blob) {
+    async speurNieuwBeeld(dossier, blob, oud, klein) {
       const st = speurStore(), o = st.dossiers.find(x => x.id === dossier), nieuw = `speurtocht/${dossier}-${Date.now()}`;
       if (!o) return;
       demoBestanden.set(nieuw + '.jpg', URL.createObjectURL(blob));
+      if (klein) demoBestanden.set(nieuw + '-klein.jpg', URL.createObjectURL(klein));
       o.beeld = nieuw;
       speurBewaar(st);
     },
@@ -1718,7 +1719,7 @@ const Data = (() => {
       const t = await moetToken();
       const pad = await rpc('speur_verwijder_dossier', { dossier: id });
       if (pad) { await wisBestanden([pad], t, { speur: true }); urlCache.delete(pad + '.jpg'); urlCache.delete(pad + '-klein.jpg'); }
-      if (beeld?.startsWith('speurtocht/') && beeld !== pad) await opslag('/fotos', { method: 'DELETE', token: t, type: 'application/json', body: JSON.stringify({ prefixes: [beeld + '.jpg'] }) }).catch(() => {});
+      if (beeld?.startsWith('speurtocht/') && beeld !== pad) await opslag('/fotos', { method: 'DELETE', token: t, type: 'application/json', body: JSON.stringify({ prefixes: [beeld + '.jpg', beeld + '-klein.jpg'] }) }).catch(() => {});
     },
     // ---- link with Foto's ----
     async mijnFotoVoorstellen() {
@@ -1730,9 +1731,9 @@ const Data = (() => {
     async speurVanFoto(foto) { return await rpc('speur_van_foto', { foto }).catch(speurFout); },
     async speurFotoNee(foto) { await rpc('speur_foto_nee', { foto }); },
     async speurAlbum(dossier, aan) { await rpc('speur_album', { dossier, aan: !!aan }); },
-    // A sharper big image: row first (the storage rule checks it), then the file; the old
-    // sharper version (under speurtocht/) goes, the photo's own files stay.
-    async speurNieuwBeeld(dossier, blob, oud) {
+    // A sharper (or edited) big image with its own thumbnail: row first (the storage rule checks
+    // it), then the files; the old version (under speurtocht/) goes, the photo's own files stay.
+    async speurNieuwBeeld(dossier, blob, oud, klein) {
       const t = await moetToken(), nieuw = `speurtocht/${dossier}-${crypto.randomUUID()}`;
       await rpc('speur_zet_beeld', { dossier, beeld: nieuw });
       try { await opslag(`/fotos/${nieuw}.jpg`, { method: 'POST', token: t, type: 'image/jpeg', body: blob }); }
@@ -1740,7 +1741,9 @@ const Data = (() => {
         await rpc('speur_zet_beeld', { dossier, beeld: oud || null }).catch(() => {});
         throw fout('upload', MELD.upload);
       }
-      if (oud?.startsWith(`speurtocht/${dossier}-`)) await opslag('/fotos', { method: 'DELETE', token: t, type: 'application/json', body: JSON.stringify({ prefixes: [oud + '.jpg'] }) }).catch(() => {});
+      // Without its thumbnail the overview shows the big image itself (Speur.miniatuur), so no reason to fail.
+      if (klein) await opslag(`/fotos/${nieuw}-klein.jpg`, { method: 'POST', token: t, type: 'image/jpeg', body: klein }).catch(() => {});
+      if (oud?.startsWith(`speurtocht/${dossier}-`)) await opslag('/fotos', { method: 'DELETE', token: t, type: 'application/json', body: JSON.stringify({ prefixes: [oud + '.jpg', oud + '-klein.jpg'] }) }).catch(() => {});
     },
     async speurBewaarCirkels(dossier, lijst) {
       await rpc('speur_bewaar_cirkels', { dossier, lijst: lijst.map(({ id, x, y, r }) => (id ? { id, x, y, r } : { x, y, r })) });

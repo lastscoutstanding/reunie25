@@ -4,7 +4,17 @@
 //   Speur.zoek(tekst, kandidaten): candidates whose name fits what is typed, best first.
 //   Speur.lijktOp(a, b): two names that are probably the same person (for duplicates).
 //   Speur.verklein(bestand, max): the photo as JPEG, at most max px and under 1 MB.
+//   Speur.miniaturen(d) / Speur.miniatuur(d, urls): the thumbnail of a dossier.
 const Speur = (() => {
+  // ---- thumbnails -----------------------------------------------------------
+
+  // A replaced image (sharper, or someone made unrecognisable) lives at speurtocht/<dossier>-…
+  // with its own -klein.jpg; versions from before 3 December 2026 have none, so then the
+  // replaced image itself. Otherwise the original thumbnail (also for the photo's own -groot).
+  const vervangen = d => !!d.beeld && d.beeld.startsWith(`speurtocht/${d.id}-`);
+  const miniaturen = d => vervangen(d) ? [d.beeld + '-klein.jpg', d.beeld + '.jpg'] : [d.pad + '-klein.jpg'];
+  const miniatuur = (d, urls) => miniaturen(d).map(p => urls[p]).find(Boolean) || '';
+
   // ---- names --------------------------------------------------------------
 
   // Spelling-tolerant form of a name: no accents, case or punctuation, and common
@@ -172,5 +182,5 @@ const Speur = (() => {
   // small on screen (a phone, zoomed out), so the badges do not cover each other.
   const badge = (r, perPixel) => Math.max(6, Math.min(11, r / perPixel * 0.55)) * perPixel;
 
-  return { norm, zoek, lijktOp, verklein, kijker, px, badge };
+  return { norm, zoek, lijktOp, verklein, kijker, px, badge, miniaturen, miniatuur };
 })();

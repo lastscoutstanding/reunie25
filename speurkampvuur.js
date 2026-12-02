@@ -17,7 +17,7 @@ const SpeurKampvuur = (() => {
   async function laad({ houd = true } = {}) {
     try {
       st = await Data.speurtocht();
-      const paden = st.dossiers.flatMap(d => [d.pad + '-klein.jpg', (d.beeld || d.pad) + '.jpg']).filter(p => !urls[p]);
+      const paden = st.dossiers.flatMap(d => [...Speur.miniaturen(d), (d.beeld || d.pad) + '.jpg']).filter(p => !urls[p]);
       if (paden.length) urls = { ...urls, ...await Data.fotoUrls(paden) };
     } catch (e) { $('sk-dossiers').innerHTML = `<p class="err">${E(e.message)}</p>`; return; }
     toonOverzicht();
@@ -33,7 +33,7 @@ const SpeurKampvuur = (() => {
     $('sk-dossiers').innerHTML = st.dossiers.map(d => {
       const n = herkend(d), t = d.cirkels.length;
       return `<button type="button" class="sp-dossier${dossier?.id === d.id ? ' on' : ''}" data-dossier="${E(d.id)}">
-        <img src="${E(urls[d.pad + '-klein.jpg'] || '')}" alt="" loading="lazy">
+        <img src="${E(Speur.miniatuur(d, urls))}" alt="" loading="lazy">
         <span class="t">${E(dossierNaam(d))}</span>
         <span class="muted">${E(wat(d)) || '&nbsp;'}</span>
         <span class="sk-balk" aria-hidden="true"><span style="width:${t ? Math.round(n / t * 100) : 0}%"></span></span>

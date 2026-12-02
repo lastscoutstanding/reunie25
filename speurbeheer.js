@@ -470,8 +470,12 @@ const SpeurBeheer = (() => {
   }
 
   function details(p, plekken) {
-    const anderen = data.personen.filter(x => x.id !== p.id).map(x => `<option value="${E(x.id)}">${E(Reunie.naam(x))}</option>`).join('');
-    const regs = inschrijvingen.map(r => `<option value="${E(r.id)}">${E(regNaam(r))}</option>`).join('');
+    // Both lists alphabetical on first name (then the rest of the name).
+    const opVoornaam = (a, b) => a.localeCompare(b, 'nl', { sensitivity: 'base' });
+    const anderen = data.personen.filter(x => x.id !== p.id).map(x => [x.id, Reunie.naam(x)])
+      .sort((a, b) => opVoornaam(a[1], b[1])).map(([id, n]) => `<option value="${E(id)}">${E(n)}</option>`).join('');
+    const regs = inschrijvingen.map(r => [r.id, regNaam(r)])
+      .sort((a, b) => opVoornaam(a[1], b[1])).map(([id, n]) => `<option value="${E(id)}">${E(n)}</option>`).join('');
     return `<div class="sp-details" data-id="${E(p.id)}">
       ${plekken.length ? `<div class="sp-gezichten">${plekken.slice(0, 8).map(({ d, c }) => `<span>${gezicht(d, c, 56)}<small class="muted">${plek({ d, c })}</small></span>`).join('')}</div>` : ''}
       <p class="muted" style="margin:0 0 8px">Toegevoegd ${p.door ? `door ${E(p.door)} ` : ''}op ${datum(p.aangemaakt)}.${p.link_naam

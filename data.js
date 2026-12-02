@@ -688,7 +688,8 @@ const Data = (() => {
       if (!o || o.foto) return;
       if (aan && !o.album) {
         const id = demoId('f');
-        schrijf(DEMO_FOTOS, [...fotosStore(), { id, pad: o.pad, groep: demoId('g'), auteur: lees(DEMO_SESSIE, null), titel: o.titel, speltak: o.speltak,
+        const pad = o.beeld?.startsWith(`speurtocht/${o.id}-`) ? o.beeld : o.pad;   // the latest version, like live
+        schrijf(DEMO_FOTOS, [...fotosStore(), { id, pad, groep: demoId('g'), auteur: lees(DEMO_SESSIE, null), titel: o.titel, speltak: o.speltak,
           jaar: o.jaar >= 1990 ? o.jaar : null, toon_naam: false, status: 'geplaatst', aangemaakt: nu(), breedte: o.breedte, hoogte: o.hoogte }]);
         o.album = id;
       } else if (!aan && o.album) {
@@ -697,12 +698,14 @@ const Data = (() => {
       }
       speurBewaar(st);
     },
+    async speurMiniatuur(beeld, klein) { demoBestanden.set(beeld + '-klein.jpg', URL.createObjectURL(klein)); },
     async speurNieuwBeeld(dossier, blob, oud, klein) {
       const st = speurStore(), o = st.dossiers.find(x => x.id === dossier), nieuw = `speurtocht/${dossier}-${Date.now()}`;
       if (!o) return;
       demoBestanden.set(nieuw + '.jpg', URL.createObjectURL(blob));
       if (klein) demoBestanden.set(nieuw + '-klein.jpg', URL.createObjectURL(klein));
       o.beeld = nieuw;
+      if (o.album) schrijf(DEMO_FOTOS, fotosStore().map(f => f.id === o.album ? { ...f, pad: nieuw } : f));
       speurBewaar(st);
     },
   };
@@ -1733,6 +1736,12 @@ const Data = (() => {
     async speurAlbum(dossier, aan) { await rpc('speur_album', { dossier, aan: !!aan }); },
     // A sharper (or edited) big image with its own thumbnail: row first (the storage rule checks
     // it), then the files; the old version (under speurtocht/) goes, the photo's own files stay.
+    // A missing thumbnail for a replaced image (replaced before 3 December 2026).
+    async speurMiniatuur(beeld, klein) {
+      const t = await moetToken();
+      await opslag(`/fotos/${beeld}-klein.jpg`, { method: 'POST', token: t, type: 'image/jpeg', body: klein });
+      urlCache.delete(beeld + '-klein.jpg');
+    },
     async speurNieuwBeeld(dossier, blob, oud, klein) {
       const t = await moetToken(), nieuw = `speurtocht/${dossier}-${crypto.randomUUID()}`;
       await rpc('speur_zet_beeld', { dossier, beeld: nieuw });

@@ -19,6 +19,7 @@ const SpeurBeheer = (() => {
       const paden = [...data.dossiers.flatMap(d => [...Speur.miniaturen(d), (d.beeld || d.pad) + '.jpg']),
                      ...(data.fotovoorstellen || []).map(f => f.pad + '-klein.jpg')].filter(p => !urls[p]);
       if (paden.length) urls = { ...urls, ...await Data.fotoUrls(paden) };
+      maakMiniaturen();
       if (gekozen && !data.dossiers.some(d => d.id === gekozen)) gekozen = null;
       toonDossiers();
       if (gekozen && !editor) openEditor(gekozen);
@@ -26,6 +27,24 @@ const SpeurBeheer = (() => {
       toonPersonen();
     } catch (e) { $('sp-dossiers').innerHTML = `<p class="err">${E(e.message)}</p>`; }
     bezig = false;
+  }
+
+  // Images replaced before 3 December 2026 have no thumbnail of their own (and the copy at
+  // Foto's needs one): make it here from the big image, once, quietly in the background.
+  const geprobeerd = new Set();
+  async function maakMiniaturen() {
+    for (const d of data.dossiers) {
+      const [klein, groot] = Speur.miniaturen(d);
+      if (!groot || urls[klein] || !urls[groot] || geprobeerd.has(klein)) continue;
+      geprobeerd.add(klein);
+      try {
+        const blob = await (await fetch(urls[groot])).blob();
+        const k = await Speur.verklein(blob, 600);
+        await Data.speurMiniatuur(d.beeld, k.blob);
+        urls = { ...urls, ...await Data.fotoUrls([klein]) };
+        toonDossiers();
+      } catch {}
+    }
   }
 
   // ---- dossiers ----------------------------------------------------------------

@@ -702,7 +702,9 @@ create policy "eigen foto verwijderen" on public.fotos
 
 -- May the logged-in user see this file? Your own, placed ones (participants) and all (comité).
 -- Also profile photos: your own, visible ones (participants) and all (comité), and Speurtocht
--- dossiers: visible ones (participants) and all (who manages the Speurtocht).
+-- dossiers: visible ones (participants) and all (who manages the Speurtocht). A dossier whose
+-- image was replaced (speurtocht/<dossier>-…, e.g. someone made unrecognisable) only shows the
+-- new version to participants, not the original (3 December 2026).
 -- plpgsql, so it may refer to public.profielfotos and public.dossiers, created further down.
 create or replace function public.foto_zichtbaar(naam text)
 returns boolean
@@ -716,8 +718,12 @@ begin
     where naam = p.pad || '.jpg'
       and (p.auteur = auth.uid() or public.is_beheerder() or (p.status = 'zichtbaar' and public.mag_verhalen())))
   or exists (select 1 from dossiers o
-    where naam in (o.pad || '.jpg', o.pad || '-klein.jpg', coalesce(o.beeld, o.pad) || '.jpg', o.beeld || '-klein.jpg')
-      and (public.mag_speur_beheren() or (public.dossier_zichtbaar(o.id) and public.mag_verhalen())));
+    where (public.mag_speur_beheren()
+           and naam in (o.pad || '.jpg', o.pad || '-klein.jpg', coalesce(o.beeld, o.pad) || '.jpg', o.beeld || '-klein.jpg'))
+       or (public.dossier_zichtbaar(o.id) and public.mag_verhalen()
+           and naam = any (case when o.beeld like 'speurtocht/' || o.id || '-%'
+                                then array[o.beeld || '.jpg', o.beeld || '-klein.jpg']
+                                else array[o.pad || '.jpg', o.pad || '-klein.jpg', coalesce(o.beeld, o.pad) || '.jpg'] end)));
 end;
 $$;
 
@@ -2281,7 +2287,8 @@ begin
   if aan and o.album is null then
     perform set_config('reunie.comite', '1', true);
     insert into fotos (id, auteur, pad, groep, titel, speltak, jaar, toon_naam, breedte, hoogte, status)
-      values (i, auth.uid(), o.pad, gen_random_uuid(), o.titel, o.speltak, case when o.jaar >= 1990 then o.jaar end, false, o.breedte, o.hoogte, 'geplaatst');
+      values (i, auth.uid(), case when o.beeld like 'speurtocht/' || o.id || '-%' then o.beeld else o.pad end,
+              gen_random_uuid(), o.titel, o.speltak, case when o.jaar >= 1990 then o.jaar end, false, o.breedte, o.hoogte, 'geplaatst');
     update dossiers d set album = i where d.id = dossier;
   elsif not aan and o.album is not null then
     delete from fotos f where f.id = o.album;
@@ -2305,8 +2312,15 @@ begin
     raise exception 'beeld' using errcode = '22023';
   end if;
   update dossiers d set beeld = beeld where d.id = dossier;
+  -- The copy at Foto's (album) shows the same version as the Speurtocht.
+  perform set_config('reunie.comite', '1', true);
+  update fotos f set pad = case when beeld like 'speurtocht/' || dossier || '-%' then beeld else d.pad end
+    from dossiers d where d.id = dossier and f.id = d.album;
 end;
 $$;
+-- Albums of dossiers replaced before 3 December 2026: show the replaced version too.
+update public.fotos f set pad = o.beeld from public.dossiers o
+  where f.id = o.album and o.beeld like 'speurtocht/' || o.id || '-%' and f.pad <> o.beeld;
 
 revoke all on function public.dossier_zichtbaar(uuid) from public, anon, authenticated;
 revoke all on function public.speur_stel_voor(uuid, boolean) from public, anon, authenticated;

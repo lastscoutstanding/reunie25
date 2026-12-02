@@ -29,8 +29,6 @@
         <option value="nieuw">Nieuwste eerst</option>
         <option value="voornaam">Voornaam A–Z</option>
         <option value="achternaam">Achternaam A–Z</option>
-        <option value="erbij">Erbij? ja, misschien, nee</option>
-        <option value="betaald">Nog niet betaald eerst</option>
       </select>
       <button class="btn ghost" id="kopieer" type="button">Kopieer e-mailadressen</button>
       <button class="btn ghost" id="csv" type="button">Download CSV</button>
@@ -270,19 +268,16 @@
       && past(r) && (!f.langer || langerJa(r))
       && (!f.nieuw || isNieuw(r))));
   }
-  // Sorting; '' = the order of signing up (as the list comes in). Ties: first name.
+  // Sorting; '' = the order of signing up (as the list comes in). Erbij and betaald are tiles (filters).
+  // Ties: first name.
   const naamVgl = (a, b) => a.localeCompare(b, 'nl', { sensitivity: 'base' });
   const opVoornaam = (a, b) => naamVgl(`${a.voornaam} ${a.achternaam}`, `${b.voornaam} ${b.achternaam}`);
   // "van Dijk" under D, "van den Broek" under B (lower-case words in front are skipped).
   const zonderVoorvoegsel = n => (n || '').replace(/^(?:(?:[a-z']+)\s+)+(?=\S)/, '');
-    const ERBIJ_VOLGORDE = { ja: 0, misschien: 1, nee: 2 };
   const SORTEER = {
     nieuw: (a, b) => lijst.indexOf(b) - lijst.indexOf(a),
     voornaam: opVoornaam,
     achternaam: (a, b) => naamVgl(`${zonderVoorvoegsel(a.achternaam)} ${a.voornaam}`, `${zonderVoorvoegsel(b.achternaam)} ${b.voornaam}`),
-    erbij: (a, b) => ERBIJ_VOLGORDE[a.erbij] - ERBIJ_VOLGORDE[b.erbij] || opVoornaam(a, b),
-    // Who said yes and hasn't paid first, then the rest who haven't paid, then who has.
-    betaald: (a, b) => (!!a.betaald - !!b.betaald) || ((a.erbij !== 'ja') - (b.erbij !== 'ja')) || opVoornaam(a, b),
   };
   const gesorteerd = rijen => SORTEER[$('sorteer').value] ? rijen.slice().sort(SORTEER[$('sorteer').value]) : rijen;
   try { $('sorteer').value = localStorage.getItem('reunie25.beheer.sorteer') || ''; } catch {}   // unknown value = ''

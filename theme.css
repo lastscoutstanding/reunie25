@@ -654,6 +654,8 @@ svg.sp-gezicht { border-radius: 50%; background: var(--chip); flex: none; displa
 .sp-details form { display: block; }
 .sp-details textarea.sp-notitie { min-height: 64px; resize: vertical; }
 .sp-toevoegen { margin: 10px 0; }
+.sv-voorna { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; text-align: center; }
+.sv-voorna canvas { width: 100%; aspect-ratio: 1; border-radius: 10px; background: var(--chip); display: block; margin-bottom: 4px; }
 .sp-details .sp-kies { width: auto; font-size: 14px; padding: 6px 30px 6px 10px; }
 @media (max-width: 600px) {
   .sp-beslis { flex-direction: column; }

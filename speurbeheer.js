@@ -148,7 +148,7 @@ const SpeurBeheer = (() => {
           <div class="sp-album">${d.foto
             ? `📷 Ook bij Foto's, gedeeld door ${E(d.deler || 'iemand')}${d.foto_status && d.foto_status !== 'geplaatst' ? ' · <span style="color:var(--red)">de foto is nu niet zichtbaar (gemeld of afgewezen), het dossier dus ook niet</span>' : ''}`
             : `<label class="check"><input type="checkbox" id="sp-album"${d.album ? ' checked' : ''}> Ook bij Foto's tonen <span class="muted">(gedeeld door het comité)</span></label>`}
-            · <label class="linkbtn" style="font-weight:400">Scherpere versie…<input type="file" accept="image/*" id="sp-beeld" hidden></label></div></div>
+            · <label class="linkbtn" style="font-weight:400" title="Een scherpere versie, of een die je zelf hebt bewerkt. Dezelfde foto, dezelfde uitsnede.">Foto vervangen…<input type="file" accept="image/*" id="sp-beeld" hidden></label></div></div>
         <div class="acties" style="margin:0">
           <button class="btn ghost" type="button" id="sp-gegevens">Titel, speltak, jaar</button>
           <button class="btn${d.status === 'zichtbaar' ? ' ghost' : ''}" type="button" id="sp-status">${d.status === 'zichtbaar' ? 'Terug naar concept' : 'Zichtbaar maken'}</button>
@@ -198,6 +198,7 @@ const SpeurBeheer = (() => {
       ? `<span class="vlag" style="margin:0">${sel + 1}</span> <span>${E(naamVan(c.wie) || 'nog geen naam')}</span>
          <label class="sp-grootte">Grootte <input type="range" id="sp-r" min="${Math.round(editor.d.breedte * 0.008)}" max="${Math.round(editor.d.breedte * 0.15)}" step="1" value="${Math.round(c.r)}"></label>
          <button class="btn ghost" type="button" id="sp-c-weg">Weghalen</button>
+         <button class="btn ghost" type="button" id="sp-c-verberg">🙈 Verberg dit gezicht…</button>
          <button class="linkbtn" type="button" id="sp-c-klaar">Klaar</button>`
       : `<span class="muted">${cirkels.length} ${cirkels.length === 1 ? 'cirkel' : 'cirkels'}${cirkels.filter(x => x.wie).length ? `, ${cirkels.filter(x => x.wie).length} met een naam` : ''}.</span>
          ${cirkels.length > 1 ? '<button class="linkbtn" type="button" id="sp-volgorde">Nummers op volgorde zetten (rij voor rij, van links naar rechts)</button>' : ''}`)
@@ -246,6 +247,7 @@ const SpeurBeheer = (() => {
     if (id === 'sp-sluit') return sluitEditor();
     if (id === 'sp-c-klaar') { editor.sel = null; return teken(); }
     if (id === 'sp-c-weg') return weghalen();
+    if (id === 'sp-c-verberg') return verbergVenster();
     if (id === 'sp-volgorde') {
       // Rows: faces whose centres are within about one circle height of each other.
       const rij = Math.max(...editor.cirkels.map(c => c.r)) * 1.2;
@@ -285,7 +287,7 @@ const SpeurBeheer = (() => {
     editor = null; await laad(); openEditor(d.id);
   });
 
-  // "Ook bij Foto's tonen" and "Scherpere versie…".
+  // "Ook bij Foto's tonen" and "Foto vervangen…".
   $('sp-editor').addEventListener('change', async e => {
     if (!editor) return;
     const d = editor.d;
@@ -311,6 +313,138 @@ const SpeurBeheer = (() => {
       editor = null; await laad(); openEditor(d.id);
     }
   });
+
+  // ---- hide a face: a new version of the photo with that face as blocks or a plain patch ----
+  // Same route as "Foto vervangen…" (participants then only get the new version); afterwards the
+  // circle goes, with its name, so nobody can name the hidden face.
+
+  const GRIJS = '#8a8f99';
+  let verberg = null;       // { img (the big image), schaal (image px per dossier px), c (circle) }
+
+  function verbergDialoog() {
+    let dlg = $('sp-verberg');
+    if (dlg) return dlg;
+    document.body.insertAdjacentHTML('beforeend', `<dialog id="sp-verberg" class="card dialoog" aria-label="Gezicht verbergen">
+      <h3 style="margin:0 0 10px" id="sv-kop">Gezicht verbergen</h3>
+      <div class="sv-voorna"><div><canvas id="sv-voor"></canvas><small class="muted">nu</small></div><div><canvas id="sv-na"></canvas><small class="muted">straks</small></div></div>
+      <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0">
+        <span class="seg" id="sv-soort"><button type="button" data-soort="blok" class="on">Blokjes</button><button type="button" data-soort="vlak">Effen vlak</button></span>
+        <label class="sp-grootte" style="font-weight:400;font-size:14px">Iets ruimer <input type="range" id="sv-ruim" min="1" max="2" step="0.05" value="1.3"></label>
+      </div>
+      <p class="note" style="margin:0" id="sv-noot"></p>
+      <p class="err" id="sv-fout" hidden></p>
+      <div class="acties"><button class="btn ghost" type="button" id="sv-terug">Annuleren</button><button class="btn" type="button" id="sv-ok">Verbergen</button></div>
+    </dialog>`);
+    dlg = $('sp-verberg');
+    $('sv-soort').addEventListener('click', e => {
+      const b = e.target.closest('[data-soort]');
+      if (!b) return;
+      $('sv-soort').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+      voorbeeld();
+    });
+    $('sv-ruim').addEventListener('input', voorbeeld);
+    $('sv-terug').addEventListener('click', () => dlg.close());
+    $('sv-ok').addEventListener('click', verbergNu);
+    dlg.addEventListener('close', () => { verberg = null; });
+    return dlg;
+  }
+
+  // The square to hide, in image pixels (centre on the circle, a bit roomier than the circle).
+  function vak(c, schaal, ruim) {
+    const half = c.r * ruim * schaal;
+    return { x: c.x * schaal - half, y: c.y * schaal - half, z: half * 2 };
+  }
+  // Draw the hidden face onto ctx (a canvas of the whole image, or a crop with offset ox, oy).
+  function verbergOp(ctx, bron, v, soort, ox = 0, oy = 0) {
+    if (soort === 'vlak') {
+      ctx.fillStyle = GRIJS;
+      ctx.beginPath(); ctx.roundRect(v.x - ox, v.y - oy, v.z, v.z, v.z * 0.12); ctx.fill();
+      return;
+    }
+    // Blocks: about 6 across, each the average colour of what is under it. Coarse enough not to be undone.
+    const n = 6, b = v.z / n;
+    const sx = Math.max(0, Math.floor(v.x)), sy = Math.max(0, Math.floor(v.y));
+    const sw = Math.max(1, Math.min(bron.width - sx, Math.ceil(v.z))), sh = Math.max(1, Math.min(bron.height - sy, Math.ceil(v.z)));
+    const px = bron.getContext('2d').getImageData(sx, sy, sw, sh).data;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const x0 = Math.floor(v.x + i * b) - sx, y0 = Math.floor(v.y + j * b) - sy;
+      let r = 0, g = 0, bl = 0, t = 0;
+      for (let y = Math.max(0, y0); y < Math.min(sh, y0 + b); y += 2) for (let x = Math.max(0, x0); x < Math.min(sw, x0 + b); x += 2) {
+        const k = (y * sw + x) * 4; r += px[k]; g += px[k + 1]; bl += px[k + 2]; t++;
+      }
+      if (!t) continue;
+      ctx.fillStyle = `rgb(${r / t | 0},${g / t | 0},${bl / t | 0})`;
+      ctx.fillRect(Math.floor(v.x + i * b) - ox, Math.floor(v.y + j * b) - oy, Math.ceil(b) + 1, Math.ceil(b) + 1);
+    }
+  }
+  const soortNu = () => $('sv-soort').querySelector('.on').dataset.soort;
+
+  function voorbeeld() {
+    if (!verberg) return;
+    const { bron, schaal, c } = verberg, v = vak(c, schaal, +$('sv-ruim').value);
+    const marge = v.z * 0.35, ox = v.x - marge, oy = v.y - marge, z = v.z + marge * 2;
+    for (const id of ['sv-voor', 'sv-na']) {
+      const cv = $(id); cv.width = cv.height = 240;
+      const ctx = cv.getContext('2d');
+      ctx.setTransform(240 / z, 0, 0, 240 / z, 0, 0);
+      ctx.fillStyle = '#ccc'; ctx.fillRect(0, 0, z, z);
+      ctx.drawImage(bron, -ox, -oy);
+      if (id === 'sv-na') verbergOp(ctx, bron, v, soortNu(), ox, oy);
+    }
+  }
+
+  async function verbergVenster() {
+    if (!editor || editor.sel == null) return;
+    const d = editor.d, c = editor.cirkels[editor.sel];
+    if (!c) return;
+    const dlg = verbergDialoog();
+    $('sv-kop').textContent = `Gezicht ${editor.sel + 1} verbergen`;
+    $('sv-noot').textContent = 'Er komt een nieuwe versie van de foto. Deelnemers zien daarna alleen die versie'
+      + (d.album ? ', ook bij Foto\'s' : '') + '. '
+      + (d.foto ? `Let op: bij Foto's blijft de oorspronkelijke foto van ${d.deler || 'de deler'} staan. ` : '')
+      + `De cirkel gaat weg${c.wie ? `, met de naam ${naamVan(c.wie) || ''}` : ''}, zodat niemand er een naam bij kan zetten. De persoon blijft in de lijst.`;
+    $('sv-fout').hidden = true; $('sv-ok').disabled = true;
+    dlg.showModal();
+    try {
+      // Through a blob, so the canvas may be read (and saved) afterwards.
+      const blob = await (await fetch(urls[(d.beeld || d.pad) + '.jpg'])).blob();
+      const url = URL.createObjectURL(blob), img = new Image();
+      img.src = url;
+      try { await img.decode(); } finally { URL.revokeObjectURL(url); }
+      const w = img.naturalWidth || d.breedte, h = img.naturalHeight || d.hoogte;
+      const bron = document.createElement('canvas');
+      bron.width = w; bron.height = h;
+      bron.getContext('2d').drawImage(img, 0, 0, w, h);
+      verberg = { bron, schaal: w / d.breedte, c: { ...c } };
+      voorbeeld();
+      $('sv-ok').disabled = false;
+    } catch (err) { $('sv-fout').textContent = 'De foto kon niet worden ingelezen: ' + err.message; $('sv-fout').hidden = false; }
+  }
+
+  async function verbergNu() {
+    if (!verberg || !editor) return;
+    const d = editor.d, { bron, schaal, c } = verberg;
+    $('sv-ok').disabled = true; $('sv-ok').textContent = 'Bezig…';
+    try {
+      const doek = document.createElement('canvas');
+      doek.width = bron.width; doek.height = bron.height;
+      const ctx = doek.getContext('2d');
+      ctx.drawImage(bron, 0, 0);
+      verbergOp(ctx, bron, vak(c, schaal, +$('sv-ruim').value), soortNu());
+      const blob = await new Promise(ok => doek.toBlob(ok, 'image/jpeg', 0.92));
+      const [g, klein] = await Promise.all([Speur.verklein(blob, 3000), Speur.verklein(blob, 600)]);
+      await bewaarNu();
+      await Data.speurNieuwBeeld(d.id, g.blob, d.beeld, klein.blob);
+      // The circle goes (its name with it): find it again by position, the list may have been saved meanwhile.
+      const i = editor.cirkels.findIndex(x => (c.id && x.id === c.id) || (x.x === c.x && x.y === c.y));
+      if (i >= 0) { editor.cirkels.splice(i, 1); editor.sel = null; await bewaarNu(); }
+      $('sp-verberg').close();
+      editor = null; await laad(); openEditor(d.id);
+    } catch (err) {
+      $('sv-fout').textContent = 'Dat lukte niet: ' + err.message; $('sv-fout').hidden = false;
+    }
+    $('sv-ok').disabled = false; $('sv-ok').textContent = 'Verbergen';
+  }
 
   function weghalen() {
     const c = editor.cirkels[editor.sel];
@@ -405,7 +539,7 @@ const SpeurBeheer = (() => {
       if (x.soort === 'melding') return `<div class="card sp-beslis" data-cirkel="${E(x.c.id)}">${gezicht(x.d, x.c)}<div>
           <small class="muted">⚑ Gemeld · ${plek(x)}</small>
           <p>Bij <b>${E(naamVanWie(x.c.wie))}</b> meldde ${E(x.c.gemeld_door || 'iemand')} op ${datum(x.c.gemeld_op)}${x.c.melding ? `: “${E(x.c.melding)}”` : '.'} De naam is nu niet te zien.</p>
-          <div class="acties"><button class="btn ghost" type="button" data-melding="tonen">Naam klopt, weer tonen</button><button class="btn" type="button" data-melding="wissen">Naam weghalen</button></div></div></div>`;
+          <div class="acties"><button class="btn ghost" type="button" data-melding="tonen">Naam klopt, weer tonen</button><button class="btn" type="button" data-melding="wissen">Naam weghalen</button><button class="btn ghost" type="button" data-verberg>🙈 Verberg dit gezicht…</button></div></div></div>`;
       if (x.soort === 'voorstel') return `<div class="card sp-beslis" data-voorstel="${E(x.v.id)}">${gezicht(x.d, x.c)}<div>
           <small class="muted">Twee namen voor één gezicht · ${plek(x)}</small>
           <p>Nu: <b>${E(naamVanWie(x.c.wie))}</b>${x.c.genoemd_door ? ` <span class="muted">(${E(x.c.genoemd_door)})</span>` : ''}<br>
@@ -446,6 +580,15 @@ const SpeurBeheer = (() => {
     }
     if ('fotoNee' in b.dataset) return actie(b, () => Data.speurFotoNee(kaart.dataset.fotovoorstel));
     if (b.dataset.melding) return actie(b, () => Data.speurMelding(kaart.dataset.cirkel, b.dataset.melding));
+    if ('verberg' in b.dataset) {
+      // Open that dossier with this face selected, then the same window as in the editor.
+      const d = data.dossiers.find(x => x.cirkels.some(c => c.id === kaart.dataset.cirkel));
+      if (!d) return;
+      editor = null; openEditor(d.id);
+      editor.sel = editor.cirkels.findIndex(c => c.id === kaart.dataset.cirkel);
+      teken();
+      return verbergVenster();
+    }
     if (b.dataset.kies) return actie(b, () => Data.speurVoorstel(kaart.dataset.voorstel, b.dataset.kies === 'voorstel'));
     if ('koppelJa' in b.dataset) { const [p, r] = kaart.dataset.koppel.split('|'); return actie(b, () => Data.speurKoppel(p, r)); }
     if (b.dataset.nee) { const [a, c] = b.dataset.nee.split('|'); return actie(b, () => Data.speurNietDubbel(a, c)); }

@@ -3,7 +3,7 @@
 Site voor de reünie van 25 jaar Scouting Brandevoort (Helmond), beheerd door Bas. De site staat in de root van deze repo.
 Repo: github.com/lastscoutstanding/reunie25, gehost op GitHub Pages op https://reunie.scoutingbrandevoort.nl (via `CNAME`).
 Afgesplitst uit `lastscoutstanding.com/reunie25/` met de geschiedenis erbij (22 november 2026).
-Stand: 2 december 2026 (na de verhuizing; Kampvuur met Kletsen gebouwd; teksten speltakkenblok; zoeken op periode; geboortejaar uit een datum; privacy "Hoe veilig is het?"; parkeren op Beheer; Speurtocht gebouwd en live).
+Stand: 2 december 2026 (na de verhuizing; Kampvuur met Kletsen gebouwd; teksten speltakkenblok; zoeken op periode; geboortejaar uit een datum; privacy "Hoe veilig is het?"; parkeren op Beheer; Speurtocht gebouwd en live; YouTube-links in Kletsen).
 
 ## Verhuisd (26 november 2026)
 
@@ -139,6 +139,7 @@ Vanilla HTML/CSS/JS, geen build-stap. Alleen relatieve paden, zodat de site op e
 - Onder een verhaal knop "💬 N reacties" / "💬 Reageer" naast het hartje, klapt open. In de grote fotoweergave staan reacties naast de foto (vanaf 900 px), anders eronder.
 - Geen controle vooraf. "Meld het" verbergt meteen (antwoorden op een gemeld los bericht ook); het comité ziet het bij Beheer → Te beoordelen → Kletsen ("Weer tonen" / "Weghalen…") en telt mee in de bolletjes. Eigen bericht verwijderen mag, aanpassen niet (zoals Overleg). Comité mag elk bericht weghalen. Geen 💬 Bespreek bij berichten.
 - Naam zoals op "Wie doen er mee?", met profielfoto (nu, anders toen) of een gekleurd rondje met de eerste letter. Wie een verhaal/foto zonder naam deelde en zelf reageert, blijft anoniem: "de schrijver" / "wie de foto deelde"; met naam krijgt die een label "schrijver" / "deelde de foto".
+- Links en YouTube (2 december 2026, variant B na mockup; Gertjan plaatste YouTube-links): links in berichten zijn klikbaar (`http(s)://` of `www.`, nieuw tabblad). Per YouTube-link (max. 3 per bericht, ook shorts staand en starttijd `t=`) een vlak "Speel af · YouTube" + "of open op YouTube ↗"; pas na een tik laadt `youtube-nocookie.com` het filmpje in het bericht, met "Sluiten". Vóór de tik geen contact met YouTube (geen voorvertoning: dat zou elke bezoeker bij Google laten aankloppen). Zolang er een filmpje open is, ververst Kletsen niet vanzelf. Staat in de privacyverklaring. Niet bij Foto's (zou een nieuw soort item zijn) en niet in verhalen.
 - Max. 500 tekens per bericht, 30 per uur per persoon. Niet live: elke minuut verversen zolang de pagina in beeld is, en bij terugkomen.
 - Gezien: in de browser (`reunie25.kampvuur.gezien`, gezet bij het openen van Kletsen). Gele streep bij draden met iets nieuws van anderen sinds je laatste bezoek (niet bij een allereerste bezoek), geel getal op de tegel en bij "Kampvuur" in het menu (`nieuwe_reacties(sinds)`; eerste bezoek = afgelopen 7 dagen). Telt alleen Kletsen, niet nieuwe verhalen/foto's (die hebben geen plaatsingsdatum).
 - Bevestiging "alleen voor wie meedoet": slotje onder de kop en "🔒 Alleen ingeschreven scouts lezen mee." onder het invoerveld. Bewust niet noemen dat het comité meeleest (Bas: drempel, en het comité zijn ook gewoon scouts).
@@ -215,6 +216,7 @@ Besloten op 18 en 19 november 2026, na mockups:
 - [x] Verhuisd naar reunie.scoutingbrandevoort.nl (26 november 2026): eigen repo, DNS bij de scouting, oude links sturen door, Supabase Site URL aangepast, testrecord bij Webreus weg.
 - [x] Schema opnieuw gedraaid (Kampvuur/Kletsen: tabel `reacties` en functies), 26 november 2026; live gecontroleerd (`aantal_reacties`, `reacties_lijst` geweigerd voor bezoekers).
 - [x] Schema opnieuw gedraaid (parkeren: tabel `geparkeerd`, `parkeer`/`geef_vrij`/`geparkeerden`, aangepaste `mag_verhalen`, `publieke_deelnemers`, `aantal_deelnemers`, `aantal_erbij`, `profielfotos_stempel`), 29 november 2026. Parkeren en vrijgeven live getest door Bas (30 november 2026).
+- [ ] YouTube in Kletsen live testen (afspelen, starttijd, short, Sluiten), ook op iPhone.
 - [ ] Kletsen live testen: bericht, antwoord, reactie bij verhaal en foto, melden, verwijderen, Beheer → Kletsen, geel getal in het menu.
 - [ ] Na de reünie: de scouting vragen de twee DNS-records weg te halen (zie `_docs/verhuizing.md`, afbouw).
 - [x] Schema opnieuw gedraaid (Speurtocht: acht tabellen incl. `spelbeheerders`, `speur_…`- en `spel_…`-functies, opslagregels voor `speurtocht/`, aangepaste `foto_zichtbaar`), 30 november 2026; fix voor het opslaan van cirkels gedraaid en door Bas getest (1 december 2026).

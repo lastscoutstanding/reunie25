@@ -670,3 +670,17 @@ svg.sp-gezicht { border-radius: 50%; background: var(--chip); flex: none; displa
 .sp-album { font-size: 14px; margin-top: 4px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .sp-album .check { font-size: 14px; font-weight: 400; }
 img.sp-fotovoorstel { width: 120px; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 8px; flex: none; background: var(--chip); }
+/* Links and YouTube videos in messages (Kletsen, reactions) */
+.bubbel a, .post .tekst a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.yt { display: block; max-width: 360px; margin: 6px 0 2px; font-size: 12.5px; }
+.yt.kort { max-width: 200px; }
+.yt-speel, .yt-speler { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 10px; }
+.yt.kort .yt-speel, .yt.kort .yt-speler { aspect-ratio: 9 / 16; }
+.yt-speel { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; cursor: pointer;
+            font: inherit; font-size: 13px; color: var(--muted); background: color-mix(in srgb, var(--brand) 10%, var(--card)); border: 1px solid var(--line); }
+.yt-speel:hover { border-color: var(--brand); color: var(--brand); }
+.yt-knop { width: 48px; height: 34px; border-radius: 9px; background: #e62117; position: relative; }
+.yt-knop::after { content: ''; position: absolute; left: 19px; top: 10px; border: 7px solid transparent; border-left: 12px solid #fff; border-right: 0; }
+.yt-dicht { font-size: 12.5px; margin-right: 10px; }
+.yt-los { color: var(--muted) !important; }
+.lb-reacties .yt-speel { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .15); color: #aab3c5; }

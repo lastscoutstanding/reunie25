@@ -260,7 +260,72 @@
     const urls = await Data.fotoUrls(nodig.map(p => p + '.jpg')).catch(() => ({}));
     for (const p of nodig) if (urls[p + '.jpg']) GEZICHTEN[p] = urls[p + '.jpg'];
   }
-  const tekstHtml = t => E(t).replace(/\n/g, '<br>');
+  // Message text: links become clickable; a YouTube link also gets a play card below the text.
+  // Nothing is loaded from YouTube until someone taps the card (privacy: no tracking otherwise).
+  const URL_RE = /\b(?:https?:\/\/|www\.)[^\s<>"]+/gi;
+  function youtube(url) {
+    let u;
+    try { u = new URL(/^www\./i.test(url) ? 'https://' + url : url); } catch { return null; }
+    const host = u.hostname.replace(/^(www|m|music)\./, '');
+    let id = null, kort = false;
+    if (host === 'youtu.be') id = u.pathname.slice(1).split('/')[0];
+    else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+      const p = u.pathname.split('/').filter(Boolean);
+      if (p[0] === 'watch') id = u.searchParams.get('v');
+      else if (['shorts', 'embed', 'live', 'v'].includes(p[0])) { id = p[1]; kort = p[0] === 'shorts'; }
+    }
+    if (!/^[\w-]{11}$/.test(id || '')) return null;
+    // Start time: t=90, t=1m30s or start=90.
+    const t = u.searchParams.get('t') || u.searchParams.get('start') || '';
+    const m = t.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/);
+    const start = m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0;
+    return { id, start, kort };
+  }
+  function tekstHtml(t) {
+    const delen = [], films = [];
+    let rest = 0;
+    for (const m of t.matchAll(URL_RE)) {
+      let url = m[0];
+      const eind = url.match(/[.,!?;:)\]'’”]+$/);       // punctuation after a link is not part of it
+      if (eind && !(eind[0].startsWith(')') && url.includes('('))) url = url.slice(0, -eind[0].length);
+      delen.push(E(t.slice(rest, m.index)).replace(/\n/g, '<br>'));
+      const href = /^www\./i.test(url) ? 'https://' + url : url;
+      const kortUrl = url.replace(/^https?:\/\//i, '');
+      delen.push(`<a href="${E(href)}" target="_blank" rel="noopener noreferrer">${E(kortUrl.length > 50 ? kortUrl.slice(0, 47) + '…' : kortUrl)}</a>`);
+      rest = m.index + url.length;
+      const yt = youtube(url);
+      if (yt && films.length < 3 && !films.some(f => f.id === yt.id)) films.push(yt);
+    }
+    delen.push(E(t.slice(rest)).replace(/\n/g, '<br>'));
+    return delen.join('') + films.map(f =>
+      `<span class="yt${f.kort ? ' kort' : ''}"><button type="button" class="yt-speel" data-yt="${E(f.id)}" data-start="${f.start}" aria-label="Speel het YouTube-filmpje af">`
+      + `<span class="yt-knop" aria-hidden="true"></span><span>Speel af · YouTube</span></button>`
+      + `<a class="yt-los" href="https://www.youtube.com/watch?v=${E(f.id)}${f.start ? '&t=' + f.start + 's' : ''}" target="_blank" rel="noopener noreferrer">of open op YouTube ↗</a></span>`).join('');
+  }
+  // Tap = load the video in place (youtube-nocookie.com), playing at once.
+  // "Sluiten" puts the card back (and lets the list refresh again).
+  document.addEventListener('click', e => {
+    const dicht = e.target.closest('button.yt-dicht');
+    if (dicht) {
+      const yt = dicht.closest('.yt');
+      yt.querySelector('iframe.yt-speler')?.replaceWith(yt.kaart);
+      dicht.remove();
+      return;
+    }
+    const b = e.target.closest('button.yt-speel');
+    if (!b) return;
+    const yt = b.closest('.yt');
+    yt.kaart = b;
+    yt.querySelector('.yt-los').insertAdjacentHTML('beforebegin', '<button type="button" class="linkbtn yt-dicht">Sluiten</button>');
+    const f = document.createElement('iframe');
+    f.className = 'yt-speler';
+    f.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(b.dataset.yt)}?autoplay=1&rel=0&playsinline=1${+b.dataset.start ? '&start=' + b.dataset.start : ''}`;
+    f.title = 'YouTube-filmpje';
+    f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+    f.allowFullscreen = true;
+    f.referrerPolicy = 'strict-origin-when-cross-origin';     // YouTube refuses to play without a referrer
+    b.replaceWith(f);
+  });
   // Under a message: your own can go, someone else's can be reported; the comité can remove any.
   const rActies = r => r.eigen ? `<button class="linkbtn zacht" type="button" data-r-weg="${E(r.id)}">Verwijderen</button>`
     : `<button class="linkbtn zacht" type="button" data-r-meld="${E(r.id)}">Meld het</button>`
@@ -943,6 +1008,8 @@
   // Not live: fetch again every minute while the page is in view, and when you come back to it.
   async function ververs() {
     if (!reactiesKlaar || document.visibilityState !== 'visible') return;
+    // A video someone opened would stop when the list is drawn again: wait until it is gone.
+    if (document.querySelector('#stroom iframe.yt-speler, #lb-reacties iframe.yt-speler')) return;
     const voor = reacties.map(r => r.id).join();
     try { await laadReacties(); } catch { return; }
     if (reacties.map(r => r.id).join() === voor) return;

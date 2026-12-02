@@ -34,9 +34,10 @@
         <small class="muted" id="jaar-hint">Alleen het jaar, bijvoorbeeld 1985.</small></label>
 
       <fieldset>
-        <legend>Als lid, nu of vroeger</legend>
-        <small class="muted">Bij welke speltakken zat je? De jaren zijn berekend uit je geboortejaar; pas ze aan als het bij jou anders liep. Zit je er nu nog? Laat het tweede jaar leeg: dan staat er "heden".</small>
+        <legend>Al je speltakken als lid, vroeger en nu</legend>
+        <small class="muted">Vink ze allemaal aan, van je eerste tot je laatste of huidige speltak. De jaren zijn berekend uit je geboortejaar; pas ze aan als het bij jou anders liep. Zit je er nu nog? Laat het tweede jaar leeg: dan staat er "heden".</small>
         <div class="takken" id="takken-lid"></div>
+        <p class="note" id="lid-hint" hidden style="margin:8px 0 0"></p>
       </fieldset>
 
       <label class="check"><input type="checkbox" id="f-leiding"> Ik ben of was ook leiding, bestuur of vrijwilliger</label>
@@ -153,6 +154,21 @@
     const t = Reunie.takken();
     $('takken-lid').innerHTML = t.filter(x => x.vanaf != null).map(x => takRij('lid', x)).join('');
     $('takken-leiding').innerHTML = t.map(x => takRij('leiding', x)).join('');
+    lidHint();
+  }
+  // Some people only tick their current speltak. A soft hint when, going by the birth year,
+  // there were younger speltakken at Brandevoort (from 2001) before the earliest ticked one.
+  function lidHint() {
+    const jaar = geboortejaar(), lid = Reunie.takken().filter(x => x.vanaf != null);
+    const aan = lid.filter(x => K('lid', x.naam).on);
+    const eerste = Math.min(...aan.map(x => x.vanaf));
+    const eerder = !aan.length || !jaar ? []
+      : lid.filter(x => x.vanaf < eerste && !K('lid', x.naam).on && Reunie.berekenJaren(jaar, x.naam));
+    $('lid-hint').hidden = !eerder.length;
+    if (!eerder.length) return;
+    const namen = eerder.map(x => x.naam);
+    const lijst = namen.length > 1 ? namen.slice(0, -1).join(', ') + ' of ' + namen.at(-1) : namen[0];
+    $('lid-hint').textContent = `Zat je hiervoor ook bij de ${lijst}? Vink die dan ook aan.`;
   }
 
   // Event delegation for the speltak rows

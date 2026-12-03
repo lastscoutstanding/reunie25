@@ -18,13 +18,14 @@
 //
 // deelnemers() gives { totaal, erbij: { ja, misschien, nee }, personen }: counts only, never who.
 //
-// Story (Herinneringen), as pages get it:
-//   { id, titel, tekst, speltak, jaar, toon_naam, eigen, status, toelichting,
-//     voornaam, bijnaam, achternaam, aangemaakt }   name fields null when not shown
-//   status: 'nieuw' | 'geplaatst' | 'afgewezen' | 'gemeld'; toelichting only on your own.
-//
-// Photo, as pages get it (files: pad + '.jpg' and pad + '-klein.jpg', see fotoUrls):
-//   { id, pad, titel, speltak, jaar, eigen, status, voornaam, bijnaam, achternaam, aangemaakt }
+// Herinnering (Kampvuur: a story, photos or both; a row in verhalen), as herinneringen() gives it:
+//   { id, titel, tekst, speltak, jaar, toon_naam, eigen, status, toelichting, comite,
+//     voornaam, bijnaam, achternaam, aangemaakt, fotos }   name fields null when not shown
+//   status: 'nieuw' | 'geplaatst' | 'afgewezen' | 'gemeld'; toelichting only on your own;
+//   comite: the Speurtocht album ("gedeeld door het comité").
+//   fotos, in order: [{ id, pad, titel (caption), status, breedte, hoogte, groot, speur, aangemaakt }]
+//   (files: pad + '.jpg' and pad + '-klein.jpg', see fotoUrls); others see only placed photos,
+//   you also your own that wait or were reported. speur only on your own.
 //
 // Public participant rows also have foto_toen / foto_nu: the path of a profile photo (file
 // pad + '.jpg', see fotoUrls), only for logged-in participants and the comité, else null.
@@ -34,10 +35,10 @@
 //   Rejected photos are not in that list: afgewezenFotos() gives your own as
 //   { id, pad, titel, toelichting }; only the thumbnail ('-klein.jpg') still exists.
 //
-// Kampvuur message (tab Kletsen, and reactions under stories and photos), oldest first:
+// Kampvuur message (tab Kletsen, and reactions on herinneringen), oldest first:
 //   { id, soort: 'los' | 'antwoord' | 'verhaal' | 'foto', ref, tekst, eigen, schrijver,
 //     voornaam, bijnaam, achternaam, gezicht, aangemaakt }
-//   ref: the loose message (antwoord) or the story/photo; schrijver: by the author of that item
+//   ref: the loose message (antwoord) or the herinnering ('foto' only on old data); schrijver: by the author of that item
 //   (name hidden when the item was shared without one); gezicht: profile photo path or null.
 //
 // Overleg (comité only), as pages get it, newest activity first:
@@ -716,10 +717,6 @@ const Data = (() => {
       speurBewaar(st);
     },
     // ---- link with Foto's ----
-    async mijnFotoVoorstellen() {
-      const ik = lees(DEMO_SESSIE, null);
-      return Object.fromEntries(fotosStore().filter(f => f.auteur === ik && f.speur).map(f => [f.id, f.speur]));
-    },
     async speurStelVoor(foto, aan) {
       const ik = lees(DEMO_SESSIE, null), st = speurStore();
       schrijf(DEMO_FOTOS, fotosStore().map(f => f.id === foto && f.auteur === ik && f.status !== 'afgewezen' && !['nee', 'dossier'].includes(f.speur)
@@ -972,33 +969,6 @@ const Data = (() => {
         });
     },
     async magVerhalen() { const ik = lees(DEMO_SESSIE, null); return !!ik && !geparkeerdLijst()[ik]; },
-    async verhalen() {
-      const ik = lees(DEMO_SESSIE, null);
-      if (!ik) throw fout('sessie', MELD.sessie);
-      return verhalenStore().filter(v => (v.status === 'geplaatst' || v.auteur === ik) && (v.tekst || '').trim())
-        .sort((a, b) => b.aangemaakt.localeCompare(a.aangemaakt))
-        .map(v => {
-          const p = v.toon_naam && demoPersoon(v.auteur);
-          const n = p ? publiek(p) : {};
-          return { id: v.id, titel: v.titel, tekst: v.tekst, speltak: v.speltak || null, jaar: v.jaar || null, toon_naam: v.toon_naam,
-            eigen: v.auteur === ik, status: v.status, toelichting: v.auteur === ik ? v.toelichting || null : null,
-            voornaam: n.voornaam || null, bijnaam: n.bijnaam || null, achternaam: n.achternaam || null, aangemaakt: v.aangemaakt };
-        });
-    },
-    async bewaarVerhaal(v) {
-      const ik = lees(DEMO_SESSIE, null);
-      if (!ik) throw fout('sessie', MELD.sessie);
-      const lijst = verhalenStore();
-      const velden = { titel: v.titel, tekst: v.tekst, speltak: v.speltak || null, jaar: v.jaar || null, toon_naam: !!v.toon_naam,
-        status: 'nieuw', toelichting: null, melding: null, gemeld_door: null, gemeld_op: null };
-      const i = lijst.findIndex(x => x.id === v.id && x.auteur === ik);
-      if (i >= 0) Object.assign(lijst[i], velden);
-      else lijst.push({ id: 'demo-' + Date.now(), auteur: ik, aangemaakt: new Date().toISOString(), ...velden });
-      schrijf(DEMO_VERHALEN, lijst);
-    },
-    async verwijderVerhaal(id) {
-      schrijf(DEMO_VERHALEN, verhalenStore().filter(v => !(v.id === id && v.auteur === lees(DEMO_SESSIE, null))));
-    },
     async meldVerhaal(id, reden = '') {
       const lijst = verhalenStore(), v = lijst.find(x => x.id === id && x.status === 'geplaatst');
       if (!v) return;
@@ -1006,11 +976,6 @@ const Data = (() => {
       Object.assign(v, { status: 'gemeld', melding: reden.trim() || null, gemeld_door: mij?.voornaam || lees(DEMO_SESSIE, null),
         gemeld_op: new Date().toLocaleDateString('sv'), bijgewerkt: nu() });
       schrijf(DEMO_VERHALEN, lijst);
-    },
-    async teBeoordelen() {
-      return verhalenStore().filter(v => v.status === 'nieuw' || v.status === 'gemeld')
-        .sort((a, b) => a.aangemaakt.localeCompare(b.aangemaakt))
-        .map(v => ({ ...v, auteur_naam: demoNaam(v.auteur) || v.auteur }));
     },
     async beoordeel(id, actie, { notitie = '', titel, tekst } = {}) {
       let lijst = verhalenStore();
@@ -1029,18 +994,6 @@ const Data = (() => {
       schrijf(DEMO_VERHALEN, lijst);
     },
     async aantalFotos() { const v = verhalenStore(); return fotosStore().filter(f => demoZichtbaar(f, v)).length; },
-    async fotos() {
-      const ik = lees(DEMO_SESSIE, null);
-      if (!ik) throw fout('sessie', MELD.sessie);
-      return fotosStore().filter(f => f.status === 'geplaatst' || (f.auteur === ik && f.status !== 'afgewezen'))
-        .sort((a, b) => b.aangemaakt.localeCompare(a.aangemaakt))
-        .map(f => {
-          const p = f.toon_naam && demoPersoon(f.auteur);
-          const n = p ? publiek(p) : {};
-          return { id: f.id, pad: f.pad, titel: f.titel, speltak: f.speltak, jaar: f.jaar, eigen: f.auteur === ik, status: f.status,
-            voornaam: n.voornaam || null, bijnaam: n.bijnaam || null, achternaam: n.achternaam || null, aangemaakt: f.aangemaakt };
-        });
-    },
     async fotoUrls(paden) {
       const pf = profielStore();
       const groep = p => { const f = SPEUR_FOTOS[p.replace(/(-klein|-groot)?\.jpg$/, '')]; return f && groepsfoto(...f); };
@@ -1083,24 +1036,6 @@ const Data = (() => {
       else if (actie === 'weghalen') lijst = lijst.filter(x => x.pad !== pad);
       schrijf(DEMO_PROFIEL, lijst);
     },
-    async stuurFotos(items, { speltak = null, jaar = null, toon_naam = true } = {}, voortgang = () => {}) {
-      const ik = lees(DEMO_SESSIE, null);
-      if (!ik) throw fout('sessie', MELD.sessie);
-      const groep = 'demo-g' + Date.now();
-      for (const [i, it] of items.entries()) {
-        const lijst = fotosStore();
-        if (lijst.filter(f => f.auteur === ik && f.status !== 'afgewezen').length >= MAX_FOTOS) throw fout('max', MELD.max);
-        voortgang(i);
-        const id = 'demo-' + Date.now() + '-' + i, pad = `demo/${id}`;
-        demoBestanden.set(pad + '.jpg', URL.createObjectURL(it.groot));
-        demoBestanden.set(pad + '-klein.jpg', URL.createObjectURL(it.klein));
-        if (it.speur && it.extra) demoBestanden.set(pad + '-groot.jpg', URL.createObjectURL(it.extra));
-        lijst.push({ id, pad, groep, auteur: ik, titel: it.titel || '', speltak, jaar, toon_naam, status: 'nieuw', aangemaakt: new Date().toISOString(),
-          breedte: it.breedte, hoogte: it.hoogte, speur: it.speur ? 'voorgesteld' : null, groot: !!(it.speur && it.extra) });
-        schrijf(DEMO_FOTOS, lijst);
-      }
-      voortgang(items.length);
-    },
     async afgewezenFotos() {
       const ik = lees(DEMO_SESSIE, null);
       if (!ik) throw fout('sessie', MELD.sessie);
@@ -1120,12 +1055,6 @@ const Data = (() => {
       speurBewaar(st);
       if (o) await demoSpeur.speurVerwijderDossier(o.id, null, { stil: true });
     },
-    async bewerkFoto(id, { titel = '', speltak = null, jaar = null }) {
-      const ik = lees(DEMO_SESSIE, null), lijst = fotosStore(), f = lijst.find(x => x.id === id);
-      if (!ik || !f) return;   // in DEMO the logged-in user is a beheerder, so any photo may change
-      Object.assign(f, { titel: titel.trim().slice(0, 80), speltak: speltak || null, jaar: jaar || null });
-      schrijf(DEMO_FOTOS, lijst);
-    },
     async meldFoto(id, reden = '') {
       const lijst = fotosStore(), f = lijst.find(x => x.id === id && x.status === 'geplaatst');
       if (!f) return;
@@ -1133,11 +1062,6 @@ const Data = (() => {
       Object.assign(f, { status: 'gemeld', melding: reden.trim() || null, gemeld_door: mij?.voornaam || lees(DEMO_SESSIE, null),
         gemeld_op: new Date().toLocaleDateString('sv'), bijgewerkt: nu() });
       schrijf(DEMO_FOTOS, lijst);
-    },
-    async fotosTeBeoordelen() {
-      return fotosStore().filter(f => f.status === 'nieuw' || f.status === 'gemeld')
-        .sort((a, b) => a.aangemaakt.localeCompare(b.aangemaakt))
-        .map(f => ({ ...f, auteur_naam: demoNaam(f.auteur) || f.auteur }));
     },
     async beoordeelFoto(id, actie, notitie = '') {
       let lijst = fotosStore();
@@ -1546,10 +1470,6 @@ const Data = (() => {
       if (!t) return false;
       return !!(await verzoek('/rest/v1/rpc/mag_verhalen', { method: 'POST', token: t, body: {} }).catch(() => false));
     },
-    async verhalen() {
-      const t = await moetToken();
-      return await verzoek('/rest/v1/rpc/verhalen_lijst', { method: 'POST', token: t, body: {} });
-    },
     // ---- herinneringen (verhalen and photos together) ----
     async herinneringen() {
       const t = await moetToken();
@@ -1613,24 +1533,9 @@ const Data = (() => {
       const t = await moetToken();
       return await verzoek('/rest/v1/rpc/herinneringen_te_beoordelen', { method: 'POST', token: t, body: {} });
     },
-    // New story (no id) or a change to your own; the database sets status and author.
-    async bewaarVerhaal(v) {
-      const t = await moetToken();
-      const body = { titel: v.titel, tekst: v.tekst, speltak: v.speltak || null, jaar: v.jaar || null, toon_naam: !!v.toon_naam };
-      if (v.id) await verzoek(`/rest/v1/verhalen?id=eq.${encodeURIComponent(v.id)}`, { method: 'PATCH', token: t, body, headers: { Prefer: 'return=minimal' } });
-      else await verzoek('/rest/v1/verhalen', { method: 'POST', token: t, body: { ...body, auteur: sessie().user.id }, headers: { Prefer: 'return=minimal' } });
-    },
-    async verwijderVerhaal(id) {
-      const t = await moetToken();
-      await verzoek(`/rest/v1/verhalen?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', token: t });
-    },
     async meldVerhaal(id, reden = '') {
       const t = await moetToken();
       await verzoek('/rest/v1/rpc/meld_verhaal', { method: 'POST', token: t, body: { verhaal: id, reden: reden || null } });
-    },
-    async teBeoordelen() {
-      const t = await moetToken();
-      return await verzoek('/rest/v1/rpc/te_beoordelen', { method: 'POST', token: t, body: {} });
     },
     async beoordeel(id, actie, { notitie = '', titel = null, tekst = null } = {}) {
       const t = await moetToken();
@@ -1683,10 +1588,6 @@ const Data = (() => {
     async aantalFotos() {
       return await verzoek('/rest/v1/rpc/aantal_fotos', { method: 'POST', body: {} });
     },
-    async fotos() {
-      const t = await moetToken();
-      return await verzoek('/rest/v1/rpc/fotos_lijst', { method: 'POST', token: t, body: {} });
-    },
     // Signed links (valid 1 hour) for file paths like '<pad>-klein.jpg'; cached for 50 minutes.
     // vers: skip the cache (a link that failed to load).
     async fotoUrls(paden, { vers = false } = {}) {
@@ -1703,29 +1604,6 @@ const Data = (() => {
       }
       return uit;
     },
-    // items: [{ groot, klein (JPEG blobs), breedte, hoogte, titel }]. Row first (checks the
-    // limit of 30), then both files; a failed upload removes the row again.
-    async stuurFotos(items, { speltak = null, jaar = null, toon_naam = true } = {}, voortgang = () => {}) {
-      const t = await moetToken(), uid = sessie().user.id, groep = crypto.randomUUID();
-      for (const [i, it] of items.entries()) {
-        voortgang(i);
-        const id = crypto.randomUUID(), pad = `${uid}/${id}`;
-        await verzoek('/rest/v1/fotos', { method: 'POST', token: t, headers: { Prefer: 'return=minimal' },
-          body: { id, auteur: uid, pad, groep, titel: it.titel || '', speltak, jaar, toon_naam: !!toon_naam, breedte: it.breedte, hoogte: it.hoogte,
-                  ...(it.speur ? { speur: 'voorgesteld', groot: !!it.extra } : {}) } })
-          .catch(e => { throw e.message === 'max' ? fout('max', MELD.max) : e; });
-        try {
-          await opslag(`/fotos/${pad}.jpg`, { method: 'POST', token: t, type: 'image/jpeg', body: it.groot });
-          await opslag(`/fotos/${pad}-klein.jpg`, { method: 'POST', token: t, type: 'image/jpeg', body: it.klein });
-          if (it.speur && it.extra) await opslag(`/fotos/${pad}-groot.jpg`, { method: 'POST', token: t, type: 'image/jpeg', body: it.extra });
-        } catch (e) {
-          await verzoek(`/rest/v1/fotos?id=eq.${id}`, { method: 'DELETE', token: t }).catch(() => {});
-          await wisBestanden([pad], t);
-          throw fout('upload', MELD.upload);
-        }
-      }
-      voortgang(items.length);
-    },
     async afgewezenFotos() {
       const t = await moetToken();
       return await verzoek('/rest/v1/fotos?status=eq.afgewezen&select=id,pad,titel,toelichting&order=bijgewerkt.desc', { token: t });
@@ -1734,10 +1612,6 @@ const Data = (() => {
       const t = await moetToken();
       const rows = await verzoek(`/rest/v1/fotos?id=eq.${encodeURIComponent(id)}&select=pad`, { method: 'DELETE', token: t, headers: { Prefer: 'return=representation' } });
       await wisBestanden(rows.map(r => r.pad), t);
-    },
-    async bewerkFoto(id, { titel = '', speltak = null, jaar = null }) {
-      const t = await moetToken();
-      await verzoek('/rest/v1/rpc/bewerk_foto', { method: 'POST', token: t, body: { foto: id, titel, speltak, jaar } });
     },
     async meldFoto(id, reden = '') {
       const t = await moetToken();
@@ -1751,10 +1625,6 @@ const Data = (() => {
     async zetHartje(soort, ref, aan) {
       const t = await moetToken();
       return await verzoek('/rest/v1/rpc/zet_hartje', { method: 'POST', token: t, body: { soort, ref, aan } });
-    },
-    async fotosTeBeoordelen() {
-      const t = await moetToken();
-      return await verzoek('/rest/v1/rpc/fotos_te_beoordelen', { method: 'POST', token: t, body: {} });
     },
     // afwijzen deletes only the big file; the thumbnail stays for the uploader.
     async beoordeelFoto(id, actie, notitie = '') {
@@ -1966,11 +1836,6 @@ const Data = (() => {
       if (beeld?.startsWith('speurtocht/') && beeld !== pad) await opslag('/fotos', { method: 'DELETE', token: t, type: 'application/json', body: JSON.stringify({ prefixes: [beeld + '.jpg', beeld + '-klein.jpg'] }) }).catch(() => {});
     },
     // ---- link with Foto's ----
-    async mijnFotoVoorstellen() {
-      const t = await moetToken();
-      const rows = await verzoek('/rest/v1/fotos?select=id,speur&speur=not.is.null', { token: t }).catch(() => []);
-      return Object.fromEntries(rows.map(r => [r.id, r.speur]));
-    },
     async speurStelVoor(foto, aan) { await rpc('speur_stel_voor', { foto, aan: !!aan }); },
     async speurVanFoto(foto) { return await rpc('speur_van_foto', { foto }).catch(speurFout); },
     async speurFotoNee(foto) { await rpc('speur_foto_nee', { foto }); },

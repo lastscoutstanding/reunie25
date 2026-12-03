@@ -2561,18 +2561,18 @@ create trigger verhalen_fotos_mee after update on public.verhalen
 -- upload group become one herinnering; hearts and reactions on a photo move to it.
 do $$
 declare
-  f record;
+  rij record;
   st text;
 begin
-  for f in select * from fotos where verhaal is null order by aangemaakt, id loop
-    if exists (select 1 from fotos g where g.id = f.id and g.verhaal is not null) then continue; end if;
+  for rij in select * from fotos where verhaal is null order by aangemaakt, id loop
+    if exists (select 1 from fotos g where g.id = rij.id and g.verhaal is not null) then continue; end if;
     select case when bool_or(g.status in ('geplaatst', 'gemeld')) then 'geplaatst'
                 when bool_and(g.status = 'afgewezen') then 'afgewezen' else 'nieuw' end
-      into st from fotos g where coalesce(g.groep, g.id) = coalesce(f.groep, f.id);
-    update fotos g set verhaal = herinnering_voor(f.auteur, f.speltak, f.jaar, f.toon_naam, st, f.aangemaakt)
-      where g.id = f.id;
-    update fotos g set verhaal = (select x.verhaal from fotos x where x.id = f.id)
-      where f.groep is not null and g.groep = f.groep and g.verhaal is null;
+      into st from fotos g where coalesce(g.groep, g.id) = coalesce(rij.groep, rij.id);
+    update fotos g set verhaal = herinnering_voor(rij.auteur, rij.speltak, rij.jaar, rij.toon_naam, st, rij.aangemaakt)
+      where g.id = rij.id;
+    update fotos g set verhaal = (select x.verhaal from fotos x where x.id = rij.id)
+      where rij.groep is not null and g.groep = rij.groep and g.verhaal is null;
   end loop;
   insert into hartjes (verhaal, auteur, aangemaakt)
     select f.verhaal, h.auteur, min(h.aangemaakt) from hartjes h join fotos f on f.id = h.foto join verhalen v on v.id = f.verhaal

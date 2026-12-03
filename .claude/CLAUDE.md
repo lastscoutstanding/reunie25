@@ -3,7 +3,7 @@
 Site voor de reünie van 25 jaar Scouting Brandevoort (Helmond), beheerd door Bas. De site staat in de root van deze repo.
 Repo: github.com/lastscoutstanding/reunie25, gehost op GitHub Pages op https://reunie.scoutingbrandevoort.nl (via `CNAME`).
 Afgesplitst uit `lastscoutstanding.com/reunie25/` met de geschiedenis erbij (22 november 2026).
-Stand: 2 december 2026 (na de verhuizing; Kampvuur met Kletsen gebouwd; teksten speltakkenblok; zoeken op periode; geboortejaar uit een datum; privacy "Hoe veilig is het?"; parkeren op Beheer; Speurtocht gebouwd en live; YouTube-links in Kletsen; 3 december: Herinneringen (verhalen en foto's samen) live).
+Stand: 2 december 2026 (na de verhuizing; Kampvuur met Kletsen gebouwd; teksten speltakkenblok; zoeken op periode; geboortejaar uit een datum; privacy "Hoe veilig is het?"; parkeren op Beheer; Speurtocht gebouwd en live; YouTube-links in Kletsen; 3 december: Herinneringen (verhalen en foto's samen) live; poster om uit te nodigen).
 
 ## Verhuisd (26 november 2026)
 
@@ -53,6 +53,8 @@ Vanilla HTML/CSS/JS, geen build-stap. Alleen relatieve paden, zodat de site op e
 | `speurtocht.js` | `Speur`: gedeeld door Kampvuur en Beheer. `kijker()` = groepsfoto als SVG met zoomen (twee vingers, Ctrl/Cmd + scrollwiel, dubbelklik) en schuiven, laag in beeldpixels; `zoek()` en `lijktOp()` = spellingtolerant zoeken en dubbelen vinden (Janssen = Jansen); `verklein()` = JPEG onder 1 MB |
 | `speurkampvuur.js` | Kampvuur → Speurtocht voor deelnemers (zie "Speurtocht") |
 | `speurbeheer.js` | Beheer → Speurtocht: dossiers, cirkel-editor, Beslissen, gevonden personen (zie "Speurtocht") |
+| `poster.html` | Printbare poster (3 december 2026, na mockup variant C): A4 of A3 (`?formaat=A3`, keuze op de pagina), optioneel witte rand van 5 mm (`?rand=1`), alle maten in `cqw`. Kop: huidig logo + "2001 – 2026", oud logo als sticker met "toen" (`logo-oud.gif`, alleen een GIF van 300 px; geen groter origineel gevonden). Drie stappen (Doe mee, Deel je herinneringen, Help zoeken) en QR-code `poster-qr.svg` naar de home. Niet gelinkt, `noindex` |
+| `_tools/qr.py` | QR-generator zonder dependencies (byte mode, versie 1–6): `python3 _tools/qr.py URL uit.svg [--png uit.png] [--ecc H]`. Maakte `poster-qr.svg` (versie 5, foutcorrectie H); gecontroleerd met macOS Vision, ook in de geprinte PDF op A4 en A3 |
 | `theme.css` | Stijl; kleuren van scoutingbrandevoort.nl (#2c4696) en het logo (geel). Licht/donker volgt het systeem |
 
 ## Reünie

@@ -1,6 +1,6 @@
 # Herinneringen: Verhalen en Foto's samen
 
-Bouwplan, 3 december 2026. Voorstel en mockups besproken met Bas in Claude Code. Stappen 1 tot en met 7 gebouwd en getest in de testversie (3 december 2026); stap 8 (live) wacht op het schema.
+Bouwplan, 3 december 2026. Voorstel en mockups besproken met Bas in Claude Code. Stappen 1 tot en met 7 gebouwd en getest in de testversie (3 december 2026). Stap 8: schema gedraaid, gepusht en live; werkt volgens Bas (3 december 2026). De opruimstap voor het schema staat nog open.
 
 ## Wat het wordt
 

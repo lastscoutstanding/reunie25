@@ -45,14 +45,12 @@
   </div>
 
   <div id="tab-beoordelen" hidden>
-    <p style="margin-top:0">Nieuwe foto's en verhalen van het Kampvuur, en wat iemand heeft gemeld (ook berichten bij Kletsen). Pas na "Plaatsen" zien de deelnemers het. Wie iets instuurt, ziet tot die tijd alleen "binnenkort".</p>
+    <p style="margin-top:0">Nieuwe herinneringen van het Kampvuur (verhalen en foto's), en wat iemand heeft gemeld (ook profielfoto's en berichten bij Kletsen). Pas na "Plaatsen" zien de deelnemers het. Wie iets instuurt, ziet tot die tijd alleen "binnenkort". Een foto die later bij een geplaatste herinnering komt, wacht apart; de rest blijft dan gewoon staan.</p>
     <div class="tegels" id="foto-tegels"></div>
     <p class="muted" id="beoordelen-laden">Laden…</p>
-    <h2 style="margin:18px 0 6px">Foto's</h2>
-    <div id="foto-beoordelen"></div>
-    <div id="profiel-beoordelen" hidden></div>
-    <h2 style="margin:22px 0 6px">Verhalen</h2>
+    <h2 style="margin:18px 0 6px">Herinneringen</h2>
     <div class="verhalen" id="beoordelen"></div>
+    <div id="profiel-beoordelen" hidden></div>
     <h2 style="margin:22px 0 6px">Kletsen</h2>
     <div class="verhalen" id="reactie-beoordelen"></div>
   </div>
@@ -564,64 +562,64 @@
     catch (err) { alert('Weghalen lukte niet: ' + err.message); e.target.disabled = false; }
   });
 
-  // ---- tab Te beoordelen (stories) ----------------------------------------
+  // ---- tab Te beoordelen (herinneringen, profile photos, Kletsen) ----------------
 
-  let beoordeling = null, fotoBeoordeling = [], profielBeoordeling = [], reactieBeoordeling = [];
+  let beoordeling = null, profielBeoordeling = [], reactieBeoordeling = [], beoordeelUrls = {};
   const alineas = t => t.split(/\n\s*\n/).map(p => `<p>${E(p.trim()).replace(/\n/g, '<br>')}</p>`).join('');
+  const onder = (h, f) => f.titel || (h.fotos.length === 1 ? h.titel : '');
 
-  function verhaalKaart(v) {
-    const chips = [v.speltak, v.jaar].filter(Boolean).map(c => `<span class="chip">${E(c)}</span>`).join('');
-    const gemeld = v.status === 'gemeld';
-    return `<article class="verhaal" data-id="${E(v.id)}">
-      <h3>${E(v.titel)}${gemeld ? ' <span class="pill wacht">gemeld</span>' : ''}</h3>
-      <div class="meta">${chips} van ${E(v.auteur_naam || 'onbekend')} · ingestuurd ${datum(String(v.aangemaakt).slice(0, 10))} · naam tonen: ${v.toon_naam ? 'ja' : 'nee'}</div>
-      ${gemeld ? `<p class="note">Gemeld door ${E(v.gemeld_door || 'iemand')} op ${datum(v.gemeld_op)}${v.melding ? `: “${E(v.melding)}”` : ''}. Nu niet zichtbaar.</p>` : ''}
-      ${alineas(v.tekst)}
-      <div class="acties knoppen">
+  // One photo of a herinnering. Under review as a whole: only "Afwijzen…" (placing goes with the
+  // herinnering). In a placed one: a new photo can be placed or rejected, a reported one shown again or removed.
+  function fotoTegel(h, f) {
+    const heel = h.status !== 'geplaatst', urls = beoordeelUrls;
+    const knoppen = f.status === 'gemeld'
+      ? '<button class="btn ghost" type="button" data-factie="plaatsen">Weer tonen</button><button class="btn danger" type="button" data-factie="afwijs">Verwijderen…</button>'
+      : heel ? '<button class="btn ghost" type="button" data-factie="afwijs">Afwijzen…</button>'
+      : '<button class="btn" type="button" data-factie="plaatsen">Plaatsen</button><button class="btn danger" type="button" data-factie="afwijs">Afwijzen…</button>';
+    return `<div class="tegel" data-foto="${E(f.id)}">
+      ${f.status === 'gemeld' ? '<span class="label pill wacht">gemeld</span>' : !heel ? '<span class="label pill wacht">nieuw</span>' : ''}
+      <a href="${E(urls[f.pad + '.jpg'] || '#')}" target="_blank" rel="noopener"><img src="${E(urls[f.pad + '-klein.jpg'] || '')}" alt="${E(f.titel)}" loading="lazy"></a>
+      <span class="onder"><b>${onder(h, f) ? E(onder(h, f)) : '<span class="muted" style="font-weight:400">(geen onderschrift)</span>'}</b>
+        ${f.status === 'gemeld' ? `<span>Gemeld door ${E(f.gemeld_door || 'iemand')} op ${datum(f.gemeld_op)}${f.melding ? `: “${E(f.melding)}”` : ''}</span>` : ''}</span>
+      <span class="knoppen">${knoppen}${Overleg.knop('foto', f.id, onder(h, f) || 'zonder titel')}</span>
+    </div>`;
+  }
+
+  // One card per herinnering: text and photos together.
+  function herinneringKaart(h) {
+    const chips = [h.speltak, h.jaar].filter(Boolean).map(c => `<span class="chip">${E(c)}</span>`).join('');
+    const gemeld = h.status === 'gemeld', heel = h.status !== 'geplaatst';
+    // Placed already: only the photos that wait or were reported; the others are context.
+    const fotos = heel ? h.fotos : h.fotos.filter(f => f.status === 'nieuw' || f.status === 'gemeld');
+    const rest = h.fotos.length - fotos.length;
+    const nieuweFotos = fotos.filter(f => f.status === 'nieuw');
+    const wat = heel ? '' : nieuweFotos.length && fotos.length === nieuweFotos.length ? 'nieuwe foto' + (nieuweFotos.length > 1 ? "'s" : '')
+      : nieuweFotos.length ? "nieuwe en gemelde foto's" : 'gemelde foto' + (fotos.length > 1 ? "'s" : '');
+    return `<article class="verhaal" data-id="${E(h.id)}">
+      <h3>${h.titel ? E(h.titel) : '<span class="muted" style="font-weight:400">(geen titel)</span>'}${gemeld ? ' <span class="pill wacht">gemeld</span>' : ''}${wat ? ` <span class="pill wacht">${wat}</span>` : ''}</h3>
+      <div class="meta">${chips} ${h.comite ? 'van het comité (album)' : `van ${E(h.auteur_naam || 'onbekend')}`} · ingestuurd ${datum(String(h.aangemaakt).slice(0, 10))} · naam tonen: ${h.toon_naam ? 'ja' : 'nee'}${heel ? '' : ' · staat al bij het Kampvuur'}</div>
+      ${gemeld ? `<p class="note">Gemeld door ${E(h.gemeld_door || 'iemand')} op ${datum(h.gemeld_op)}${h.melding ? `: “${E(h.melding)}”` : ''}. De hele herinnering is nu niet zichtbaar.</p>` : ''}
+      ${heel && h.tekst ? alineas(h.tekst) : ''}
+      ${fotos.length ? `<div class="fotogrid beoordeel">${fotos.map(f => fotoTegel(h, f)).join('')}</div>` : ''}
+      ${rest ? `<p class="muted" style="font-size:14px;margin:6px 0 0">${rest === 1 ? 'Eén andere foto staat' : `${rest} andere foto's staan`} al bij het Kampvuur.</p>` : ''}
+      ${heel ? `<div class="acties knoppen">
         <button class="btn" type="button" data-actie="plaatsen">${gemeld ? 'Weer tonen' : 'Plaatsen'}</button>
         <button class="btn ghost" type="button" data-actie="bewerk">Aanpassen</button>
         ${gemeld ? '<button class="btn danger" type="button" data-actie="verwijderen">Verwijderen</button>'
                  : '<button class="btn danger" type="button" data-actie="afwijs">Afwijzen…</button>'}
-        ${Overleg.knop('verhaal', v.id, v.titel)}
-      </div>
+        ${Overleg.knop('verhaal', h.id, h.titel || 'Herinnering zonder titel')}
+      </div>` : nieuweFotos.length > 1 ? `<div class="acties knoppen" style="justify-content:flex-start"><button class="btn" type="button" data-alle="${E(nieuweFotos.map(f => f.id).join(','))}">Alle ${nieuweFotos.length} nieuwe foto's plaatsen</button></div>` : ''}
       <div class="paneel bewerk" hidden>
-        <label>Titel<input class="b-titel" maxlength="80" value="${E(v.titel)}"></label>
-        <label style="margin-top:8px">Verhaal<textarea class="b-tekst" maxlength="3000">${E(v.tekst)}</textarea></label>
+        <label><span>Titel <span class="muted" style="font-weight:400">(mag leeg)</span></span><input class="b-titel" maxlength="80" value="${E(h.titel)}"></label>
+        <label style="margin-top:8px"><span>Verhaal${h.fotos.length ? ' <span class="muted" style="font-weight:400">(mag leeg, er zijn foto\'s)</span>' : ''}</span><textarea class="b-tekst" maxlength="3000">${E(h.tekst)}</textarea></label>
         <div class="acties"><button class="btn ghost" type="button" data-actie="terug">Annuleren</button><button class="btn" type="button" data-actie="aanpassen">Opslaan</button></div>
       </div>
       <div class="paneel afwijs" hidden>
-        <label><span>Korte toelichting voor de schrijver <span class="muted" style="font-weight:400">(optioneel, alleen de schrijver ziet dit)</span></span>
+        <label><span>Korte toelichting voor de deler <span class="muted" style="font-weight:400">(optioneel, alleen de deler ziet dit)</span></span>
           <textarea class="b-notitie" maxlength="500" style="min-height:80px"></textarea></label>
         <div class="acties"><button class="btn ghost" type="button" data-actie="terug">Annuleren</button><button class="btn danger" type="button" data-actie="afwijzen">Afwijzen</button></div>
       </div>
     </article>`;
-  }
-
-  const fotoTegel = (f, urls) => `<div class="tegel" data-foto="${E(f.id)}">
-      <a href="${E(urls[f.pad + '.jpg'] || '#')}" target="_blank" rel="noopener"><img src="${E(urls[f.pad + '-klein.jpg'] || '')}" alt="${E(f.titel)}" loading="lazy"></a>
-      <span class="onder"><b>${f.titel ? E(f.titel) : '<span class="muted" style="font-weight:400">(geen titel)</span>'}</b></span>
-      <span class="knoppen">${f.status === 'gemeld'
-        ? '<button class="btn ghost" type="button" data-factie="plaatsen">Weer tonen</button><button class="btn danger" type="button" data-factie="afwijs">Verwijderen…</button>'
-        : '<button class="btn" type="button" data-factie="plaatsen">Plaatsen</button><button class="btn danger" type="button" data-factie="afwijs">Afwijzen…</button>'}${Overleg.knop('foto', f.id, f.titel || 'zonder titel')}</span>
-    </div>`;
-
-  // New photos grouped per upload; reported photos one by one with the reason.
-  function toonFotoBeoordelen(urls) {
-    const groepen = new Map();
-    for (const f of fotoBeoordeling.filter(f => f.status === 'nieuw')) {
-      if (!groepen.has(f.groep)) groepen.set(f.groep, []);
-      groepen.get(f.groep).push(f);
-    }
-    const nieuw = [...groepen.values()].map(g => {
-      const f = g[0], wat = [f.speltak, f.jaar].filter(Boolean).join(' ');
-      return `<p class="muted groepkop">${g.length} ${g.length === 1 ? 'nieuwe foto' : "nieuwe foto's"} van ${E(f.auteur_naam || 'onbekend')} · ingestuurd ${datum(String(f.aangemaakt).slice(0, 10))}${wat ? ' · ' + E(wat) : ''} · naam tonen: ${f.toon_naam ? 'ja' : 'nee'}
-        ${g.length > 1 ? `<button class="btn" type="button" data-alle="${E(g.map(x => x.id).join(','))}">Alle ${g.length} plaatsen</button>` : ''}</p>
-        <div class="fotogrid beoordeel">${g.map(x => fotoTegel(x, urls)).join('')}</div>`;
-    }).join('');
-    const gemeld = fotoBeoordeling.filter(f => f.status === 'gemeld').map(f => `<p class="muted groepkop"><span class="pill wacht">gemeld</span>
-        door ${E(f.gemeld_door || 'iemand')} op ${datum(f.gemeld_op)}${f.melding ? `: “${E(f.melding)}”` : ''} · foto van ${E(f.auteur_naam || 'onbekend')} · nu niet zichtbaar</p>
-        <div class="fotogrid beoordeel">${fotoTegel(f, urls)}</div>`).join('');
-    $('foto-beoordelen').innerHTML = nieuw + gemeld || '<p class="muted" style="margin:0">Geen foto\'s om te beoordelen.</p>';
   }
 
   // Reported profile photos (toen en nu on "Wie doen er mee?"): show again, or remove.
@@ -648,7 +646,7 @@
   // Reported messages at Kletsen (on the Kampvuur page): show again, or remove.
   function toonReactieBeoordelen() {
     const waar = r => ({ los: 'los bericht', antwoord: `antwoord op “${r.ref_naam || '…'}”`,
-      verhaal: `reactie bij het verhaal “${r.ref_naam || '…'}”`, foto: `reactie bij de foto${r.ref_naam ? ` “${r.ref_naam}”` : ''}` })[r.soort];
+      verhaal: `reactie bij de herinnering${r.ref_naam ? ` “${r.ref_naam}”` : ''}`, foto: `reactie bij de foto${r.ref_naam ? ` “${r.ref_naam}”` : ''}` })[r.soort];
     $('reactie-beoordelen').innerHTML = reactieBeoordeling.map(r => `<article class="verhaal" data-reactie="${E(r.id)}">
         <div class="meta"><span class="pill wacht">gemeld</span> door ${E(r.gemeld_door || 'iemand')} op ${datum(r.gemeld_op)}${r.melding ? `: “${E(r.melding)}”` : ''}
           · ${E(waar(r))} · van ${E(r.auteur_naam || 'onbekend')} · nu niet zichtbaar</div>
@@ -667,23 +665,23 @@
   });
 
   function toonBeoordelen() {
-    nieuw.beoordelen = beoordeling.length + fotoBeoordeling.length + profielBeoordeling.length + reactieBeoordeling.length;
+    nieuw.beoordelen = beoordeling.length + profielBeoordeling.length + reactieBeoordeling.length;
     toonReactieBeoordelen();
     toonVlaggen();
-    $('beoordelen').innerHTML = beoordeling.map(verhaalKaart).join('')
-      || '<p class="muted" style="margin:0">Geen verhalen om te beoordelen.</p>';
+    $('beoordelen').innerHTML = beoordeling.map(herinneringKaart).join('')
+      || '<p class="muted" style="margin:0">Geen herinneringen om te beoordelen.</p>';
   }
 
   async function laadBeoordelen() {
     await Overleg.klaar;            // the overleg buttons on the cards
     try {
-      [beoordeling, fotoBeoordeling, profielBeoordeling, reactieBeoordeling] = await Promise.all([Data.teBeoordelen(), Data.fotosTeBeoordelen(),
+      [beoordeling, profielBeoordeling, reactieBeoordeling] = await Promise.all([Data.herinneringenTeBeoordelen(),
         Data.profielfotosTeBeoordelen().catch(() => []), Data.reactiesTeBeoordelen().catch(() => [])]);
-      toonBeoordelen();
       const [urls, opslag] = await Promise.all([
-        Data.fotoUrls([...fotoBeoordeling.flatMap(f => [f.pad + '-klein.jpg', f.pad + '.jpg']), ...profielBeoordeling.map(f => f.pad + '.jpg')]),
+        Data.fotoUrls([...beoordeling.flatMap(h => h.fotos.flatMap(f => [f.pad + '-klein.jpg', f.pad + '.jpg'])), ...profielBeoordeling.map(f => f.pad + '.jpg')]),
         Data.fotoOpslag()]);
-      toonFotoBeoordelen(urls);
+      beoordeelUrls = urls;
+      toonBeoordelen();
       toonProfielBeoordelen(urls);
       const mb = opslag.bytes / 1048576;
       $('foto-tegels').innerHTML = `<div><span>Foto's geplaatst</span><strong>${opslag.geplaatst}</strong></div>
@@ -691,18 +689,6 @@
     } catch (e) { $('beoordelen-laden').textContent = e.message; $('beoordelen-laden').hidden = false; return; }
     $('beoordelen-laden').hidden = true;
   }
-
-  $('foto-beoordelen').addEventListener('click', async e => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    const ids = b.dataset.alle ? b.dataset.alle.split(',') : [b.closest('[data-foto]')?.dataset.foto];
-    const actie = b.dataset.alle ? 'plaatsen' : b.dataset.factie;
-    if (!ids[0] || !actie) return;
-    if (actie === 'afwijs') return fotoAfwijzen(fotoBeoordeling.find(f => f.id === ids[0]), b.closest('.tegel').querySelector('img').src);
-    b.disabled = true;
-    try { for (const id of ids) await Data.beoordeelFoto(id, actie); await laadBeoordelen(); }
-    catch (err) { alert('Dat lukte niet: ' + err.message); b.disabled = false; }
-  });
 
   // Reject (or remove a reported) photo with a note: the big file is wiped at once, the uploader
   // keeps the thumbnail with the note until they click it away.
@@ -712,7 +698,7 @@
     const gemeld = f.status === 'gemeld';
     $('fdlg-titel').textContent = gemeld ? 'Gemelde foto verwijderen?' : 'Foto afwijzen?';
     $('fdlg-img').src = img;
-    $('fdlg-tekst').textContent = `${f.titel ? `“${f.titel}” van ` : 'Foto van '}${f.auteur_naam || 'onbekend'}. De foto wordt meteen gewist. `
+    $('fdlg-tekst').textContent = `${f.titel ? `“${f.titel}” van ` : 'Foto van '}${f.auteur_naam || 'onbekend'}. De foto wordt meteen gewist; de rest van de herinnering blijft. `
       + `De deler ziet alleen een miniatuur met je toelichting${gemeld ? '; noem daarin niet wie hem gemeld heeft' : ''}.`;
     $('fdlg-ok').textContent = gemeld ? 'Verwijderen' : 'Afwijzen';
     $('fdlg-notitie').value = ''; $('fdlg-fout').hidden = true;
@@ -731,6 +717,21 @@
   });
 
   $('beoordelen').addEventListener('click', async e => {
+    // One photo (or all new photos of a placed herinnering).
+    const fb = e.target.closest('button[data-factie], button[data-alle]');
+    if (fb) {
+      const h = beoordeling.find(x => x.id === fb.closest('article').dataset.id);
+      const ids = fb.dataset.alle ? fb.dataset.alle.split(',') : [fb.closest('[data-foto]').dataset.foto];
+      const actie = fb.dataset.alle ? 'plaatsen' : fb.dataset.factie;
+      if (actie === 'afwijs') {
+        const f = h.fotos.find(x => x.id === ids[0]);
+        return fotoAfwijzen({ ...f, titel: onder(h, f), auteur_naam: h.comite ? 'het comité' : h.auteur_naam }, fb.closest('.tegel').querySelector('img').src);
+      }
+      fb.disabled = true;
+      try { for (const id of ids) await Data.beoordeelFoto(id, actie); await laadBeoordelen(); }
+      catch (err) { alert('Dat lukte niet: ' + err.message); fb.disabled = false; }
+      return;
+    }
     const b = e.target.closest('button[data-actie]');
     if (!b) return;
     const kaart = b.closest('article'), id = kaart.dataset.id, actie = b.dataset.actie;
@@ -741,10 +742,11 @@
     };
     if (actie === 'bewerk' || actie === 'afwijs') return paneel(actie);
     if (actie === 'terug') return paneel(null);
-    if (actie === 'verwijderen' && !confirm('Dit verhaal definitief verwijderen?')) return;
+    const h = beoordeling.find(x => x.id === id);
+    if (actie === 'verwijderen' && !confirm(`Deze herinnering definitief verwijderen?${h.fotos.length ? ` ${h.fotos.length === 1 ? 'De foto gaat' : `De ${h.fotos.length} foto's gaan`} mee.` : ''}`)) return;
     const extra = actie === 'afwijzen' ? { notitie: kaart.querySelector('.b-notitie').value }
       : actie === 'aanpassen' ? { titel: kaart.querySelector('.b-titel').value.trim(), tekst: kaart.querySelector('.b-tekst').value.trim() } : {};
-    if (actie === 'aanpassen' && (!extra.titel || !extra.tekst)) { alert('Titel en verhaal mogen niet leeg zijn.'); return; }
+    if (actie === 'aanpassen' && !extra.tekst && !h.fotos.length) { alert('Het verhaal mag niet leeg zijn: deze herinnering heeft geen foto\'s.'); return; }
     b.disabled = true;
     try { await Data.beoordeel(id, actie, extra); await laadBeoordelen(); }
     catch (err) { alert('Dat lukte niet: ' + err.message); b.disabled = false; }

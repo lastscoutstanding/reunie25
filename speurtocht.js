@@ -90,10 +90,23 @@ const Speur = (() => {
   // dragging when zoomed in. One finger on the full photo scrolls the page as usual.
   // onTik(punt, target, event): a click or tap that did not move. Elements with data-sleep are
   // left to the page (dragging circles in the editor).
-  function kijker(doos, { src, w, h, onTik = () => {}, onZoom = () => {}, maxZoom = 8 }) {
+  // pad: the file (e.g. '<pad>.jpg'); if the photo does not load (an expired or missing link),
+  // the viewer asks for a fresh link, at most twice, and calls onSrc(url) so a page can follow.
+  function kijker(doos, { src, w, h, pad = null, onTik = () => {}, onZoom = () => {}, onSrc = () => {}, maxZoom = 8 }) {
     doos.innerHTML = `<svg class="speur-foto" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet" style="aspect-ratio:${w}/${h}">
       <image href="${src}" width="${w}" height="${h}" preserveAspectRatio="none"/><g class="laag"></g></svg>`;
     const svg = doos.firstElementChild, laag = svg.querySelector('.laag');
+    if (pad) {
+      const beeld = svg.querySelector('image');
+      let pogingen = 0;
+      const herstel = async () => {
+        if (pogingen++ >= 2) return;
+        const url = (await Data.fotoUrls([pad], { vers: true }).catch(() => ({})))[pad];
+        if (url) { beeld.setAttribute('href', url); onSrc(url); }
+      };
+      beeld.addEventListener('error', herstel);
+      if (!src) herstel();
+    }
     let vb = [0, 0, w, h];
     const ingezoomd = () => vb[2] < w - 0.5;
     function zet() {

@@ -18,7 +18,7 @@ const SpeurBeheer = (() => {
       hoofd = comite && (await Data.rol().catch(() => null)) === 'hoofdbeheerder';
       [data, inschrijvingen] = await Promise.all([Data.speurBeheer(), comite ? Data.inschrijvingen().catch(() => []) : []]);
       const paden = [...data.dossiers.flatMap(d => [...Speur.miniaturen(d), (d.beeld || d.pad) + '.jpg']),
-                     ...(data.fotovoorstellen || []).map(f => f.pad + '-klein.jpg')].filter(p => !urls[p]);
+                     ...(data.fotovoorstellen || []).map(f => f.pad + '-klein.jpg')];   // Data keeps links for 50 minutes
       if (paden.length) urls = { ...urls, ...await Data.fotoUrls(paden) };
       maakMiniaturen();
       if (gekozen && !data.dossiers.some(d => d.id === gekozen)) gekozen = null;
@@ -163,7 +163,9 @@ const SpeurBeheer = (() => {
       <div id="sp-foto" class="sp-foto"></div>
       <div class="sp-balk" id="sp-balk"></div>`;
     editor = { d, cirkels: d.cirkels.map(c => ({ id: c.id, wie: c.wie, ...Speur.px(c, d) })), sel: null };
-    editor.k = Speur.kijker($('sp-foto'), { src: urls[(d.beeld || d.pad) + '.jpg'] || '', w: d.breedte, h: d.hoogte, onTik: nieuweCirkel, onZoom: () => editor?.k && teken() });
+    const pad = (d.beeld || d.pad) + '.jpg';
+    editor.k = Speur.kijker($('sp-foto'), { src: urls[pad] || '', pad, w: d.breedte, h: d.hoogte, onTik: nieuweCirkel, onZoom: () => editor?.k && teken(),
+      onSrc: url => { urls[pad] = url; } });
     teken();
     el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }

@@ -17,7 +17,8 @@ const SpeurKampvuur = (() => {
   async function laad({ houd = true } = {}) {
     try {
       st = await Data.speurtocht();
-      const paden = st.dossiers.flatMap(d => [...Speur.miniaturen(d), (d.beeld || d.pad) + '.jpg']).filter(p => !urls[p]);
+      // Always through Data: it keeps links for 50 minutes, and they only work for an hour.
+      const paden = st.dossiers.flatMap(d => [...Speur.miniaturen(d), (d.beeld || d.pad) + '.jpg']);
       if (paden.length) urls = { ...urls, ...await Data.fotoUrls(paden) };
     } catch (e) { $('sk-dossiers').innerHTML = `<p class="err">${E(e.message)}</p>`; return; }
     toonOverzicht();
@@ -78,7 +79,9 @@ const SpeurKampvuur = (() => {
           </div>
           <div id="sk-naam" aria-live="polite"></div>
         </div>`;
-      k = Speur.kijker($('sk-foto'), { src: urls[(dossier.beeld || dossier.pad) + '.jpg'] || '', w: dossier.breedte, h: dossier.hoogte, onTik: tik, onZoom: () => k && tekenLaag() });
+      const pad = (dossier.beeld || dossier.pad) + '.jpg';
+      k = Speur.kijker($('sk-foto'), { src: urls[pad] || '', pad, w: dossier.breedte, h: dossier.hoogte, onTik: tik, onZoom: () => k && tekenLaag(),
+        onSrc: url => { urls[pad] = url; $('sk-loep')?.querySelector('image').setAttribute('href', url); } });
     }
     $('sk-telling').textContent = `· ${herkend(dossier)} van ${dossier.cirkels.length} herkend`;
     tekenLaag(); toonNaam();

@@ -1455,9 +1455,10 @@ const Data = (() => {
       return await verzoek('/rest/v1/rpc/fotos_lijst', { method: 'POST', token: t, body: {} });
     },
     // Signed links (valid 1 hour) for file paths like '<pad>-klein.jpg'; cached for 50 minutes.
-    async fotoUrls(paden) {
+    // vers: skip the cache (a link that failed to load).
+    async fotoUrls(paden, { vers = false } = {}) {
       const t = await moetToken(), nu = Date.now(), uit = {};
-      const nodig = paden.filter(p => { const c = urlCache.get(p); if (c && c.tot > nu) { uit[p] = c.url; return false; } return true; });
+      const nodig = paden.filter(p => { const c = urlCache.get(p); if (!vers && c && c.tot > nu) { uit[p] = c.url; return false; } return true; });
       for (let i = 0; i < nodig.length; i += 200) {
         const rows = await opslag('/sign/fotos', { method: 'POST', token: t, type: 'application/json',
           body: JSON.stringify({ expiresIn: 3600, paths: nodig.slice(i, i + 200) }) });

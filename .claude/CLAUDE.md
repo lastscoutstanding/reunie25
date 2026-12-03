@@ -3,7 +3,7 @@
 Site voor de reünie van 25 jaar Scouting Brandevoort (Helmond), beheerd door Bas. De site staat in de root van deze repo.
 Repo: github.com/lastscoutstanding/reunie25, gehost op GitHub Pages op https://reunie.scoutingbrandevoort.nl (via `CNAME`).
 Afgesplitst uit `lastscoutstanding.com/reunie25/` met de geschiedenis erbij (22 november 2026).
-Stand: 2 december 2026 (na de verhuizing; Kampvuur met Kletsen gebouwd; teksten speltakkenblok; zoeken op periode; geboortejaar uit een datum; privacy "Hoe veilig is het?"; parkeren op Beheer; Speurtocht gebouwd en live; YouTube-links in Kletsen; 3 december: Herinneringen (verhalen en foto's samen) gebouwd, nog niet live).
+Stand: 2 december 2026 (na de verhuizing; Kampvuur met Kletsen gebouwd; teksten speltakkenblok; zoeken op periode; geboortejaar uit een datum; privacy "Hoe veilig is het?"; parkeren op Beheer; Speurtocht gebouwd en live; YouTube-links in Kletsen; 3 december: Herinneringen (verhalen en foto's samen) live).
 
 ## Verhuisd (26 november 2026)
 
@@ -115,7 +115,7 @@ Vanilla HTML/CSS/JS, geen build-stap. Alleen relatieve paden, zodat de site op e
 - Beheer: comité wijzigt via `zet_erbij()`. Betaalvinkje alleen bij ja of als er al betaald is. CSV (nu van de gefilterde rijen) heeft kolommen Erbij en Erbij sinds.
 - DEMO: voorbeelddeelnemers deels misschien/nee; wijzigingen door het comité in `reunie25.demo.erbij`.
 
-## Herinneringen (gebouwd 3 december 2026, na mockups; nog niet live)
+## Herinneringen (gebouwd 3 december 2026, na mockups; live sinds 3 december 2026)
 
 - Idee van Bas: Verhalen en Foto's zijn samen één tabblad "Herinneringen". Een herinnering = titel (mag leeg), tekst (mag leeg), 0 tot 10 foto's met elk een onderschrift, speltak, jaar en "mijn naam erbij"; tekst of minstens één foto. Plan, keuzes en stappen: `_docs/herinneringen.md`.
 - Onder de motorkap: de tabel `verhalen` is de herinnering (zelfde id's, dus `#verhaal-<id>` blijft werken); `fotos.verhaal` en `fotos.volgorde`, `fotos.titel` = onderschrift. Elke foto houdt een eigen status (melden of afwijzen raakt nooit de hele herinnering). Zichtbaar voor anderen = foto én herinnering geplaatst. Hartjes en reacties horen bij de herinnering (bestaande bij foto's zijn omgezet). Max. 10 foto's per herinnering, 30 per persoon.
@@ -235,5 +235,6 @@ Besloten op 18 en 19 november 2026, na mockups:
 - [x] Schema opnieuw gedraaid (2 december 2026, door Bas; werkt live): status `nee` "wil niet meedoen" bij `gezochten` (constraint `gezochten_status_check`, `speurtocht()`, `speur_link()`); notitie tot 2000 tekens (constraint `gezocht_contact_notitie_check`, `speur_contact()`, `speur_samenvoegen()`); nieuwe functie `speur_nieuwe_persoon()`.
 - [x] Schema opnieuw gedraaid (2 december 2026, door Bas; werkt live): `foto_zichtbaar()` (miniatuur `<beeld>-klein.jpg`, en na vervangen alleen de nieuwe versie voor deelnemers), `speur_bestand()`, `speur_album()`, `speur_zet_beeld()` (album volgt) en een eenmalige update van bestaande albums. Daarna één keer Beheer → Speurtocht openen: die maakt ontbrekende miniaturen van eerder vervangen foto's.
 - [ ] Schema opnieuw draaien (2 december 2026): kolom `dossiers.beeld_op`, aangepaste `speur_zet_beeld()`, nieuwe `speur_origineel()`.
-- [ ] Herinneringen live zetten (3 december 2026): Bas draait het schema (omzetting van bestaande verhalen en foto's zit erin), controleert met een paar `select`s, en direct daarna de push. Live testen volgens `_docs/herinneringen.md`. Daarna een opruimstap in het schema: oude functies `verhalen_lijst`, `te_beoordelen`, `fotos_lijst`, `fotos_te_beoordelen`, `bewerk_foto` weg.
+- [x] Herinneringen live (3 december 2026): schema gedraaid door Bas (na een fix in het omzetblok), omzetting gecontroleerd (7 herinneringen, geen foto's, hartjes of reacties achtergebleven), gepusht.
+- [ ] Herinneringen live testen volgens `_docs/herinneringen.md`. Daarna een opruimstap in het schema: oude functies `verhalen_lijst`, `te_beoordelen`, `fotos_lijst`, `fotos_te_beoordelen`, `bewerk_foto` weg.
 - [ ] Speurtocht verder live testen: naam zetten als deelnemer, voorstel, link doorsturen, melden, koppelen, samenvoegen, spelbeheerder toevoegen en diens weergave.

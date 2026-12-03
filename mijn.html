@@ -175,26 +175,25 @@
     $('gezicht-noot').hidden = !$('gezicht-noot').innerHTML;
   }
 
-  // Your rejected photos wait on the Foto's tab with the comité's note.
+  // Your rejected photos wait at Herinneringen with the comité's note.
   async function afgewezenBlok() {
     const n = (await Data.afgewezenFotos().catch(() => [])).length;
     if (!n) return;
     $('afgewezen').innerHTML = `<h2>Jouw foto's</h2><p style="margin:0">${n === 1 ? '1 foto is' : `${n} foto's zijn`} niet geplaatst. `
-      + `<a href="kampvuur.html#fotos">Bekijk ${n === 1 ? 'hem' : 'ze'}</a></p>`;
+      + `<a href="kampvuur.html#herinneringen">Bekijk ${n === 1 ? 'hem' : 'ze'}</a></p>`;
     $('afgewezen').hidden = false;
   }
 
-  // Hearts on your own placed stories and photos; nothing when there are none.
+  // Hearts on your own placed herinneringen; nothing when there are none.
   async function leukBlok() {
-    const [h, v, f] = await Promise.all([Data.hartjes(), Data.verhalen(), Data.fotos()]).catch(() => []);
+    const [h, her] = await Promise.all([Data.hartjes(), Data.herinneringen()]).catch(() => []);
     if (!h) return;
     const totaal = h.filter(r => r.eigen).reduce((n, r) => n + r.aantal, 0);
     if (!totaal) return;
-    const nv = v.filter(x => x.eigen && x.status === 'geplaatst').length, nf = f.filter(x => x.eigen && x.status === 'geplaatst').length;
-    const delen = [nv && `${nv} ${nv === 1 ? 'verhaal' : 'verhalen'}`, nf && `${nf} ${nf === 1 ? 'foto' : "foto's"}`].filter(Boolean);
+    const n = her.filter(x => x.eigen && x.status === 'geplaatst').length;
     const hart = `<b class="rood">♥\uFE0E ${totaal}</b>`;
-    $('leuk').innerHTML = `<h2>Jouw herinneringen</h2><p style="margin:0">Je deelde ${delen.join(' en ')}. `
-      + `${nv + nf === 1 ? (nv ? 'Het' : 'Die') + ' kreeg' : 'Samen kregen ze'} ${hart}: leuk! <a href="kampvuur.html${nv ? '#verhalen' : '#fotos'}">${nv + nf === 1 ? 'Bekijken' : 'Bekijk ze'}</a></p>`;
+    $('leuk').innerHTML = `<h2>Jouw herinneringen</h2><p style="margin:0">Je deelde ${n === 1 ? 'een herinnering' : `${n} herinneringen`}. `
+      + `${n === 1 ? 'Die kreeg' : 'Samen kregen ze'} ${hart}: leuk! <a href="kampvuur.html#herinneringen">${n === 1 ? 'Bekijken' : 'Bekijk ze'}</a></p>`;
     $('leuk').hidden = false;
   }
 </script>

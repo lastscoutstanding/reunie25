@@ -149,6 +149,8 @@ dialog.uitsnijden canvas { display: block; width: 280px; height: 280px; max-widt
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
 .seg button { font: inherit; border: 0; background: transparent; color: var(--ink); padding: 7px 14px; cursor: pointer; }
 .seg button.on { background: var(--brand); color: #fff; }
+.seg a { display: inline-flex; align-items: center; justify-content: center; color: var(--ink); text-decoration: none; padding: 7px 14px; white-space: nowrap; }
+.seg a:hover { color: var(--brand); }
 .summary { margin: 12px 0 0; font-size: 15px; }
 .summary b { color: var(--brand); }
 .scroll { overflow-x: auto; margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
@@ -258,7 +260,7 @@ footer a { color: inherit; }
    of them are visible and the page never scrolls sideways */
 @media (max-width: 600px) {
   .seg { max-width: 100%; }
-  .seg button { padding: 7px 10px; font-size: 15px; white-space: nowrap; }
+  .seg button, .seg a { padding: 7px 10px; font-size: 15px; white-space: nowrap; }
   .seg.tabs { display: grid; grid-template-columns: 1fr 1fr; width: 100%; border-radius: 14px; }
   .seg.tabs .vlag { margin-left: 4px; }
 }

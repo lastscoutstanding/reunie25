@@ -216,7 +216,7 @@ Besloten op 18 en 19 november 2026, na mockups:
 - [x] Verhuisd naar reunie.scoutingbrandevoort.nl (26 november 2026): eigen repo, DNS bij de scouting, oude links sturen door, Supabase Site URL aangepast, testrecord bij Webreus weg.
 - [x] Schema opnieuw gedraaid (Kampvuur/Kletsen: tabel `reacties` en functies), 26 november 2026; live gecontroleerd (`aantal_reacties`, `reacties_lijst` geweigerd voor bezoekers).
 - [x] Schema opnieuw gedraaid (parkeren: tabel `geparkeerd`, `parkeer`/`geef_vrij`/`geparkeerden`, aangepaste `mag_verhalen`, `publieke_deelnemers`, `aantal_deelnemers`, `aantal_erbij`, `profielfotos_stempel`), 29 november 2026. Parkeren en vrijgeven live getest door Bas (30 november 2026).
-- [ ] YouTube in Kletsen live testen (afspelen, starttijd, short, Sluiten), ook op iPhone.
+- [x] YouTube in Kletsen live getest door Bas, ook op iPhone (3 december 2026).
 - [ ] Kletsen live testen: bericht, antwoord, reactie bij verhaal en foto, melden, verwijderen, Beheer → Kletsen, geel getal in het menu.
 - [ ] Na de reünie: de scouting vragen de twee DNS-records weg te halen (zie `_docs/verhuizing.md`, afbouw).
 - [x] Schema opnieuw gedraaid (Speurtocht: acht tabellen incl. `spelbeheerders`, `speur_…`- en `spel_…`-functies, opslagregels voor `speurtocht/`, aangepaste `foto_zichtbaar`), 30 november 2026; fix voor het opslaan van cirkels gedraaid en door Bas getest (1 december 2026).

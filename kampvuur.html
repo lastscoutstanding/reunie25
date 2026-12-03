@@ -406,9 +406,8 @@
     const lang = h.tekst.length > KORT && !open.has(h.id);
     const tekst = lang ? h.tekst.slice(0, KORT - 100).replace(/\s+\S*$/, '') + '…' : h.tekst;
     const kop = kopVan(h);
-    const acties = h.eigen
-      ? `<button class="linkbtn" type="button" data-bewerk="${E(h.id)}">Aanpassen</button><button class="linkbtn" type="button" data-weg="${E(h.id)}">Verwijderen</button>`
-      : h.comite ? ''
+    const acties = h.comite ? ''      // the album of the Speurtocht: managed there
+      : h.eigen ? `<button class="linkbtn" type="button" data-bewerk="${E(h.id)}">Aanpassen</button><button class="linkbtn" type="button" data-weg="${E(h.id)}">Verwijderen</button>`
       : `<button class="linkbtn zacht" type="button" data-meld="${E(h.id)}">${h.tekst.trim() ? 'Sta jij hierin en wil je dat niet? Meld het' : 'Meld het'}</button>`;
     // Reactions: only on placed herinneringen, folded in until you open them.
     const re = h.status === 'geplaatst' && reactiesKlaar ? bij('verhaal', h.id) : null;
@@ -602,7 +601,7 @@
       + speurRegel(f) + (hart('verhaal', h) ? `<div class="lb-hart">${hart('verhaal', h)}</div>` : '') + lees;
     $('lb-nr').textContent = n > 1 ? `${lbIndex + 1} / ${n}` : '';
     const ov = Overleg.knop('foto', f.id, f.titel || h.titel || 'zonder titel');
-    $('lb-actie').innerHTML = speurKnop(h, f) + (h.eigen
+    $('lb-actie').innerHTML = speurKnop(h, f) + (h.comite && h.eigen ? '' : h.eigen
       ? `<button class="linkbtn" type="button" id="lb-bewerk">Aanpassen</button> <button class="linkbtn" type="button" id="lb-weg">Verwijderen</button>`
       : `<button class="linkbtn" type="button" id="lb-meld">Sta je hier liever niet op? Meld het</button>`) + (ov ? '<br>' + ov : '');
     $('lb-vorige').hidden = $('lb-volgende').hidden = n < 2;

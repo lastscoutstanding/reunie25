@@ -83,7 +83,7 @@
   </div>
 
   <div id="tab-overleg" hidden>
-    <p style="margin-top:0">Overleg binnen het comité, los of over een deelnemer, verhaal, foto of pagina. Alleen het comité ziet dit. Berichten worden niet gemaild. Is er iets nieuws voor jou, dan staat er een geel bolletje bij Beheer in het menu, op elke pagina.</p>
+    <p style="margin-top:0">Overleg binnen het comité, los of over een deelnemer, herinnering, foto of pagina. Alleen het comité ziet dit. Berichten worden niet gemaild. Is er iets nieuws voor jou, dan staat er een geel bolletje bij Beheer in het menu, op elke pagina.</p>
     <div class="filters" style="margin-top:0">
       <div class="seg" id="ov-filter"></div>
       <button class="btn" type="button" id="ov-nieuw" style="padding:7px 16px;font-size:15px">+ Nieuw overleg</button>
@@ -150,14 +150,12 @@
           <tr><td>Alle inschrijvingen met e-mail, CSV, adressen kopiëren</td><td class="nee">–</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
           <tr><td>Inschrijving parkeren of vrijgeven</td><td class="nee">–</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
           <tr><td>Geparkeerde inschrijving verwijderen, adres blokkeren of deblokkeren</td><td class="nee">–</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
-          <tr><td>Verhalen bij het Kampvuur lezen en delen</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td></tr>
+          <tr><td>Herinneringen bij het Kampvuur (verhalen en foto's) lezen, bekijken en delen; max. 10 foto's per herinnering, 30 per persoon</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td></tr>
           <tr><td>Kletsen: berichten en reacties plaatsen, eigen bericht verwijderen, een bericht melden</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td></tr>
           <tr><td>Kletsen: elk bericht weghalen, of na een melding weer tonen</td><td class="nee">–</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
-          <tr><td>Foto's bekijken en delen (max. 30 per persoon)</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td></tr>
           <tr><td>Profielfoto's (toen en nu) zien, eigen foto's kiezen, een foto melden</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td></tr>
           <tr><td>Profielfoto's weghalen of na een melding weer tonen</td><td class="nee">–</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
-          <tr><td>Foto's plaatsen of afwijzen (met toelichting)</td><td class="nee">–</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
-          <tr><td>Verhalen plaatsen, afwijzen, aanpassen of verwijderen</td><td class="nee">–</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
+          <tr><td>Herinneringen plaatsen, afwijzen, aanpassen of verwijderen; één foto afwijzen (met toelichting)</td><td class="nee">–</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
           <tr><td>Speurtocht: namen bij gezichten zetten, "Ik stuur de link door", een naam melden</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td></tr>
           <tr><td>Speurtocht: dossiers en cirkels, namen aanpassen, samenvoegen, beslissen</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td></tr>
           <tr><td>Speurtocht: contactgegevens en notities, koppelen aan een inschrijving</td><td class="nee">–</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
@@ -832,7 +830,7 @@
         <div class="rij2">${Overleg.status(g.status)}<span class="ond">${E(Overleg.onderwerp(g.soort, g.ref_naam))}</span>
           <span>· ${g.berichten.filter(b => !b.systeem).length} · ${tijd(g.bijgewerkt)}</span></div>
       </button>`;
-    }).join('') || `<p class="muted" style="margin:0">${alle.length || over ? (ovFilter === 'niet-af' && alle.length ? 'Alles is af.' : 'Niets in deze lijst.') : 'Nog geen overleg. Start er een met "+ Nieuw overleg", of met 💬 bij een deelnemer, verhaal, foto of pagina.'}</p>`;
+    }).join('') || `<p class="muted" style="margin:0">${alle.length || over ? (ovFilter === 'niet-af' && alle.length ? 'Alles is af.' : 'Niets in deze lijst.') : 'Nog geen overleg. Start er een met "+ Nieuw overleg", of met 💬 bij een deelnemer, herinnering, foto of pagina.'}</p>`;
     toonGesprek();
   }
 

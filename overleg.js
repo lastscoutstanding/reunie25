@@ -4,7 +4,7 @@
 const Overleg = (() => {
   const E = Reunie.esc;
   const PICTO = { vrij: '💬', deelnemer: '👤', verhaal: '📝', foto: '📷', pagina: '📄' };
-  const SOORT = { vrij: 'Vrij onderwerp', deelnemer: 'Deelnemer', verhaal: 'Verhaal', foto: 'Foto', pagina: 'Pagina' };
+  const SOORT = { vrij: 'Vrij onderwerp', deelnemer: 'Deelnemer', verhaal: 'Herinnering', foto: 'Foto', pagina: 'Pagina' };
   const hier = location.pathname.split('/').pop() || 'index.html';
   let lijst = [], comite = false;
 
@@ -20,7 +20,7 @@ const Overleg = (() => {
     return comite;
   })();
 
-  // "📝 Verhaal: De verdwenen pan"
+  // "📝 Herinnering: De verdwenen pan"
   const onderwerp = (soort, naam) => `${PICTO[soort] || '💬'} ${soort === 'vrij' ? SOORT.vrij : `${SOORT[soort]}: ${naam || '?'}`}`;
   const status = s => `<span class="st ${E(s)}">${E(s)}</span>`;
 

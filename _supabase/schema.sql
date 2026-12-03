@@ -2307,7 +2307,8 @@ begin
   if f.id is null then raise exception 'weg' using errcode = 'P0002'; end if;
   if exists (select 1 from dossiers o where o.foto = f.id) then return (select o.id from dossiers o where o.foto = f.id); end if;
   insert into dossiers (id, pad, beeld, titel, speltak, jaar, breedte, hoogte, door, foto)
-    values (i, f.pad, case when f.groot then f.pad || '-groot' end, f.titel, f.speltak, f.jaar,
+    values (i, f.pad, case when f.groot then f.pad || '-groot' end,
+            coalesce(nullif(f.titel, ''), (select v.titel from verhalen v where v.id = f.verhaal), ''), f.speltak, f.jaar,
             coalesce(f.breedte, 1600), coalesce(f.hoogte, 1067), mijn_naam(), f.id);
   update fotos set speur = 'dossier' where id = f.id;
   return i;

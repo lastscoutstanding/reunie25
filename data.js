@@ -731,7 +731,9 @@ const Data = (() => {
       const st = speurStore(), al = st.dossiers.find(o => o.foto === foto);
       if (al) return al.id;
       const id = demoId('d');
-      st.dossiers.push({ id, pad: f.pad, beeld: f.groot ? f.pad + '-groot' : null, titel: f.titel || '', speltak: f.speltak || null, jaar: f.jaar || null,
+      // No caption: the title of its herinnering.
+      const titel = f.titel || verhalenStore().find(v => v.id === f.verhaal)?.titel || '';
+      st.dossiers.push({ id, pad: f.pad, beeld: f.groot ? f.pad + '-groot' : null, titel, speltak: f.speltak || null, jaar: f.jaar || null,
         breedte: f.breedte || 1600, hoogte: f.hoogte || 1067, status: 'concept', door: (await demo.ik())?.voornaam || lees(DEMO_SESSIE, null), aangemaakt: nu(), foto });
       speurBewaar(st);
       schrijf(DEMO_FOTOS, fotosStore().map(x => x.id === foto ? { ...x, speur: 'dossier' } : x));
@@ -744,11 +746,17 @@ const Data = (() => {
       if (aan && !o.album) {
         const id = demoId('f');
         const pad = o.beeld?.startsWith(`speurtocht/${o.id}-`) ? o.beeld : o.pad;   // the latest version, like live
-        schrijf(DEMO_FOTOS, [...fotosStore(), { id, pad, groep: demoId('g'), auteur: lees(DEMO_SESSIE, null), titel: o.titel, speltak: o.speltak,
-          jaar: o.jaar >= 1990 ? o.jaar : null, toon_naam: false, status: 'geplaatst', aangemaakt: nu(), breedte: o.breedte, hoogte: o.hoogte }]);
+        // Its own placed herinnering, "gedeeld door het comité" (live: the fotos_herinnering trigger).
+        const ik = lees(DEMO_SESSIE, null), verhaal = demoId('h'), jaar = o.jaar >= 1990 ? o.jaar : null;
+        schrijf(DEMO_VERHALEN, [...verhalenStore(), { id: verhaal, auteur: ik, titel: '', tekst: '', speltak: o.speltak || null, jaar,
+          toon_naam: false, status: 'geplaatst', aangemaakt: nu(), bijgewerkt: nu() }]);
+        schrijf(DEMO_FOTOS, [...fotosStore(), { id, pad, groep: verhaal, verhaal, volgorde: 1, auteur: ik, titel: o.titel, speltak: o.speltak,
+          jaar, toon_naam: false, status: 'geplaatst', aangemaakt: nu(), breedte: o.breedte, hoogte: o.hoogte }]);
         o.album = id;
       } else if (!aan && o.album) {
+        const verhaal = fotosStore().find(f => f.id === o.album)?.verhaal;
         schrijf(DEMO_FOTOS, fotosStore().filter(f => f.id !== o.album));
+        if (verhaal && !fotosStore().some(f => f.verhaal === verhaal)) demoHerinneringWeg(verhaal);
         o.album = null;
       }
       speurBewaar(st);

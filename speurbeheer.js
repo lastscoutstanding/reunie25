@@ -31,7 +31,7 @@ const SpeurBeheer = (() => {
   }
 
   // Images replaced before 3 December 2026 have no thumbnail of their own (and the copy at
-  // Foto's needs one): make it here from the big image, once, quietly in the background.
+  // Herinneringen needs one): make it here from the big image, once, quietly in the background.
   const geprobeerd = new Set();
   async function maakMiniaturen() {
     for (const d of data.dossiers) {
@@ -147,8 +147,8 @@ const SpeurBeheer = (() => {
         <div><h3 style="margin:0">${E(dossierNaam(d))} ${d.status === 'zichtbaar' ? '<span class="pill ok">zichtbaar</span>' : '<span class="pill wacht">concept</span>'}</h3>
           <small class="muted">${E(wat(d))}${wat(d) ? ' · ' : ''}${d.foto ? 'dossier gemaakt' : 'geüpload'} ${datum(d.aangemaakt)}${d.door ? ' door ' + E(d.door) : ''}</small>
           <div class="sp-album">${d.foto
-            ? `📷 Ook bij Foto's, gedeeld door ${E(d.deler || 'iemand')}${d.foto_status && d.foto_status !== 'geplaatst' ? ' · <span style="color:var(--red)">de foto is nu niet zichtbaar (gemeld of afgewezen), het dossier dus ook niet</span>' : ''}`
-            : `<label class="check"><input type="checkbox" id="sp-album"${d.album ? ' checked' : ''}> Ook bij Foto's tonen <span class="muted">(gedeeld door het comité)</span></label>`}
+            ? `📷 Ook bij Herinneringen, gedeeld door ${E(d.deler || 'iemand')}${d.foto_status && d.foto_status !== 'geplaatst' ? ' · <span style="color:var(--red)">de foto is nu niet zichtbaar (gemeld of afgewezen), het dossier dus ook niet</span>' : ''}`
+            : `<label class="check"><input type="checkbox" id="sp-album"${d.album ? ' checked' : ''}> Ook bij Herinneringen tonen <span class="muted">(gedeeld door het comité)</span></label>`}
             · <label class="linkbtn" style="font-weight:400" title="Een scherpere versie, of een die je zelf hebt bewerkt. Dezelfde foto, dezelfde uitsnede.">Foto vervangen…<input type="file" accept="image/*" id="sp-beeld" hidden></label>${Speur.miniaturen(d).length > 1
             ? ` · <span class="muted">vervangen versie</span>${hoofd ? ' · <button class="linkbtn" type="button" id="sp-origineel" style="font-weight:400">Terug naar het origineel…</button>' : ''}` : ''}</div></div>
         <div class="acties" style="margin:0">
@@ -254,7 +254,7 @@ const SpeurBeheer = (() => {
     if (id === 'sp-c-verberg') return verbergVenster();
     if (id === 'sp-origineel') {
       if (!confirm('De oorspronkelijke foto terugzetten? Deelnemers zien dan weer het origineel, ook alle gezichten die verborgen waren'
-        + (d.album ? ', en ook bij Foto\'s' : '') + '. Cirkels en namen die bij het verbergen weggingen, komen niet terug. De vervangen versie wordt gewist.')) return;
+        + (d.album ? ', en ook bij Herinneringen' : '') + '. Cirkels en namen die bij het verbergen weggingen, komen niet terug. De vervangen versie wordt gewist.')) return;
       e.target.disabled = true;
       await bewaarNu();
       try { await Data.speurOrigineel(d.id); } catch (err) { alert('Dat lukte niet: ' + err.message); }
@@ -283,7 +283,7 @@ const SpeurBeheer = (() => {
     }
     if (id === 'sp-weg') {
       const n = editor.cirkels.filter(c => c.wie).length;
-      if (!confirm(`"${dossierNaam(d)}" verwijderen, met ${editor.cirkels.length} cirkels${n ? ` (waarvan ${n} met een naam)` : ''}? De personen zelf blijven in de lijst staan.${d.foto ? ' De foto zelf blijft bij Foto\'s.' : d.album ? ' De foto gaat ook uit het album bij Foto\'s.' : ''} Dit kan niet ongedaan worden gemaakt.`)) return;
+      if (!confirm(`"${dossierNaam(d)}" verwijderen, met ${editor.cirkels.length} cirkels${n ? ` (waarvan ${n} met een naam)` : ''}? De personen zelf blijven in de lijst staan.${d.foto ? ' De foto zelf blijft bij Herinneringen.' : d.album ? ' De foto gaat ook weg bij Herinneringen.' : ''} Dit kan niet ongedaan worden gemaakt.`)) return;
       clearTimeout(bewaarTimer); bewaarTimer = null;
       try { await Data.speurVerwijderDossier(d.id, d.beeld); } catch (err) { return alert('Dat lukte niet: ' + err.message); }
       sluitEditor(); return laad();
@@ -299,7 +299,7 @@ const SpeurBeheer = (() => {
     editor = null; await laad(); openEditor(d.id);
   });
 
-  // "Ook bij Foto's tonen" and "Foto vervangen…".
+  // "Ook bij Herinneringen tonen" and "Foto vervangen…".
   $('sp-editor').addEventListener('change', async e => {
     if (!editor) return;
     const d = editor.d;
@@ -412,8 +412,8 @@ const SpeurBeheer = (() => {
     const dlg = verbergDialoog();
     $('sv-kop').textContent = `Gezicht ${editor.sel + 1} verbergen`;
     $('sv-noot').textContent = 'Er komt een nieuwe versie van de foto. Deelnemers zien daarna alleen die versie'
-      + (d.album ? ', ook bij Foto\'s' : '') + '. '
-      + (d.foto ? `Let op: bij Foto's blijft de oorspronkelijke foto van ${d.deler || 'de deler'} staan. ` : '')
+      + (d.album ? ', ook bij Herinneringen' : '') + '. '
+      + (d.foto ? `Let op: bij Herinneringen blijft de oorspronkelijke foto van ${d.deler || 'de deler'} staan. ` : '')
       + `De cirkel gaat weg${c.wie ? `, met de naam ${naamVan(c.wie) || ''}` : ''}, zodat niemand er een naam bij kan zetten. De persoon blijft in de lijst.`;
     $('sv-fout').hidden = true; $('sv-ok').disabled = true;
     dlg.showModal();

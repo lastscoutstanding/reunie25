@@ -22,11 +22,9 @@
   </div>
 
   <div id="binnen" hidden>
-    <div class="deuren drie" id="tabs" role="tablist" aria-label="Verhalen, foto's of kletsen">
-      <button type="button" data-tab="verhalen" role="tab" aria-selected="false">
-        <span class="aantal" id="d-verhalen-n">&nbsp;</span><b>Verhalen</b><span class="voor" id="d-verhalen-voor"></span></button>
-      <button type="button" data-tab="fotos" role="tab" aria-selected="false">
-        <span class="aantal" id="d-fotos-n">&nbsp;</span><b>Foto's</b><span class="voor mini3" id="d-fotos-voor"></span></button>
+    <div class="deuren" id="tabs" role="tablist" aria-label="Herinneringen, kletsen of speurtocht">
+      <button type="button" data-tab="herinneringen" role="tab" aria-selected="false">
+        <span class="aantal" id="d-her-n">&nbsp;</span><b>Herinneringen</b><span class="voor" id="d-her-voor"></span></button>
       <button type="button" data-tab="kletsen" class="on" role="tab" aria-selected="true">
         <span class="vlag" id="d-kletsen-vlag" hidden></span>
         <span class="aantal" id="d-kletsen-n">&nbsp;</span><b>Kletsen</b><span class="voor" id="d-kletsen-voor"></span></button>
@@ -42,7 +40,7 @@
     </div>
 
     <div id="tab-kletsen">
-      <p style="margin-top:0">Schuif aan! Zeg iets tegen de club, zoek oude bekenden of reageer op een verhaal of foto.</p>
+      <p style="margin-top:0">Schuif aan! Zeg iets tegen de club, zoek oude bekenden of reageer op een herinnering.</p>
       <form class="card zeg" id="zeg" novalidate>
         <textarea id="zeg-tekst" maxlength="500" placeholder="Zeg iets tegen de club…" aria-label="Je bericht"></textarea>
         <button class="btn" type="submit" id="zeg-knop">Plaats</button>
@@ -52,88 +50,66 @@
       <p class="note ok" id="k-bedankt" hidden></p>
       <div class="filters">
         <div class="seg" id="k-filter" role="group" aria-label="Welke berichten">
-          <button type="button" class="on" data-f="alles">Alles</button><button type="button" data-f="los">Losse berichten</button><button type="button" data-f="bij">Bij verhalen en foto's</button>
+          <button type="button" class="on" data-f="alles">Alles</button><button type="button" data-f="los">Losse berichten</button><button type="button" data-f="bij">Bij herinneringen</button>
         </div>
       </div>
       <div class="stroom" id="stroom"></div>
     </div>
 
-    <div id="tab-fotos" hidden>
-      <p style="margin-top:0">Kampvuren, opkomsten, overvliegen, dat ene natte weekend… Deel je foto's van vroeger met de rest van de club.</p>
-      <p class="note ok" id="f-bedankt" hidden></p>
+    <div id="tab-herinneringen" hidden>
+      <p style="margin-top:0">Weet je nog, de RSW waar het tentdoek binnenstebuiten zat? Maar dan wel consequent bij beide patrouilles :) Deel je leukste, gekste of ontroerendste scoutingherinnering met de rest van de club: een verhaal, foto's, of allebei.</p>
+      <p class="note ok" id="bedankt" hidden></p>
       <div class="card" id="f-afgewezen" hidden></div>
 
       <div class="kop2">
         <div class="filters" style="margin:0">
-          <select id="ff-speltak" aria-label="Speltak"></select>
-          <select id="ff-jaar" aria-label="Jaar"></select>
+          <input type="search" id="zoek" placeholder="Zoek in herinneringen" aria-label="Zoek in herinneringen">
+          <select id="f-speltak" aria-label="Speltak"></select>
+          <select id="f-jaar" aria-label="Jaar"></select>
         </div>
-        <button class="btn" type="button" id="f-nieuw">+ Foto's delen</button>
+        <button class="btn" type="button" id="nieuw">+ Deel een herinnering</button>
       </div>
 
-      <form class="card" id="f-form" hidden novalidate style="margin-top:14px">
-        <h2 style="margin:0 0 10px">Foto's delen</h2>
-        <label class="drop" id="f-drop">
-          <input type="file" id="f-bestanden" accept="image/*" multiple hidden>
-          <span><b>Kies foto's</b> of sleep ze hierheen</span>
-          <span class="btn ghost" style="margin:8px auto 0">Foto's kiezen</span>
-          <small class="muted">Meerdere tegelijk mag. We maken ze kleiner, dus grote foto's van je telefoon zijn prima. <span id="f-ruimte"></span></small>
-        </label>
-        <div id="f-keuzes"></div>
-        <div class="rij" style="margin-top:8px">
-          <label><span>Speltak <span class="muted" style="font-weight:400" id="f-voor-alle">(optioneel)</span></span><select id="fu-speltak"></select></label>
-          <label><span>Jaar <span class="muted" style="font-weight:400">(optioneel)</span></span><select id="fu-jaar"></select></label>
+      <form class="card" id="form" hidden novalidate style="margin-top:14px">
+        <h2 id="form-kop" style="margin:0 0 10px">Deel een herinnering</h2>
+        <label><span>Titel <span class="muted" style="font-weight:400">(optioneel)</span></span><input id="v-titel" maxlength="80" autocomplete="off"></label>
+        <label style="margin-top:10px"><span>Je verhaal <span class="muted" style="font-weight:400">(mag leeg blijven als je foto's deelt)</span></span><textarea id="v-tekst" maxlength="3000"></textarea></label>
+        <div class="teller" id="teller">0 / 3000 tekens</div>
+        <div class="h-fotos">
+          <b>Foto's</b> <small class="muted" id="f-ruimte"></small>
+          <div id="f-keuzes"></div>
+          <label class="drop" id="f-drop">
+            <input type="file" id="f-bestanden" accept="image/*" multiple hidden>
+            <span><b>Kies foto's</b> of sleep ze hierheen</span>
+            <span class="btn ghost" style="margin:8px auto 0">Foto's kiezen</span>
+            <small class="muted">Meerdere tegelijk mag. We maken ze kleiner, dus grote foto's van je telefoon zijn prima.</small>
+          </label>
         </div>
-        <label class="check" style="margin-top:10px"><input type="checkbox" id="f-naam" checked> <span>Toon mijn naam bij deze foto's
-          <small class="muted">(uit: "gedeeld door iemand van de club"; het comité weet wel van wie ze zijn)</small></span></label>
-        <p class="note" style="margin-top:12px">Staan er anderen op? Deel alleen foto's waar zij zich prettig bij voelen. Wie erop staat, kan een foto altijd laten weghalen.</p>
-        <p class="err" id="f-fout" hidden></p>
+        <div class="rij" style="margin-top:10px">
+          <label><span>Speltak <span class="muted" style="font-weight:400">(optioneel)</span></span><select id="v-speltak"></select></label>
+          <label><span>Jaar <span class="muted" style="font-weight:400">(optioneel)</span></span><select id="v-jaar"></select></label>
+        </div>
+        <label class="check" style="margin-top:10px"><input type="checkbox" id="v-naam" checked> <span>Toon mijn naam bij deze herinnering
+          <small class="muted">(uit: "gedeeld door iemand van de club"; het comité weet wel van wie ze is)</small></span></label>
+        <p class="note" style="margin-top:12px">Noem je anderen, of staan ze op de foto's? Houd het vriendelijk en deel alleen wat zij ook prima vinden. Wie op een foto staat, kan hem altijd laten weghalen.</p>
+        <p class="muted" id="v-opnieuw" hidden style="font-size:14px;margin:0 0 8px">Pas je de titel of het verhaal aan, dan kijkt het comité er opnieuw naar. Tot dan is je herinnering even niet te zien.</p>
+        <p class="err" id="form-fout" hidden></p>
         <div id="f-voortgang" hidden style="margin-top:10px"><small class="muted" id="f-voortgang-tekst"></small><div class="balk"><div id="f-balk"></div></div></div>
         <div class="acties">
-          <button class="btn ghost" type="button" id="f-annuleer">Annuleren</button>
-          <button class="btn" type="submit" id="f-insturen" disabled>Foto's insturen</button>
+          <button class="btn ghost" type="button" id="annuleer">Annuleren</button>
+          <button class="btn" type="submit" id="insturen">Insturen</button>
         </div>
       </form>
 
       <p class="note sk-banner" id="f-speur" hidden></p>
-      <p class="summary" id="f-telling"></p>
-      <div class="fotogrid" id="f-grid"></div>
-    </div>
-
-    <div id="tab-verhalen" hidden>
-      <p style="margin-top:0">Weet je nog, de RSW waar het tentdoek binnenstebuiten zat? Maar dan wel consequent bij beide patrouilles :) Deel je leukste, gekste of ontroerendste scoutingherinnering met de rest van de club.</p>
-      <p class="note ok" id="bedankt" hidden></p>
-
-      <div class="kop2">
-        <div class="filters" style="margin:0">
-          <input type="search" id="zoek" placeholder="Zoek in verhalen" aria-label="Zoek in verhalen">
-          <select id="f-speltak" aria-label="Speltak"></select>
-          <select id="f-jaar" aria-label="Jaar"></select>
+      <div class="weergave-rij">
+        <p class="summary" id="telling"></p>
+        <div class="seg" id="weergave" role="group" aria-label="Weergave">
+          <button type="button" class="on" data-w="stroom">Herinneringen</button><button type="button" data-w="fotos">Alle foto's</button>
         </div>
-        <button class="btn" type="button" id="nieuw">+ Deel een verhaal</button>
       </div>
-
-      <form class="card" id="form" hidden novalidate style="margin-top:14px">
-        <h2 id="form-kop" style="margin:0 0 10px">Deel een verhaal</h2>
-        <label>Titel<input id="v-titel" maxlength="80" autocomplete="off" required></label>
-        <label style="margin-top:10px">Je verhaal<textarea id="v-tekst" maxlength="3000" required></textarea></label>
-        <div class="teller" id="teller">0 / 3000 tekens</div>
-        <div class="rij" style="margin-top:6px">
-          <label><span>Speltak <span class="muted" style="font-weight:400">(optioneel)</span></span><select id="v-speltak"></select></label>
-          <label><span>Jaar <span class="muted" style="font-weight:400">(optioneel)</span></span><select id="v-jaar"></select></label>
-        </div>
-        <label class="check" style="margin-top:10px"><input type="checkbox" id="v-naam" checked> <span>Toon mijn naam bij dit verhaal
-          <small class="muted">(uit: "gedeeld door iemand van de club"; het comité weet wel van wie het is)</small></span></label>
-        <p class="note" style="margin-top:12px">Noem je anderen bij naam? Houd het vriendelijk: zij lezen het ook.</p>
-        <p class="err" id="form-fout" hidden></p>
-        <div class="acties">
-          <button class="btn ghost" type="button" id="annuleer">Annuleren</button>
-          <button class="btn" type="submit" id="insturen">Verhaal insturen</button>
-        </div>
-      </form>
-
-      <p class="summary" id="telling"></p>
       <div class="verhalen" id="lijst"></div>
+      <div class="fotogrid" id="f-grid" hidden></div>
     </div>
   </div>
 </main>
@@ -175,15 +151,18 @@
 <script src="speurkampvuur.js"></script>
 <script>
   const E = Reunie.esc;
-  let verhalen = [], bewerkId = null, teMelden = null;   // teMelden: { soort: 'verhaal' | 'foto', id }
-  const open = new Set();             // ids of long stories that are unfolded
-  const reOpen = new Set();           // ids of stories with their reactions unfolded
-  const KORT = 450;                   // longer stories get "Lees verder"
+  // A herinnering: title and text (both may be empty) with 0 to 10 photos; see herinneringen() in data.js.
+  let herinneringen = [], bewerkId = null, teMelden = null;   // teMelden: { soort: 'verhaal' | 'foto' | 'reactie', id }
+  const open = new Set();             // ids of long texts that are unfolded
+  const reOpen = new Set();           // ids of herinneringen with their reactions unfolded
+  const KORT = 450;                   // longer texts get "Lees verder"
+  let comite = false;
+  if (Data.ingelogd()) Data.beheerder().then(ja => { comite = ja; }).catch(() => {});
 
   // ---- hearts --------------------------------------------------------------------
-  // One per participant per placed story or photo; you see the count, never who.
-  const HART = new Map();             // 'verhaal:<id>' / 'foto:<id>' -> { aantal, van_mij }
-  const VOL = '♥\uFE0E', LEEG = '♡'; // \uFE0E: text glyph, so the colour follows the CSS
+  // One per participant per placed herinnering; you see the count, never who.
+  const HART = new Map();             // 'verhaal:<id>' -> { aantal, van_mij }
+  const VOL = '♥︎', LEEG = '♡'; // ︎: text glyph, so the colour follows the CSS
   async function laadHartjes() {
     const rijen = await Data.hartjes().catch(() => null);
     if (!rijen) return;
@@ -196,10 +175,6 @@
     const { aantal = 0, van_mij = false } = HART.get(soort + ':' + x.id) || {};
     if (x.eigen) return aantal ? `<span class="hart eigen"><span class="i">${VOL}</span>${leuk(aantal)}</span>` : '';
     return `<button class="hart${van_mij ? ' aan' : ''}" type="button" data-hart="${soort}" data-ref="${E(x.id)}" aria-pressed="${van_mij}" title="Vind ik leuk" aria-label="Vind ik leuk${aantal ? ` (${aantal})` : ''}"><span class="i">${van_mij ? VOL : LEEG}</span><span class="n">${aantal || ''}</span></button>`;
-  }
-  function hartje(f) {      // small badge on a photo tile
-    const h = f.status === 'geplaatst' && HART.get('foto:' + f.id);
-    return h && h.aantal ? `<span class="hartje${h.van_mij ? ' aan' : ''}" aria-label="${leuk(h.aantal)}">${VOL} ${h.aantal}</span>` : '';
   }
   // Optimistic: the heart changes at once, the stored count follows.
   document.addEventListener('click', async e => {
@@ -220,10 +195,10 @@
     try { zet({ aantal: await Data.zetHartje(soort, ref, aan), van_mij: aan }); }
     catch { zet(was); }
     b.disabled = false;
-    if (soort === 'foto' && fotos) toonFotos();     // badge on the tile
+    if ($('lb').open) toon();       // the same heart under the card, behind the big view
   });
 
-  // ---- Kampvuur messages: shared by Kletsen, the stories and the big photo view ----
+  // ---- Kampvuur messages: shared by Kletsen, the herinneringen and the big photo view ----
   // reacties: all visible messages, oldest first (see data.js). Bubbles look the same everywhere.
   let reacties = [], reactiesKlaar = false;
   const GEZIEN = 'reunie25.kampvuur.gezien';           // last time Kletsen was opened, in this browser
@@ -243,8 +218,10 @@
     if (dagen < 7) return d.toLocaleDateString('nl-NL', { weekday: 'short' }) + ' ' + tijd;
     return d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: d.getFullYear() === nu.getFullYear() ? undefined : 'numeric' });
   }
+  // A herinnering with photos and no text: its author "shared" rather than "wrote" it.
+  const alleenFotos = r => { const h = herinneringen.find(x => x.id === r.ref); return !!h && !h.tekst.trim() && h.fotos.length > 0; };
   // Name as shown on "Wie doen er mee?"; the author of an item shared without a name stays anonymous.
-  const wieR = r => Reunie.naam(r) || (r.schrijver ? (r.soort === 'foto' ? 'wie de foto deelde' : 'de schrijver') : 'iemand van de club');
+  const wieR = r => Reunie.naam(r) || (r.schrijver ? (alleenFotos(r) ? 'wie de foto\'s deelde' : 'de schrijver') : 'iemand van de club');
   const GEZICHTEN = {};                                 // profile photo path -> signed URL
   const KLEUR = ['#2c4696', '#c0632b', '#3a8a5b', '#7a4fb0', '#b03a5b', '#3a7ab0', '#8a6d1f', '#4a7d74'];
   function rondje(r, klein) {
@@ -332,12 +309,12 @@
     : `<button class="linkbtn zacht" type="button" data-r-meld="${E(r.id)}">Meld het</button>`
       + (comite ? `<button class="linkbtn zacht" type="button" data-r-weg="${E(r.id)}" data-comite="1">Weghalen</button>` : '');
   function bubbel(r) {
-    const label = r.schrijver && Reunie.naam(r) ? ` <span class="pill">${r.soort === 'foto' ? 'deelde de foto' : 'schrijver'}</span>` : '';
+    const label = r.schrijver && Reunie.naam(r) ? ` <span class="pill">${alleenFotos(r) ? 'deelde de foto\'s' : 'schrijver'}</span>` : '';
     return `<div class="re${r.eigen ? ' zelf' : ''}${isNieuweR(r) ? ' nieuw' : ''}" id="r-${E(r.id)}">${rondje(r, true)}<div>
         <div class="bubbel"><b>${E(r.eigen ? Reunie.naam(r) || 'jij' : wieR(r))}</b>${label}<span class="wanneer">${wanneer(r.aangemaakt)}</span><br>${tekstHtml(r.tekst)}</div>
         <div class="mini">${rActies(r)}</div></div></div>`;
   }
-  // Small form to react: data-doel = 'verhaal:<id>', 'foto:<id>' or 'ouder:<id>'.
+  // Small form to react: data-doel = 'verhaal:<id>' (a herinnering) or 'ouder:<id>'.
   const reageerVeld = (doel, tekst = 'Schrijf een reactie…', hidden = false) =>
     `<form class="antw" data-doel="${E(doel)}" novalidate${hidden ? ' hidden' : ''}><input maxlength="500" placeholder="${E(tekst)}" aria-label="${E(tekst)}" autocomplete="off"><button class="btn" type="submit">Plaats</button></form>`;
   const reactiesWoord = n => n === 1 ? '1 reactie' : `${n} reacties`;
@@ -348,7 +325,7 @@
     await laadGezichten();
   }
 
-  // Place a message from any form (Kletsen, an answer, under a story or a photo).
+  // Place a message from any form (Kletsen, an answer, under a herinnering or beside its photos).
   async function plaats(tekst, doel) {
     const [soort, id] = doel ? doel.split(':') : [];
     await Data.plaatsReactie(tekst, soort ? { [soort]: id } : {});
@@ -379,64 +356,161 @@
   // After a change: every place that shows messages.
   function toonAlles() {
     toonKletsen();
-    if (verhalen.length) toon();
-    if ($('lb').open && zichtbaar[lbIndex]) toonLbReacties(zichtbaar[lbIndex]);
+    if (herinneringen.length) toon();
+    if ($('lb').open && lbH) toonLbReacties(lbH);
   }
 
-  // ---- list ------------------------------------------------------------------
+  // ---- herinneringen -------------------------------------------------------------
 
+  const MAX = 30, MAX_PER = 10;       // photos per person, per herinnering
+  let urls = {}, weergave = 'stroom', afgewezen = [];
+  // Speurtocht: dossiers per photo (photo id -> dossier).
+  let speur = null, perFoto = new Map();
   // Blank line = new paragraph, single line break kept.
   const alineas = t => t.split(/\n\s*\n/).map(p => `<p>${E(p.trim()).replace(/\n/g, '<br>')}</p>`).join('');
-  const door = v => v.eigen ? 'jou' : (Reunie.naam(v) || 'iemand van de club');
+  const door = h => h.comite ? 'het comité' : h.eigen ? 'jou' : (Reunie.naam(h) || 'iemand van de club');
   const LABEL = {
     nieuw: '<span class="pill wacht">wordt binnenkort geplaatst</span>',
     afgewezen: '<span class="pill">niet geplaatst</span>',
     gemeld: '<span class="pill">tijdelijk verborgen</span>',
   };
+  const fotoLabel = { nieuw: 'binnenkort', gemeld: 'tijdelijk verborgen' };
+  // The file of a photo. Every view asks here, so a later edited version (a face hidden) can take over everywhere.
+  const bestand = (f, maat) => f.pad + (maat === 'klein' ? '-klein.jpg' : '.jpg');
+  const src = (f, maat) => E(urls[bestand(f, maat)] || urls[bestand(f, 'klein')] || '');
+  // The big file in the collage: a single photo, and the wide one of three.
+  const grootInCollage = (h, i) => h.fotos.length === 1 || (h.fotos.length === 3 && i === 0);
+  // Heading of a card: the title, or the caption of its only photo.
+  const kopVan = h => h.titel || (h.fotos.length === 1 ? h.fotos[0].titel : '');
+  // A label on a photo of your own that waits on its own (added later, or reported).
+  const eigenLabel = (h, f) => h.eigen && h.status === 'geplaatst' && fotoLabel[f.status] || '';
+  const chipsVan = h => [h.speltak, h.jaar].filter(Boolean).map(c => `<span class="chip">${E(c)}</span>`).join('');
 
-  function kaart(v) {
-    const lang = v.tekst.length > KORT && !open.has(v.id);
-    const tekst = lang ? v.tekst.slice(0, KORT - 100).replace(/\s+\S*$/, '') + '…' : v.tekst;
-    const chips = [v.speltak, v.jaar].filter(Boolean).map(c => `<span class="chip">${E(c)}</span>`).join('');
-    const acties = v.eigen
-      ? `<button class="linkbtn" type="button" data-bewerk="${E(v.id)}">Aanpassen</button><button class="linkbtn" type="button" data-weg="${E(v.id)}">Verwijderen</button>`
-      : `<button class="linkbtn zacht" type="button" data-meld="${E(v.id)}">Sta jij hierin en wil je dat niet? Meld het</button>`;
-    // Reactions: only on placed stories, folded in until you open them.
-    const re = v.status === 'geplaatst' && reactiesKlaar ? bij('verhaal', v.id) : null;
-    const reKnop = re ? `<button class="hart re-knop${reOpen.has(v.id) ? ' aan' : ''}" type="button" data-reacties="${E(v.id)}" aria-expanded="${reOpen.has(v.id)}">💬 ${re.length ? reactiesWoord(re.length) : 'Reageer'}</button>` : '';
-    const rePaneel = re && reOpen.has(v.id) ? `<div class="draad onder">${re.map(bubbel).join('')}${reageerVeld('verhaal:' + v.id)}</div>` : '';
-    return `<article class="verhaal${v.eigen ? ' eigen' : ''}" id="verhaal-${E(v.id)}">
-      <h3>${E(v.titel)}</h3>
-      <div class="meta">${chips} gedeeld door ${E(door(v))}${v.eigen && LABEL[v.status] ? ' · ' + LABEL[v.status] : ''}</div>
-      ${v.eigen && v.status === 'afgewezen' ? `<p class="note">${v.toelichting ? `Opmerking: ${E(v.toelichting)}<br>` : ''}Pas je verhaal aan om het opnieuw in te sturen.</p>` : ''}
-      ${alineas(tekst)}
-      <div class="voet">${hart('verhaal', v)}${reKnop}${v.tekst.length > KORT ? `<button class="linkbtn" type="button" data-open="${E(v.id)}">${lang ? 'Lees verder' : 'Minder'}</button>` : ''}${acties}${Overleg.knop('verhaal', v.id, v.titel)}</div>
+  // Collage: 1 photo full width, 2 side by side, 3 = one wide and two small, 4 or more = grid with "+N".
+  function collage(h) {
+    const n = h.fotos.length;
+    if (!n) return '';
+    return `<div class="collage n${Math.min(n, 4)}">` + h.fotos.slice(0, 4).map((f, i) => {
+      const maat = f.breedte && f.hoogte && n === 1 ? ` width="${f.breedte}" height="${f.hoogte}"` : '';
+      const label = eigenLabel(h, f);
+      return `<button type="button" class="c-foto" data-h="${E(h.id)}" data-f="${E(f.id)}" aria-label="${E(f.titel || 'Foto')}, groot bekijken">
+          <img src="${src(f, grootInCollage(h, i) ? 'groot' : 'klein')}" alt="${E(f.titel)}" loading="lazy"${maat}>
+          ${label ? `<span class="label pill wacht">${label}</span>` : ''}
+          ${perFoto.has(f.id) ? '<span class="lup" title="Ook in de Speurtocht">🔍</span>' : ''}
+          ${i === 3 && n > 4 ? `<span class="meer">+${n - 3}</span>` : ''}
+        </button>`;
+    }).join('') + '</div>';
+  }
+
+  function kaart(h) {
+    const lang = h.tekst.length > KORT && !open.has(h.id);
+    const tekst = lang ? h.tekst.slice(0, KORT - 100).replace(/\s+\S*$/, '') + '…' : h.tekst;
+    const kop = kopVan(h);
+    const acties = h.eigen
+      ? `<button class="linkbtn" type="button" data-bewerk="${E(h.id)}">Aanpassen</button><button class="linkbtn" type="button" data-weg="${E(h.id)}">Verwijderen</button>`
+      : h.comite ? ''
+      : `<button class="linkbtn zacht" type="button" data-meld="${E(h.id)}">${h.tekst.trim() ? 'Sta jij hierin en wil je dat niet? Meld het' : 'Meld het'}</button>`;
+    // Reactions: only on placed herinneringen, folded in until you open them.
+    const re = h.status === 'geplaatst' && reactiesKlaar ? bij('verhaal', h.id) : null;
+    const reKnop = re ? `<button class="hart re-knop${reOpen.has(h.id) ? ' aan' : ''}" type="button" data-reacties="${E(h.id)}" aria-expanded="${reOpen.has(h.id)}">💬 ${re.length ? reactiesWoord(re.length) : 'Reageer'}</button>` : '';
+    const rePaneel = re && reOpen.has(h.id) ? `<div class="draad onder">${re.map(bubbel).join('')}${reageerVeld('verhaal:' + h.id)}</div>` : '';
+    return `<article class="verhaal herinnering${h.eigen ? ' eigen' : ''}" id="verhaal-${E(h.id)}">
+      ${kop ? `<h3>${E(kop)}</h3>` : ''}
+      <div class="meta">${chipsVan(h)} gedeeld door ${E(door(h))}${h.eigen && LABEL[h.status] ? ' · ' + LABEL[h.status] : ''}</div>
+      ${h.eigen && h.status === 'afgewezen' ? `<p class="note">${h.toelichting ? `Opmerking: ${E(h.toelichting)}<br>` : ''}Pas je herinnering aan om haar opnieuw in te sturen.</p>` : ''}
+      ${collage(h)}
+      ${h.tekst ? alineas(tekst) : ''}
+      <div class="voet">${hart('verhaal', h)}${reKnop}${h.tekst.length > KORT ? `<button class="linkbtn" type="button" data-open="${E(h.id)}">${lang ? 'Lees verder' : 'Minder'}</button>` : ''}${acties}${Overleg.knop('verhaal', h.id, kop || 'Herinnering zonder titel')}</div>
       ${rePaneel}
     </article>`;
   }
 
-  function toon() {
+  // Search and filters apply to both views.
+  function gefilterd() {
     const q = $('zoek').value.trim().toLowerCase(), t = $('f-speltak').value, j = +$('f-jaar').value;
-    const rijen = verhalen.filter(v => (!q || `${v.titel} ${v.tekst} ${door(v)}`.toLowerCase().includes(q))
-      && (!t || v.speltak === t) && (!j || v.jaar === j));
-    const geplaatst = verhalen.filter(v => v.status === 'geplaatst').length;
-    deurVerhalen();
-    $('telling').innerHTML = q || t || j ? `<b>${rijen.length}</b> van de ${verhalen.length} verhalen`
-      : geplaatst ? `Al <b>${geplaatst}</b> ${geplaatst === 1 ? 'verhaal' : 'verhalen'} gedeeld!` : '';
-    $('lijst').innerHTML = rijen.map(kaart).join('')
-      || (verhalen.length ? '<p class="muted">Geen verhalen gevonden.</p>'
-                          : '<div class="card lege"><p style="margin:0"><b>Nog geen verhalen.</b> Deel jij de eerste?</p></div>');
+    return herinneringen.filter(h => (!q || `${h.titel} ${h.tekst} ${door(h)} ${h.fotos.map(f => f.titel).join(' ')}`.toLowerCase().includes(q))
+      && (!t || h.speltak === t) && (!j || h.jaar === j));
+  }
+  const filterAan = () => !!($('zoek').value.trim() || $('f-speltak').value || $('f-jaar').value);
+
+  function toon() {
+    deurHerinneringen();
+    const rijen = gefilterd(), filter = filterAan();
+    const geplaatst = herinneringen.filter(h => h.status === 'geplaatst');
+    const nDossiers = speur?.dossiers.length || 0;
+    $('f-speur').hidden = !nDossiers || weergave !== 'fotos';
+    $('f-speur').innerHTML = nDossiers ? `🔍 Ook ${nDossiers === 1 ? 'een groepsfoto' : `${nDossiers} groepsfoto's`} in de Speurtocht. Herken jij iemand? <a href="#speurtocht" data-naar-speur="">Help zoeken →</a>` : '';
+    $('lijst').hidden = weergave === 'fotos'; $('f-grid').hidden = weergave !== 'fotos';
+    const leeg = '<div class="card lege" style="grid-column:1/-1"><p style="margin:0"><b>Nog geen herinneringen.</b> Deel jij de eerste?</p></div>';
+    if (weergave === 'fotos') {
+      const tegels = rijen.flatMap(h => h.fotos.map(f => ({ h, f })));
+      const n = geplaatst.reduce((a, h) => a + h.fotos.filter(f => f.status === 'geplaatst').length, 0);
+      $('telling').innerHTML = filter ? `<b>${tegels.length}</b> ${tegels.length === 1 ? 'foto' : "foto's"} gevonden`
+        : n ? `Al <b>${n}</b> ${n === 1 ? 'foto' : "foto's"} gedeeld!` : '';
+      $('f-grid').innerHTML = tegels.map(({ h, f }) => {
+        const label = eigenLabel(h, f) || (h.eigen && LABEL[h.status] ? fotoLabel[h.status] || 'niet geplaatst' : '');
+        return `<button type="button" class="tegel${h.eigen ? ' eigen' : ''}" data-h="${E(h.id)}" data-f="${E(f.id)}">
+          ${label ? `<span class="label pill wacht">${label}</span>` : ''}
+          ${perFoto.has(f.id) ? '<span class="lup" title="Ook in de Speurtocht">🔍</span>' : ''}
+          <img src="${src(f, 'klein')}" alt="${E(f.titel)}" loading="lazy">
+          <span class="onder"><b>${E(f.titel || kopVan(h)) || '&nbsp;'}</b><span>${E([h.speltak, h.jaar, h.eigen ? 'door jou' : ''].filter(Boolean).join(' · '))}</span></span>
+        </button>`;
+      }).join('') || (herinneringen.some(h => h.fotos.length) ? '<p class="muted">Geen foto\'s gevonden.</p>' : leeg);
+    } else {
+      $('telling').innerHTML = filter ? `<b>${rijen.length}</b> van de ${herinneringen.length} herinneringen`
+        : geplaatst.length ? `Al <b>${geplaatst.length}</b> ${geplaatst.length === 1 ? 'herinnering' : 'herinneringen'} gedeeld!` : '';
+      $('lijst').innerHTML = rijen.map(kaart).join('') || (herinneringen.length ? '<p class="muted">Geen herinneringen gevonden.</p>' : leeg);
+    }
+  }
+
+  // The tile at the top: count plus a taste (the first photo of the newest three with photos).
+  function deurHerinneringen() {
+    const g = herinneringen.filter(h => h.status === 'geplaatst');
+    $('d-her-n').textContent = g.length;
+    const fotos = g.map(h => h.fotos.find(f => f.status === 'geplaatst')).filter(Boolean).slice(0, 3);
+    const v = $('d-her-voor');
+    v.className = fotos.length ? 'voor mini3' : 'voor';
+    v.innerHTML = fotos.length ? fotos.map(f => `<img src="${src(f, 'klein')}" alt="">`).join('')
+      : g.length ? E('Nieuwste: ' + (kopVan(g[0]) || g[0].tekst.slice(0, 60))) : 'Deel jij de eerste?';
   }
 
   async function laad() {
-    [verhalen] = await Promise.all([Data.verhalen(), laadHartjes()]);
+    [herinneringen, afgewezen, speur] = await Promise.all([Data.herinneringen(), Data.afgewezenFotos().catch(() => []),
+      Data.speurtocht().catch(() => null), laadHartjes()]);
+    perFoto = new Map((speur?.dossiers || []).filter(d => d.foto).map(d => [d.foto, d]));
+    const nodig = [];
+    for (const h of herinneringen) h.fotos.forEach((f, i) => {
+      nodig.push(bestand(f, 'klein'));
+      if (grootInCollage(h, i)) nodig.push(bestand(f, 'groot'));
+    });
+    for (const f of afgewezen) nodig.push(bestand(f, 'klein'));
+    const ontbreekt = [...new Set(nodig)].filter(p => !urls[p]);
+    if (ontbreekt.length) Object.assign(urls, await Data.fotoUrls(ontbreekt).catch(() => ({})));
     toon();
+    toonAfgewezen();
   }
 
   ['zoek', 'f-speltak', 'f-jaar'].forEach(id => $(id).addEventListener('input', toon));
-  Overleg.klaar.then(ja => { if (ja && verhalen.length) toon(); });
+  Overleg.klaar.then(ja => { if (ja && herinneringen.length) toon(); });
 
+  function zetWeergave(w) {
+    weergave = w;
+    $('weergave').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.w === w));
+    toon();
+  }
+  $('weergave').addEventListener('click', e => { const b = e.target.closest('button[data-w]'); if (b) zetWeergave(b.dataset.w); });
+
+  // A photo in the collage or the grid: the big view of its herinnering, at that photo.
+  const fotoKlik = e => {
+    const b = e.target.closest('button[data-f]');
+    if (!b) return false;
+    const h = herinneringen.find(x => x.id === b.dataset.h);
+    if (h) toonGroot(h, h.fotos.findIndex(f => f.id === b.dataset.f));
+    return true;
+  };
+  $('f-grid').addEventListener('click', fotoKlik);
   $('lijst').addEventListener('click', async e => {
+    if (fotoKlik(e)) return;
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.open) { open.has(b.dataset.open) ? open.delete(b.dataset.open) : open.add(b.dataset.open); toon(); }
@@ -446,22 +520,43 @@
       toon();
       if (aan) document.querySelector(`#verhaal-${CSS.escape(id)} .antw input`)?.focus({ preventScroll: true });
     }
-    else if (b.dataset.bewerk) formulier(verhalen.find(v => v.id === b.dataset.bewerk));
+    else if (b.dataset.bewerk) formulier(herinneringen.find(h => h.id === b.dataset.bewerk));
     else if (b.dataset.weg) {
-      if (!confirm('Dit verhaal verwijderen? Dat kan niet ongedaan worden gemaakt.')) return;
+      const h = herinneringen.find(x => x.id === b.dataset.weg);
+      const n = h?.fotos.length || 0, inSpeur = h?.fotos.some(f => perFoto.has(f.id));
+      if (!confirm(`Deze herinnering verwijderen?${n ? ` ${n === 1 ? 'De foto gaat' : `De ${n} foto's gaan`} mee${inSpeur ? ', ook uit de Speurtocht' : ''}.` : ''} Dat kan niet ongedaan worden gemaakt.`)) return;
       b.disabled = true;
-      try { await Data.verwijderVerhaal(b.dataset.weg); $('bedankt').hidden = true; await laad(); }
+      try { await Data.verwijderHerinnering(b.dataset.weg); $('bedankt').hidden = true; await laad(); }
       catch (err) { alert('Verwijderen lukte niet: ' + err.message); b.disabled = false; }
     } else if (b.dataset.meld) meld('verhaal', b.dataset.meld);
   });
 
-  // Report a story or a photo: hidden at once, the comité gets it.
+  // Your own rejected photos: thumbnail plus the comité's note, until you click them away.
+  function toonAfgewezen() {
+    const af = afgewezen;
+    $('f-afgewezen').hidden = !af.length;
+    $('f-afgewezen').innerHTML = af.length ? `<h2 style="margin:0 0 10px">Niet geplaatst</h2>` + af.map(f => `<div class="afgewezen" data-id="${E(f.id)}">
+        <img src="${src(f, 'klein')}" alt="${E(f.titel)}">
+        <div><b>${f.titel ? E(f.titel) : '<span class="muted" style="font-weight:400">(geen onderschrift)</span>'}</b><br>
+          ${f.toelichting ? `<span class="muted">Het comité schreef:</span> “${E(f.toelichting)}”` : '<span class="muted">Deze foto heeft het comité niet geplaatst.</span>'}
+          <div class="acties" style="margin-top:6px"><button class="btn ghost" type="button" data-weg="${E(f.id)}">Oké, weghalen</button></div></div>
+      </div>`).join('') : '';
+  }
+  $('f-afgewezen').addEventListener('click', async e => {
+    const b = e.target.closest('button[data-weg]');
+    if (!b) return;
+    b.disabled = true;
+    try { await Data.verwijderFoto(b.dataset.weg); await laad(); }
+    catch (err) { alert('Weghalen lukte niet: ' + err.message); b.disabled = false; }
+  });
+
+  // Report a whole herinnering, one photo, or a message: hidden at once, the comité gets it.
   function meld(soort, id) {
     teMelden = { soort, id };
-    $('meld-kop').textContent = { foto: 'Foto melden', verhaal: 'Verhaal melden', reactie: 'Bericht melden' }[soort];
+    $('meld-kop').textContent = { foto: 'Foto melden', verhaal: 'Herinnering melden', reactie: 'Bericht melden' }[soort];
     $('meld-tekst').textContent = {
-      foto: 'Sta je op deze foto en wil je dat liever niet, of klopt er iets niet? Na het melden is de foto meteen niet meer te zien.',
-      verhaal: 'Sta je in dit verhaal en wil je dat liever niet, of klopt er iets niet? Na het melden is het verhaal meteen niet meer te zien.',
+      foto: 'Sta je op deze foto en wil je dat liever niet, of klopt er iets niet? Na het melden is de foto meteen niet meer te zien. De rest van de herinnering blijft staan.',
+      verhaal: 'Sta je in deze herinnering en wil je dat liever niet, of klopt er iets niet? Na het melden is de hele herinnering meteen niet meer te zien. Gaat het om één foto? Meld dan alleen die, in de grote weergave.',
       reactie: 'Vind je dit bericht niet oké? Na het melden is het meteen niet meer te zien.',
     }[soort] + ' Het reüniecomité kijkt ernaar en neemt zo nodig contact met je op.';
     $('meld-noot').hidden = soort !== 'foto';
@@ -475,163 +570,48 @@
     $('meld-ok').disabled = true;
     const { soort, id } = teMelden, reden = $('meld-reden').value;
     try {
-      let doel;
-      if (soort === 'foto') { await Data.meldFoto(id, reden); $('lb').close(); await laadFotos(); doel = $('f-bedankt'); }
-      else if (soort === 'verhaal') { await Data.meldVerhaal(id, reden); await laad(); doel = $('bedankt'); }
+      let doel = $('bedankt');
+      if (soort === 'foto') { await Data.meldFoto(id, reden); $('lb').close(); await laad(); }
+      else if (soort === 'verhaal') { await Data.meldVerhaal(id, reden); await laad(); }
       else {
         await Data.meldReactie(id, reden); await laadReacties(); toonAlles();
         doel = $('tab-kletsen').hidden ? null : $('k-bedankt');
       }
       $('meld').close();
-      const wat = { foto: 'De foto', verhaal: 'Het verhaal', reactie: 'Het bericht' }[soort];
+      const wat = { foto: 'De foto', verhaal: 'De herinnering', reactie: 'Het bericht' }[soort];
       if (doel) { doel.textContent = `Dank je wel voor je melding. ${wat} is niet meer te zien.`; doel.hidden = false; }
     } catch (err) { $('meld-fout').textContent = err.message; $('meld-fout').hidden = false; }
     $('meld-ok').disabled = false;
   });
 
-  // ---- form --------------------------------------------------------------------
-
-  function formulier(v) {
-    bewerkId = v?.id || null;
-    $('form-kop').textContent = v ? 'Verhaal aanpassen' : 'Deel een verhaal';
-    $('insturen').textContent = v ? 'Opslaan' : 'Verhaal insturen';
-    $('v-titel').value = v?.titel || ''; $('v-tekst').value = v?.tekst || '';
-    $('v-speltak').value = v?.speltak || ''; $('v-jaar').value = v?.jaar || '';
-    $('v-naam').checked = v ? v.toon_naam !== false : true;
-    $('form-fout').hidden = true; $('bedankt').hidden = true;
-    teller();
-    $('form').hidden = false; $('nieuw').hidden = true;
-    $('form').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    $('v-titel').focus({ preventScroll: true });
-  }
-  const sluit = () => { $('form').hidden = true; $('nieuw').hidden = false; bewerkId = null; };
-  const teller = () => { $('teller').textContent = `${$('v-tekst').value.length} / 3000 tekens`; };
-
-  $('nieuw').addEventListener('click', () => formulier(null));
-  $('annuleer').addEventListener('click', sluit);
-  $('v-tekst').addEventListener('input', teller);
-
-  $('form').addEventListener('submit', async e => {
-    e.preventDefault();
-    const v = { id: bewerkId, titel: $('v-titel').value.trim(), tekst: $('v-tekst').value.trim(),
-      speltak: $('v-speltak').value || null, jaar: +$('v-jaar').value || null, toon_naam: $('v-naam').checked };
-    const f = !v.titel ? 'Geef je verhaal een titel.' : !v.tekst ? 'Je verhaal is nog leeg.' : '';
-    $('form-fout').textContent = f; $('form-fout').hidden = !f;
-    if (f) return;
-    $('insturen').disabled = true;
-    try {
-      await Data.bewaarVerhaal(v);
-      const was = bewerkId;
-      sluit();
-      await laad();
-      $('bedankt').textContent = was ? 'Je aanpassing is opgeslagen. Je verhaal verschijnt zo snel mogelijk weer bij het kampvuur.'
-                                     : 'Bedankt voor je verhaal! Het verschijnt zo snel mogelijk bij het kampvuur. Jij ziet het hier nu al staan.';
-      $('bedankt').hidden = false;
-      $('bedankt').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    } catch (err) { $('form-fout').textContent = err.message; $('form-fout').hidden = false; }
-    $('insturen').disabled = false;
-  });
-
-  // ---- photos ------------------------------------------------------------------
-
-  const MAX = 30;
-  let fotos = null, zichtbaar = [], urls = {}, lbIndex = 0, keuzes = [];
-  // Speurtocht: dossiers per photo (photo id -> dossier), and what you proposed (photo id -> 'voorgesteld' | 'nee').
-  let speur = null, perFoto = new Map(), mijnVoorstellen = {};
-  let comite = false;      // comité members may change the details of any photo
-  if (Data.ingelogd()) Data.beheerder().then(ja => { comite = ja; }).catch(() => {});
-  const fotoLabel = { nieuw: 'binnenkort', gemeld: 'tijdelijk verborgen' };
-
-  // ---- the two "doors" at the top: count plus a taste of what's behind ----
-  function deurVerhalen() {
-    const g = verhalen.filter(v => v.status === 'geplaatst');
-    const nieuwste = g.reduce((a, v) => !a || v.aangemaakt > a.aangemaakt ? v : a, null);
-    $('d-verhalen-n').textContent = g.length;
-    $('d-verhalen-voor').textContent = nieuwste ? 'Nieuwste: ' + nieuwste.titel : 'Schrijf jij het eerste?';
-  }
-  function deurFotos() {
-    const g = fotos.filter(f => f.status === 'geplaatst');     // newest first
-    $('d-fotos-n').textContent = g.length;
-    $('d-fotos-voor').innerHTML = g.length
-      ? g.slice(0, 3).map(f => `<img src="${E(urls[f.pad + '-klein.jpg'] || '')}" alt="">`).join('')
-      : 'Deel jij de eerste?';
-  }
-
-  function toonFotos() {
-    deurFotos();
-    const t = $('ff-speltak').value, j = +$('ff-jaar').value;
-    zichtbaar = fotos.filter(f => (!t || f.speltak === t) && (!j || f.jaar === j));
-    const geplaatst = fotos.filter(f => f.status === 'geplaatst').length;
-    $('f-telling').innerHTML = t || j ? `<b>${zichtbaar.length}</b> van de ${fotos.length} foto's`
-      : geplaatst ? `Al <b>${geplaatst}</b> ${geplaatst === 1 ? 'foto' : "foto's"} gedeeld!` : '';
-    const nDossiers = speur?.dossiers.length || 0;
-    $('f-speur').hidden = !nDossiers;
-    $('f-speur').innerHTML = nDossiers ? `🔍 Ook ${nDossiers === 1 ? 'een groepsfoto' : `${nDossiers} groepsfoto's`} in de Speurtocht. Herken jij iemand? <a href="#speurtocht" data-naar-speur="">Help zoeken →</a>` : '';
-    $('f-grid').innerHTML = zichtbaar.map((f, i) => `<button type="button" class="tegel${f.eigen ? ' eigen' : ''}" data-i="${i}">
-        ${f.eigen && fotoLabel[f.status] ? `<span class="label pill wacht">${fotoLabel[f.status]}</span>` : ''}
-        ${perFoto.has(f.id) ? '<span class="lup" title="Ook in de Speurtocht">🔍</span>' : ''}
-        <img src="${E(urls[f.pad + '-klein.jpg'] || '')}" alt="${E(f.titel)}" loading="lazy">${hartje(f)}
-        <span class="onder"><b>${E(f.titel) || '&nbsp;'}</b><span>${E([f.speltak, f.jaar, f.eigen ? 'door jou' : ''].filter(Boolean).join(' · '))}</span></span>
-      </button>`).join('')
-      || (fotos.length ? '<p class="muted">Geen foto\'s gevonden.</p>'
-                       : '<div class="card lege" style="grid-column:1/-1"><p style="margin:0"><b>Nog geen foto\'s.</b> Deel jij de eerste?</p></div>');
-  }
-
-  async function laadFotos() {
-    let af = [];
-    try {
-      [fotos, af, speur, mijnVoorstellen] = await Promise.all([Data.fotos(), Data.afgewezenFotos().catch(() => []),
-        Data.speurtocht().catch(() => null), Data.mijnFotoVoorstellen().catch(() => ({})), laadHartjes()]);
-      perFoto = new Map((speur?.dossiers || []).filter(d => d.foto).map(d => [d.foto, d]));
-      Object.assign(urls, await Data.fotoUrls([...fotos, ...af].map(f => f.pad + '-klein.jpg')));
-    } catch (err) { $('f-telling').textContent = err.message; return; }
-    toonFotos();
-    toonAfgewezen(af);
-    toonKletsen();
-  }
-
-  // Your own rejected photos: thumbnail plus the comité's note, until you click them away.
-  function toonAfgewezen(af) {
-    $('f-afgewezen').hidden = !af.length;
-    $('f-afgewezen').innerHTML = af.length ? `<h2 style="margin:0 0 10px">Niet geplaatst</h2>` + af.map(f => `<div class="afgewezen" data-id="${E(f.id)}">
-        <img src="${E(urls[f.pad + '-klein.jpg'] || '')}" alt="${E(f.titel)}">
-        <div><b>${f.titel ? E(f.titel) : '<span class="muted" style="font-weight:400">(geen titel)</span>'}</b><br>
-          ${f.toelichting ? `<span class="muted">Het comité schreef:</span> “${E(f.toelichting)}”` : '<span class="muted">Deze foto heeft het comité niet geplaatst.</span>'}
-          <div class="acties" style="margin-top:6px"><button class="btn ghost" type="button" data-weg="${E(f.id)}">Oké, weghalen</button></div></div>
-      </div>`).join('') : '';
-  }
-  $('f-afgewezen').addEventListener('click', async e => {
-    const b = e.target.closest('button[data-weg]');
-    if (!b) return;
-    b.disabled = true;
-    try { await Data.verwijderFoto(b.dataset.weg); await laadFotos(); }
-    catch (err) { alert('Weghalen lukte niet: ' + err.message); b.disabled = false; }
-  });
-  ['ff-speltak', 'ff-jaar'].forEach(id => $(id).addEventListener('input', toonFotos));
-
-  // ---- big view (lightbox): arrows, swipe, Esc ----
-  async function toonGroot(i) {
-    lbIndex = (i + zichtbaar.length) % zichtbaar.length;
-    const f = zichtbaar[lbIndex], groot = f.pad + '.jpg';
-    $('lb-img').src = urls[f.pad + '-klein.jpg'] || '';           // sharp version follows
+  // ---- big view (lightbox): the photos of one herinnering, arrows, swipe, Esc ----
+  let lbH = null, lbIndex = 0;
+  async function toonGroot(h, i) {
+    const n = h.fotos.length;
+    if (!n) return;
+    lbH = h; lbIndex = ((i % n) + n) % n;
+    const f = h.fotos[lbIndex], groot = bestand(f, 'groot');
+    $('lb-img').src = urls[groot] || urls[bestand(f, 'klein')] || '';           // sharp version follows
     $('lb-img').alt = f.titel;
-    const chips = [f.speltak, f.jaar].filter(Boolean).map(c => `<span class="chip">${E(c)}</span>`).join('');
-    const door = f.pad.startsWith('speurtocht/') ? 'het comité' : f.eigen ? 'jou' : Reunie.naam(f) || 'iemand van de club';
-    $('lb-tekst').innerHTML = `${f.titel ? `<b>${E(f.titel)}</b><br>` : ''}${chips} <span class="zacht">gedeeld door ${E(door)}</span>`
-      + speurRegel(f) + (hart('foto', f) ? `<div class="lb-hart">${hart('foto', f)}</div>` : '');
-    $('lb-nr').textContent = `${lbIndex + 1} / ${zichtbaar.length}`;
-    const aanpassen = f.eigen || comite ? `<button class="linkbtn" type="button" id="lb-bewerk">Aanpassen</button> ` : '';
-    const ov = Overleg.knop('foto', f.id, f.titel || 'zonder titel');
-    $('lb-actie').innerHTML = speurKnop(f) + aanpassen + (f.eigen ? `<button class="linkbtn" type="button" id="lb-weg">Verwijderen</button>`
+    const label = eigenLabel(h, f);
+    const onder = [f.titel && f.titel !== h.titel ? E(f.titel) : '', label ? `<span class="pill wacht">${label}</span>` : ''].filter(Boolean).join(' ');
+    // From "Alle foto's" or Kletsen the text is out of sight: a way to read it.
+    const lees = h.tekst.trim() && (weergave === 'fotos' || $('tab-herinneringen').hidden)
+      ? '<div class="lb-speur"><button class="linkbtn" type="button" id="lb-lees">Lees de herinnering →</button></div>' : '';
+    $('lb-tekst').innerHTML = `${h.titel ? `<b>${E(h.titel)}</b><br>` : ''}${onder ? onder + '<br>' : ''}${chipsVan(h)} <span class="zacht">gedeeld door ${E(door(h))}</span>`
+      + speurRegel(f) + (hart('verhaal', h) ? `<div class="lb-hart">${hart('verhaal', h)}</div>` : '') + lees;
+    $('lb-nr').textContent = n > 1 ? `${lbIndex + 1} / ${n}` : '';
+    const ov = Overleg.knop('foto', f.id, f.titel || h.titel || 'zonder titel');
+    $('lb-actie').innerHTML = speurKnop(h, f) + (h.eigen
+      ? `<button class="linkbtn" type="button" id="lb-bewerk">Aanpassen</button> <button class="linkbtn" type="button" id="lb-weg">Verwijderen</button>`
       : `<button class="linkbtn" type="button" id="lb-meld">Sta je hier liever niet op? Meld het</button>`) + (ov ? '<br>' + ov : '');
-    $('lb-vorige').hidden = $('lb-volgende').hidden = zichtbaar.length < 2;
-    toonLbReacties(f);
+    $('lb-vorige').hidden = $('lb-volgende').hidden = n < 2;
+    toonLbReacties(h);
     if (!$('lb').open) { $('lb').showModal(); $('lb').focus(); }
     if (!urls[groot]) Object.assign(urls, await Data.fotoUrls([groot]).catch(() => ({})));
-    if (zichtbaar[lbIndex] === f && urls[groot]) $('lb-img').src = urls[groot];
+    if (lbH === h && h.fotos[lbIndex] === f && urls[groot]) $('lb-img').src = urls[groot];
   }
-  // Speurtocht: first names of who is on the photo, and a way to help; or, on your own group
-  // photo, a way to propose it.
+  // Speurtocht: first names of who is on the photo, and a way to help.
   function speurRegel(f) {
     const d = perFoto.get(f.id);
     if (!d) return '';
@@ -645,12 +625,12 @@
     return `<div class="lb-speur">${lijst ? `Op deze foto: ${E(lijst)}` : 'Wie staan erop?'}${onbekend && lijst ? ` · nog ${onbekend} onbekend` : ''}
       · <a href="#speurtocht-${E(d.id)}" data-naar-speur="${E(d.id)}">🔍 ${onbekend ? 'Help zoeken' : 'In de Speurtocht'}</a></div>`;
   }
-  function speurKnop(f) {
-    if (!f.eigen || f.pad.startsWith('speurtocht/') || perFoto.has(f.id) || f.status === 'afgewezen') return '';
-    const s = mijnVoorstellen[f.id];
-    if (s === 'nee') return '';
-    if (s === 'dossier') return '<span class="zacht">🔍 Komt in de Speurtocht</span><br>';
-    return s === 'voorgesteld'
+  // On a photo of your own: propose it for the Speurtocht (a group photo), or take that back.
+  function speurKnop(h, f) {
+    if (!h.eigen || f.pad.startsWith('speurtocht/') || perFoto.has(f.id)) return '';
+    if (f.speur === 'nee') return '';
+    if (f.speur === 'dossier') return '<span class="zacht">🔍 Komt in de Speurtocht</span><br>';
+    return f.speur === 'voorgesteld'
       ? '<span class="zacht">🔍 Voorgesteld voor de Speurtocht</span> <button class="linkbtn" type="button" id="lb-speur-uit">Intrekken</button><br>'
       : '<button class="linkbtn" type="button" id="lb-speur-aan">🔍 Voorstellen voor de Speurtocht</button><br>';
   }
@@ -665,92 +645,75 @@
     $('tab-speurtocht').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
-  // Reactions beside the photo (below it on a phone); only on placed photos.
-  function toonLbReacties(f) {
-    const p = $('lb-reacties'), re = f.status === 'geplaatst' && reactiesKlaar ? bij('foto', f.id) : null;
+  // Reactions beside the photo (below it on a phone): those of the whole herinnering, once placed.
+  function toonLbReacties(h) {
+    const p = $('lb-reacties'), re = h.status === 'geplaatst' && reactiesKlaar ? bij('verhaal', h.id) : null;
     p.hidden = !re;
     $('lb').classList.toggle('met-reacties', !!re);
     if (!re) { p.innerHTML = ''; return; }
-    const was = p.dataset.foto === f.id ? p.querySelector('.antw input')?.value : '';
-    p.dataset.foto = f.id;
+    const was = p.dataset.ref === h.id ? p.querySelector('.antw input')?.value : '';
+    p.dataset.ref = h.id;
     p.innerHTML = `<b class="re-kop">💬 ${re.length ? reactiesWoord(re.length) : 'Nog geen reacties'}</b>
-      <div class="draad">${re.map(bubbel).join('') || '<p class="zacht" style="margin:0">Weet jij nog wanneer dit was, of wie erop staan? Reageer!</p>'}</div>
-      ${reageerVeld('foto:' + f.id)}`;
+      <div class="draad">${re.map(bubbel).join('') || `<p class="zacht" style="margin:0">Weet jij nog wanneer dit was, of wie erop staan? Reageer!</p>`}</div>
+      ${reageerVeld('verhaal:' + h.id)}`;
     if (was) p.querySelector('.antw input').value = was;
   }
-  $('f-grid').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) toonGroot(+b.dataset.i); });
-  $('lb-vorige').addEventListener('click', () => toonGroot(lbIndex - 1));
-  $('lb-volgende').addEventListener('click', () => toonGroot(lbIndex + 1));
+  $('lb-vorige').addEventListener('click', () => toonGroot(lbH, lbIndex - 1));
+  $('lb-volgende').addEventListener('click', () => toonGroot(lbH, lbIndex + 1));
   $('lb-sluit').addEventListener('click', () => $('lb').close());
   $('lb').addEventListener('click', e => { if (e.target === $('lb')) $('lb').close(); });   // click beside the photo
   $('lb').addEventListener('keydown', e => {
-    if (e.target.closest('form')) return;      // typing in the edit form
-    if (e.key === 'ArrowLeft') toonGroot(lbIndex - 1);
-    if (e.key === 'ArrowRight') toonGroot(lbIndex + 1);
+    if (e.target.closest('form')) return;      // typing a reaction
+    if (e.key === 'ArrowLeft') toonGroot(lbH, lbIndex - 1);
+    if (e.key === 'ArrowRight') toonGroot(lbH, lbIndex + 1);
   });
   let veegX = null;
   $('lb').addEventListener('touchstart', e => { veegX = e.target.closest('.lb-reacties') ? null : e.touches[0].clientX; }, { passive: true });
   $('lb').addEventListener('touchend', e => {
     const dx = veegX == null ? 0 : e.changedTouches[0].clientX - veegX;
-    if (Math.abs(dx) > 50) toonGroot(lbIndex + (dx < 0 ? 1 : -1));
+    if (Math.abs(dx) > 50 && lbH?.fotos.length > 1) toonGroot(lbH, lbIndex + (dx < 0 ? 1 : -1));
     veegX = null;
   });
+  // "Lees de herinnering": to its card in the list.
+  $('lb-tekst').addEventListener('click', e => {
+    if (e.target.id !== 'lb-lees') return;
+    const h = lbH;
+    $('lb').close();
+    naarItem('verhaal:' + h.id);
+  });
   $('lb-actie').addEventListener('click', async e => {
-    const f = zichtbaar[lbIndex];
+    const h = lbH, f = h.fotos[lbIndex];
     if (e.target.id === 'lb-meld') meld('foto', f.id);
-    if (e.target.id === 'lb-bewerk') bewerkFoto(f);
+    if (e.target.id === 'lb-bewerk') { $('lb').close(); tab('herinneringen'); formulier(h); }
     if (e.target.id === 'lb-speur-aan' || e.target.id === 'lb-speur-uit') {
       e.target.disabled = true;
       try {
-        await Data.speurStelVoor(f.id, e.target.id === 'lb-speur-aan');
-        mijnVoorstellen = await Data.mijnFotoVoorstellen().catch(() => mijnVoorstellen);
-        toonGroot(lbIndex);
+        const aan = e.target.id === 'lb-speur-aan';
+        await Data.speurStelVoor(f.id, aan);
+        f.speur = aan ? 'voorgesteld' : null;
+        toonGroot(h, lbIndex);
       } catch (err) { alert('Dat lukte niet: ' + err.message); e.target.disabled = false; }
     }
     if (e.target.id === 'lb-weg') {
       const d = perFoto.get(f.id), n = d ? d.cirkels.filter(c => c.wie).length : 0;
+      const laatste = h.fotos.length === 1 && !h.tekst.trim()
+        ? ' Het is de enige foto van deze herinnering, dus de herinnering gaat ook weg.' : '';
       const vraag = f.pad.startsWith('speurtocht/') ? 'Deze foto uit het album halen? In de Speurtocht blijft hij staan.'
-        : d ? `Deze foto verwijderen? Hij staat ook in de Speurtocht${n ? `, met ${n} ${n === 1 ? 'naam' : 'namen'}` : ''}. ${n === 1 ? 'Die naam gaat' : n ? 'Die namen gaan' : 'Hij verdwijnt daar'} dan ook${n ? ' weg' : ''}. Dat kan niet ongedaan worden gemaakt.`
-        : 'Deze foto verwijderen? Dat kan niet ongedaan worden gemaakt.';
+        : d ? `Deze foto verwijderen?${laatste} Hij staat ook in de Speurtocht${n ? `, met ${n} ${n === 1 ? 'naam' : 'namen'}` : ''}. ${n === 1 ? 'Die naam gaat' : n ? 'Die namen gaan' : 'Hij verdwijnt daar'} dan ook${n ? ' weg' : ''}. Dat kan niet ongedaan worden gemaakt.`
+        : `Deze foto verwijderen?${laatste} Dat kan niet ongedaan worden gemaakt.`;
       if (!confirm(vraag)) return;
       e.target.disabled = true;
-      try { await Data.verwijderFoto(f.id); $('lb').close(); $('f-bedankt').hidden = true; await laadFotos(); }
+      try { await Data.verwijderFoto(f.id); $('lb').close(); $('bedankt').hidden = true; await laad(); }
       catch (err) { alert('Verwijderen lukte niet: ' + err.message); e.target.disabled = false; }
     }
   });
 
-  // ---- change title, speltak and year (the photo itself stays, so no new review) ----
-  function bewerkFoto(f) {
-    $('lb-tekst').innerHTML = `<form class="lb-form" id="lb-form" novalidate>
-        <input id="lb-titel" maxlength="80" placeholder="Titel" aria-label="Titel" value="${E(f.titel)}">
-        <select id="lb-speltak" aria-label="Speltak">${$('fu-speltak').innerHTML}</select>
-        <select id="lb-jaar" aria-label="Jaar">${$('fu-jaar').innerHTML}</select>
-        <button class="btn" type="submit">Opslaan</button>
-        <button class="linkbtn" type="button" id="lb-terug">Annuleren</button>
-        <span class="err" id="lb-fout" hidden></span>
-      </form>`;
-    $('lb-speltak').value = f.speltak || ''; $('lb-jaar').value = f.jaar || '';
-    $('lb-actie').innerHTML = '';
-    $('lb-titel').focus();
-    $('lb-terug').addEventListener('click', () => toonGroot(lbIndex));
-    $('lb-form').addEventListener('submit', async e => {
-      e.preventDefault();
-      const nieuw = { titel: $('lb-titel').value.trim(), speltak: $('lb-speltak').value || null, jaar: +$('lb-jaar').value || null };
-      e.submitter.disabled = true;
-      try {
-        await Data.bewerkFoto(f.id, nieuw);
-        Object.assign(f, nieuw);
-        toonFotos();
-        const i = zichtbaar.indexOf(f);    // a filter may hide it now
-        i >= 0 ? toonGroot(i) : $('lb').close();
-      } catch (err) {
-        $('lb-fout').textContent = 'Opslaan lukte niet: ' + err.message; $('lb-fout').hidden = false;
-        e.submitter.disabled = false;
-      }
-    });
-  }
+  // ---- form: share or change a herinnering (text, photos with captions, order) ----
+  // keuzes: the photos in the form, in order. { f } = already part of the herinnering;
+  // { bestand, klein, voorbeeld } = new, still to send. weg: photos taken out (removed on saving).
+  let keuzes = [], weg = [];
 
-  // ---- sharing: resize in the browser (also drops location and other hidden data) ----
+  // Resize in the browser (also drops location and other hidden data).
   async function verklein(bestand, max) {
     const url = URL.createObjectURL(bestand);
     try {
@@ -771,43 +734,71 @@
     } finally { URL.revokeObjectURL(url); }
   }
 
-  const ruimte = () => MAX - (fotos || []).filter(f => f.eigen).length;
+  // Photos of your own you can still add (30 per person; taken-out ones come free on saving).
+  const ruimte = () => MAX + weg.length - herinneringen.filter(h => h.eigen).reduce((a, h) => a + h.fotos.length, 0);
+  const klaar = k => k.f || k.klein;
   function toonKeuzes() {
-    $('f-keuzes').innerHTML = keuzes.map((k, i) => `<div class="keuze">
-        ${k.voorbeeld ? `<img class="mini" src="${k.voorbeeld}" alt="">` : '<span class="mini"></span>'}
-        ${k.fout || !k.klein ? `<span class="muted" style="font-size:14px">${E(k.naam)}: ${E(k.fout || 'even geduld…')}</span>`
-                 : `<div class="keuze-velden"><label style="font-weight:400"><span>Titel <span class="muted">(optioneel)</span></span><input data-titel="${i}" maxlength="80" value="${E(k.titel)}" placeholder="bijv. Hike naar Asten"></label>
-                    <label class="check" style="font-weight:400;font-size:14px"><input type="checkbox" data-groep="${i}"${k.speur ? ' checked' : ''}> Groepsfoto? Stel hem voor voor de Speurtocht</label></div>`}
-        <button class="linkbtn" type="button" data-weg="${i}">Weghalen</button>
-      </div>`).join('');
-    const goed = keuzes.filter(k => k.klein).length;
-    $('f-insturen').disabled = !goed;
-    $('f-insturen').textContent = goed ? `${goed} ${goed === 1 ? 'foto' : "foto's"} insturen` : "Foto's insturen";
-    $('f-voor-alle').textContent = goed > 1 ? `(voor alle ${goed})` : '(optioneel)';
-    const over = ruimte() - goed;
-    $('f-ruimte').textContent = over < 0 ? `Je kunt er nog ${ruimte()} delen; haal er ${-over} weg.` : `Je kunt er nog ${over} delen.`;
+    $('f-keuzes').innerHTML = keuzes.map((k, i) => {
+      const beeld = k.voorbeeld || (k.f?.pad ? urls[bestand(k.f, 'klein')] : '');
+      const knoppen = !klaar(k) ? '' : i === 0 ? '<span class="muted">eerste foto</span>'
+        : `<button class="linkbtn" type="button" data-op="${i}" title="Eén plek naar voren" aria-label="Eén plek naar voren">↑</button>${i > 1 ? `<button class="linkbtn" type="button" data-eerst="${i}">Maak dit de eerste</button>` : ''}`;
+      const status = k.f && fotoLabel[k.f.status] ? ` <span class="pill wacht">${fotoLabel[k.f.status]}</span>` : '';
+      return `<div class="keuze">
+        ${beeld ? `<img class="mini" src="${E(beeld)}" alt="">` : '<span class="mini"></span>'}
+        ${k.fout || !klaar(k) ? `<span class="muted" style="font-size:14px">${E(k.naam)}: ${E(k.fout || 'even geduld…')}</span>`
+          : `<div class="keuze-velden"><label style="font-weight:400"><span>Onderschrift <span class="muted">(optioneel)</span>${status}</span><input data-titel="${i}" maxlength="80" value="${E(k.titel)}" placeholder="bijv. Hike naar Asten"></label>
+              ${k.f ? '' : `<label class="check" style="font-weight:400;font-size:14px"><input type="checkbox" data-groep="${i}"${k.speur ? ' checked' : ''}> Groepsfoto? Stel hem voor voor de Speurtocht</label>`}</div>`}
+        <div class="keuze-knoppen">${knoppen}<button class="linkbtn" type="button" data-weg="${i}">Weghalen</button></div>
+      </div>`;
+    }).join('');
+    const totaal = keuzes.filter(klaar).length, nieuw = keuzes.filter(k => !k.f && k.klein).length;
+    const over = ruimte() - nieuw;
+    $('f-ruimte').textContent = totaal > MAX_PER ? `(${totaal} gekozen; maximaal ${MAX_PER}, haal er ${totaal - MAX_PER} weg)`
+      : over < 0 ? `(je kunt er nog ${Math.max(0, ruimte())} delen; haal er ${-over} weg)`
+      : totaal ? `(${totaal} van maximaal ${MAX_PER})` : `(optioneel, maximaal ${MAX_PER})`;
+    $('f-drop').hidden = keuzes.length >= MAX_PER;
+    $('teller').textContent = `${$('v-tekst').value.length} / 3000 tekens`;
   }
 
   async function voegToe(bestanden) {
     for (const b of bestanden) {
       const k = { naam: b.name, bestand: b, titel: '' };
       keuzes.push(k);
+      toonKeuzes();
       try { const v = await verklein(b, 400); k.klein = v.blob; k.voorbeeld = URL.createObjectURL(v.blob); }
       catch { k.fout = 'deze foto kunnen we niet openen. Probeer een JPG of PNG.'; }
       toonKeuzes();
     }
   }
 
-  function fotoFormulier(open) {
+  function formulier(h) {
     keuzes.forEach(k => k.voorbeeld && URL.revokeObjectURL(k.voorbeeld));
-    keuzes = [];
-    $('f-form').hidden = !open; $('f-nieuw').hidden = open;
-    $('f-fout').hidden = true; $('f-voortgang').hidden = true; $('f-bestanden').value = '';
-    if (open) { $('f-bedankt').hidden = true; toonKeuzes(); $('f-form').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    bewerkId = h?.id || null;
+    keuzes = (h?.fotos || []).map(f => ({ f, titel: f.titel }));
+    weg = [];
+    $('form-kop').textContent = h ? 'Herinnering aanpassen' : 'Deel een herinnering';
+    $('insturen').textContent = h ? 'Opslaan' : 'Insturen';
+    $('v-titel').value = h?.titel || ''; $('v-tekst').value = h?.tekst || '';
+    $('v-speltak').value = h?.speltak || ''; $('v-jaar').value = h?.jaar || '';
+    $('v-naam').checked = h ? h.toon_naam !== false : true;
+    $('v-opnieuw').hidden = h?.status !== 'geplaatst';
+    $('form-fout').hidden = true; $('bedankt').hidden = true; $('f-voortgang').hidden = true; $('f-bestanden').value = '';
+    $('insturen').disabled = false;
+    toonKeuzes();
+    $('form').hidden = false; $('nieuw').hidden = true;
+    $('form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('v-titel').focus({ preventScroll: true });
   }
-  $('f-nieuw').addEventListener('click', () => fotoFormulier(true));
-  $('f-annuleer').addEventListener('click', () => fotoFormulier(false));
-  $('f-bestanden').addEventListener('change', e => voegToe([...e.target.files]));
+  function sluit() {
+    keuzes.forEach(k => k.voorbeeld && URL.revokeObjectURL(k.voorbeeld));
+    keuzes = []; weg = [];
+    $('form').hidden = true; $('nieuw').hidden = false; bewerkId = null;
+  }
+
+  $('nieuw').addEventListener('click', () => formulier(null));
+  $('annuleer').addEventListener('click', sluit);
+  $('v-tekst').addEventListener('input', () => { $('teller').textContent = `${$('v-tekst').value.length} / 3000 tekens`; });
+  $('f-bestanden').addEventListener('change', e => { voegToe([...e.target.files]); e.target.value = ''; });
   $('f-drop').addEventListener('dragover', e => { e.preventDefault(); $('f-drop').classList.add('over'); });
   $('f-drop').addEventListener('dragleave', () => $('f-drop').classList.remove('over'));
   $('f-drop').addEventListener('drop', e => {
@@ -817,47 +808,73 @@
   $('f-keuzes').addEventListener('input', e => { const i = e.target.dataset.titel; if (i != null) keuzes[i].titel = e.target.value; });
   $('f-keuzes').addEventListener('change', e => { const i = e.target.dataset.groep; if (i != null) keuzes[i].speur = e.target.checked; });
   $('f-keuzes').addEventListener('click', e => {
-    const i = e.target.dataset.weg;
-    if (i == null) return;
-    const [k] = keuzes.splice(+i, 1);
-    if (k.voorbeeld) URL.revokeObjectURL(k.voorbeeld);
+    const b = e.target.closest('button');
+    if (!b) return;
+    const { weg: w, op, eerst } = b.dataset;
+    if (w != null) {
+      const [k] = keuzes.splice(+w, 1);
+      if (k.voorbeeld) URL.revokeObjectURL(k.voorbeeld);
+      if (k.f) weg.push(k.f);
+    } else if (op != null) keuzes.splice(op - 1, 0, ...keuzes.splice(+op, 1));
+    else if (eerst != null) keuzes.unshift(...keuzes.splice(+eerst, 1));
+    else return;
     toonKeuzes();
   });
 
-  $('f-form').addEventListener('submit', async e => {
+  $('form').addEventListener('submit', async e => {
     e.preventDefault();
-    const goed = keuzes.filter(k => k.klein);
-    if (!goed.length) return;
-    if (goed.length > ruimte()) { $('f-fout').textContent = `Je kunt er nog ${ruimte()} delen. Haal er een paar weg.`; $('f-fout').hidden = false; return; }
-    $('f-fout').hidden = true; $('f-insturen').disabled = true; $('f-voortgang').hidden = false;
-    const stap = (i, tekst) => { $('f-voortgang-tekst').textContent = tekst; $('f-balk').style.width = `${Math.round(100 * i / goed.length)}%`; };
+    const h = { id: bewerkId, titel: $('v-titel').value.trim(), tekst: $('v-tekst').value.trim(),
+      speltak: $('v-speltak').value || null, jaar: +$('v-jaar').value || null, toon_naam: $('v-naam').checked };
+    const nieuw = keuzes.filter(k => !k.f && k.klein), totaal = keuzes.filter(klaar).length;
+    const f = keuzes.some(k => !klaar(k) && !k.fout) ? 'Even geduld: de foto\'s worden nog klaargezet.'
+      : !h.tekst && !totaal ? 'Schrijf iets of kies minstens één foto.'
+      : totaal > MAX_PER ? `Een herinnering heeft maximaal ${MAX_PER} foto's. Haal er ${totaal - MAX_PER} weg.`
+      : nieuw.length > ruimte() ? `Je kunt er nog ${Math.max(0, ruimte())} delen. Haal er een paar weg.` : '';
+    $('form-fout').textContent = f; $('form-fout').hidden = !f;
+    if (f) return;
+    $('insturen').disabled = true;
+    const was = bewerkId, oud = herinneringen.find(x => x.id === was);
+    const anders = !oud || oud.titel !== h.titel || oud.tekst !== h.tekst;
+    const stap = (i, tekst) => { $('f-voortgang-tekst').textContent = tekst; $('f-balk').style.width = `${Math.round(100 * i / nieuw.length)}%`; };
+    let id = null;
     try {
-      const items = [];
-      for (const [i, k] of goed.entries()) {
-        stap(i, `Foto ${i + 1} van ${goed.length} verkleinen…`);
+      id = await Data.bewaarHerinnering(h);
+      bewerkId = id;      // a retry after a failed upload changes this herinnering instead of sharing it twice
+      $('f-voortgang').hidden = !nieuw.length;
+      for (const [i, k] of nieuw.entries()) {
+        stap(i, `Foto ${i + 1} van ${nieuw.length} verkleinen…`);
         const g = await verklein(k.bestand, 1600);
         // A group photo for the Speurtocht is also kept sharper, for zooming in on faces.
         const extra = k.speur ? (await Speur.verklein(k.bestand, 3000).catch(() => null))?.blob : null;
-        items.push({ groot: g.blob, klein: k.klein, breedte: g.w, hoogte: g.h, titel: k.titel.trim(), speur: !!k.speur, extra });
+        stap(i + 0.5, `Foto ${i + 1} van ${nieuw.length} versturen…`);
+        const [fid] = await Data.voegFotosToe(id, [{ groot: g.blob, klein: k.klein, breedte: g.w, hoogte: g.h, titel: k.titel.trim(), speur: !!k.speur, extra }]);
+        k.f = { id: fid, status: 'nieuw' };    // sent: from now on one of the herinnering's photos
       }
-      await Data.stuurFotos(items, { speltak: $('fu-speltak').value || null, jaar: +$('fu-jaar').value || null, toon_naam: $('f-naam').checked },
-        i => stap(i, i < goed.length ? `Foto ${i + 1} van ${goed.length} versturen…` : 'Klaar!'));
-      const n = goed.length;
-      fotoFormulier(false);
-      await laadFotos();
-      $('f-bedankt').textContent = `Bedankt voor je ${n === 1 ? 'foto' : "foto's"}! ${n === 1 ? 'Hij verschijnt' : 'Ze verschijnen'} zo snel mogelijk bij het kampvuur. Jij ziet ${n === 1 ? 'hem' : 'ze'} hier nu al staan.`;
-      $('f-bedankt').hidden = false;
-      $('f-bedankt').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (nieuw.length) stap(nieuw.length, 'Klaar!');
+      // Order and captions of all photos; new ones of a new herinnering already have them.
+      if (was) await Data.bewerkFotos(id, keuzes.filter(k => k.f).map(k => ({ id: k.f.id, titel: k.titel })));
+      for (const x of weg.splice(0)) await Data.verwijderFoto(x.id);
+      sluit();
+      await laad();
+      const geplaatst = oud?.status === 'geplaatst';
+      $('bedankt').textContent = !was ? 'Bedankt voor je herinnering! Ze verschijnt zo snel mogelijk bij het kampvuur. Jij ziet ze hier nu al staan.'
+        : geplaatst && anders ? 'Je aanpassing is opgeslagen. Je herinnering verschijnt zo snel mogelijk weer bij het kampvuur.'
+        : geplaatst && nieuw.length ? `Opgeslagen. ${nieuw.length === 1 ? 'De nieuwe foto verschijnt' : "De nieuwe foto's verschijnen"} zo snel mogelijk.`
+        : 'Je aanpassing is opgeslagen.';
+      $('bedankt').hidden = false;
+      $('bedankt').scrollIntoView({ behavior: 'smooth', block: 'center' });
     } catch (err) {
-      $('f-fout').textContent = err.message; $('f-fout').hidden = false;
-      $('f-insturen').disabled = false;
-      await laadFotos();       // some may have been sent already
+      // A new herinnering that ended up empty (no text, nothing sent) goes away again.
+      if (!was && id && !h.tekst && !keuzes.some(k => k.f)) { await Data.verwijderHerinnering(id).catch(() => {}); bewerkId = null; }
+      $('form-fout').textContent = err.message; $('form-fout').hidden = false;
+      $('insturen').disabled = false;
+      await laad().catch(() => {});
       toonKeuzes();
     }
   });
 
   // ---- Kletsen: loose messages and reactions together, latest activity first ----
-  // A thread is a loose message with its answers, or all reactions on one story or photo.
+  // A thread is a loose message with its answers, or all reactions on one herinnering.
   let kFilter = 'alles', aantalTonen = 15;
   const alleAntw = new Set(), antwOpen = new Set();     // threads: all answers shown / reply field open
   function draden() {
@@ -867,8 +884,8 @@
       if (r.soort === 'antwoord') {
         const d = los.get(r.ref);
         if (d) { d.re.push(r); d.laatst = r.aangemaakt; }
-      } else if (r.soort === 'verhaal' || r.soort === 'foto') {
-        const k = r.soort + ':' + r.ref, d = items.get(k) || { soort: r.soort, sleutel: k, ref: r.ref, re: [] };
+      } else if (r.soort === 'verhaal') {
+        const k = 'verhaal:' + r.ref, d = items.get(k) || { soort: 'verhaal', sleutel: k, ref: r.ref, re: [] };
         d.re.push(r); d.laatst = r.aangemaakt;
         items.set(k, d);
       }
@@ -894,23 +911,22 @@
     </article>`;
   }
   function itemKaart(d) {
-    const verhaal = d.soort === 'verhaal';
-    const item = verhaal ? verhalen.find(v => v.id === d.ref) : (fotos || []).find(f => f.id === d.ref);
-    if (!item) return '';
+    const h = herinneringen.find(x => x.id === d.ref);
+    if (!h) return '';
     const namen = [...new Set(d.re.slice().reverse().map(roepnaam))];
     const wie = namen.length === 1 ? namen[0] : namen.length === 2 ? namen.join(' en ')
       : `${namen.slice(0, 2).join(', ')} en ${namen.length - 2 === 1 ? '1 ander' : `${namen.length - 2} anderen`}`;
     const laatste = d.re.at(-1), nieuw = d.re.some(isNieuweR);
-    const meta = [verhaal ? 'Verhaal' : 'Foto', item.speltak, item.jaar, `gedeeld door ${item.eigen ? 'jou' : Reunie.naam(item) || 'iemand van de club'}`].filter(Boolean).join(' · ');
-    const duim = verhaal ? '<span class="duim boek" aria-hidden="true">📖</span>'
-      : `<img class="duim" src="${E(urls[item.pad + '-klein.jpg'] || '')}" alt="">`;
+    const meta = [h.fotos.length > 1 ? `${h.fotos.length} foto's` : '', h.speltak, h.jaar, `gedeeld door ${door(h)}`].filter(Boolean).join(' · ');
+    const duim = h.fotos.length ? `<img class="duim" src="${src(h.fotos[0], 'klein')}" alt="">` : '<span class="duim boek" aria-hidden="true">📖</span>';
+    const kop = kopVan(h) || (h.tekst ? h.tekst.replace(/\s+/g, ' ').slice(0, 60) + (h.tekst.length > 60 ? '…' : '') : 'Herinnering');
     return `<article class="post${nieuw ? ' nieuw' : ''}">
       <div class="kop">${rondje(laatste)}<div><span class="wie">${E(wie.charAt(0).toUpperCase() + wie.slice(1))}</span>
-        <span class="soort">${namen.length === 1 && namen[0] !== 'jij' ? 'reageerde' : 'reageerden'} op ${verhaal ? 'een verhaal' : 'een foto'}</span><br><span class="wanneer">${wanneer(laatste.aangemaakt)}</span></div></div>
-      <button class="over" type="button" data-naar="${E(d.sleutel)}">${duim}<span><b>${E(item.titel || (verhaal ? 'Verhaal' : 'Foto zonder titel'))}</b><span>${E(meta)}</span></span></button>
+        <span class="soort">${namen.length === 1 ? 'reageerde' : 'reageerden'} op een herinnering</span><br><span class="wanneer">${wanneer(laatste.aangemaakt)}</span></div></div>
+      <button class="over" type="button" data-naar="${E(d.sleutel)}">${duim}<span><b>${E(kop)}</b><span>${E(meta)}</span></span></button>
       ${draadHtml(d, d.sleutel, 'Schrijf een reactie…')}
       <div class="voet"><button class="linkbtn" type="button" data-reageer="${E(d.sleutel)}">Reageer</button>
-        <button class="linkbtn" type="button" data-naar="${E(d.sleutel)}">${verhaal ? 'Naar het verhaal' : 'Bekijk de foto'} →</button></div>
+        <button class="linkbtn" type="button" data-naar="${E(d.sleutel)}">Naar de herinnering →</button></div>
     </article>`;
   }
 
@@ -970,23 +986,19 @@
     } else if (b.dataset.naar) naarItem(b.dataset.naar);
   });
 
-  // From Kletsen to the story (its reactions open) or the photo (big view on top of Kletsen).
-  async function naarItem(sleutel) {
+  // To a herinnering in the list (text unfolded, reactions open); 'foto:<id>' also opens that photo big.
+  function naarItem(sleutel) {
     const [soort, id] = sleutel.split(':');
-    if (soort === 'verhaal') {
-      open.add(id); reOpen.add(id);
-      tab('verhalen');
-      $('zoek').value = ''; $('f-speltak').value = ''; $('f-jaar').value = '';
-      toon();
-      const el = document.getElementById('verhaal-' + id);
-      if (el) { el.scrollIntoView({ block: 'start' }); el.classList.remove('gevonden'); void el.offsetWidth; el.classList.add('gevonden'); }
-    } else {
-      if (!fotos) await laadFotos();
-      $('ff-speltak').value = ''; $('ff-jaar').value = '';
-      toonFotos();
-      const i = zichtbaar.findIndex(f => f.id === id);
-      if (i >= 0) toonGroot(i);
-    }
+    const h = soort === 'foto' ? herinneringen.find(x => x.fotos.some(f => f.id === id)) : herinneringen.find(x => x.id === id);
+    if (!h) return false;
+    open.add(h.id); reOpen.add(h.id);
+    tab('herinneringen');
+    $('zoek').value = ''; $('f-speltak').value = ''; $('f-jaar').value = '';
+    zetWeergave('stroom');
+    const el = document.getElementById('verhaal-' + h.id);
+    if (el) { el.scrollIntoView({ block: soort === 'foto' ? 'center' : 'start' }); el.classList.remove('gevonden'); void el.offsetWidth; el.classList.add('gevonden'); }
+    if (soort === 'foto') toonGroot(h, h.fotos.findIndex(f => f.id === id));
+    return true;
   }
 
   $('zeg').addEventListener('submit', async e => {
@@ -1016,16 +1028,16 @@
     try { await laadReacties(); } catch { return; }
     if (reacties.map(r => r.id).join() === voor) return;
     toonKletsen();
-    if ($('lb').open && zichtbaar[lbIndex] && !$('lb-reacties').contains(document.activeElement)) toonLbReacties(zichtbaar[lbIndex]);
+    if ($('lb').open && lbH && !$('lb-reacties').contains(document.activeElement)) toonLbReacties(lbH);
     if (!$('tab-kletsen').hidden) zetGezien();
   }
   setInterval(ververs, 60e3);
   document.addEventListener('visibilitychange', ververs);
 
-  // ---- tabs (remembered in the address: kampvuur.html#verhalen, #fotos; Kletsen has none) ----
+  // ---- tabs (remembered in the address: kampvuur.html#herinneringen; Kletsen has none) ----
 
   function tab(naam) {
-    for (const t of ['verhalen', 'fotos', 'kletsen', 'speurtocht']) $('tab-' + t).hidden = naam !== t;
+    for (const t of ['herinneringen', 'kletsen', 'speurtocht']) $('tab-' + t).hidden = naam !== t;
     document.querySelectorAll('#tabs button').forEach(b => {
       b.classList.toggle('on', b.dataset.tab === naam);
       b.setAttribute('aria-selected', b.dataset.tab === naam);
@@ -1033,15 +1045,14 @@
     // #speurtocht-<dossier> stays: the Speurtocht opens that dossier.
     if (!(naam === 'speurtocht' && location.hash.startsWith('#speurtocht'))) history.replaceState(null, '', naam === 'kletsen' ? location.pathname : '#' + naam);
     if (naam === 'speurtocht') SpeurKampvuur.laad();
-    if (naam === 'fotos' && !fotos) laadFotos();
     if (naam === 'kletsen' && reactiesKlaar) zetGezien();
   }
   $('tabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) tab(b.dataset.tab); });
 
   // ---- start -------------------------------------------------------------------
 
-  function buiten(verhalen, fotos, berichten, ingelogd, geparkeerd = false, speur = 0) {
-    const delen = [verhalen && `${verhalen} ${verhalen === 1 ? 'verhaal' : 'verhalen'}`, fotos && `${fotos} ${fotos === 1 ? 'foto' : "foto's"}`,
+  function buiten(herinneringen, fotos, berichten, ingelogd, geparkeerd = false, speur = 0) {
+    const delen = [herinneringen && `${herinneringen} ${herinneringen === 1 ? 'herinnering' : 'herinneringen'}`, fotos && `${fotos} ${fotos === 1 ? 'foto' : "foto's"}`,
       berichten && `${berichten} ${berichten === 1 ? 'bericht' : 'berichten'}`, speur && 'een speurtocht'].filter(Boolean);
     $('buiten-kop').textContent = delen.length ? `Al ${delen.length > 1 ? delen.slice(0, -1).join(', ') + ' en ' + delen.at(-1) : delen[0]} rond het kampvuur!` : 'Verhalen, foto\'s en praatjes van vroeger';
     $('buiten-tekst').textContent = ingelogd
@@ -1053,13 +1064,13 @@
     $('buiten').hidden = false;
   }
 
-  // Link from the home page: #verhaal-<id> opens and shows that story, #foto-<id> that photo,
+  // Link from the home page: #verhaal-<id> shows that herinnering, #foto-<id> opens that photo big,
   // #bericht-<id> a message at Kletsen. Read before tab() rewrites the address.
   const DOEL = /^#(verhaal|foto|bericht)-[\w-]+$/.test(location.hash) ? location.hash.slice(1) : '';
-  const niet = wat => $(DOEL.startsWith('foto-') ? 'f-telling' : 'telling').insertAdjacentHTML('beforebegin',
+  const niet = wat => $('telling').insertAdjacentHTML('beforebegin',
     `<p class="note">${wat} staat hier (nog) niet: misschien wacht het op beoordeling of is het verwijderd.`
     + (comite ? ' Kijk bij <a href="beheer.html#beoordelen">Beheer → Te beoordelen</a>.' : '') + '</p>');
-  async function naarDoel() {
+  function naarDoel() {
     if (DOEL.startsWith('bericht-')) {
       const r = reacties.find(x => x.id === DOEL.slice(8));
       if (r && r.soort !== 'los' && r.soort !== 'antwoord') return naarItem(r.soort + ':' + r.ref);
@@ -1070,15 +1081,9 @@
       if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('gevonden'); }
       else $('stroom').insertAdjacentHTML('beforebegin', '<p class="note">Dit bericht staat hier niet meer: misschien is het verwijderd.</p>');
     } else if (DOEL.startsWith('verhaal-')) {
-      open.add(DOEL.slice(8)); reOpen.add(DOEL.slice(8)); toon();
-      const el = document.getElementById(DOEL);
-      if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('gevonden'); }
-      else niet('Dit verhaal');
+      if (!naarItem('verhaal:' + DOEL.slice(8))) niet('Deze herinnering');
     } else if (DOEL.startsWith('foto-')) {
-      await laadFotos();
-      tab('fotos');
-      const i = zichtbaar.findIndex(f => f.id === DOEL.slice(5));
-      if (i >= 0) toonGroot(i); else niet('Deze foto');
+      if (!naarItem('foto:' + DOEL.slice(5))) niet('Deze foto');
     }
   }
 
@@ -1091,10 +1096,6 @@
     $('f-jaar').innerHTML = '<option value="">Alle jaren</option>' + jaren;
     $('v-speltak').innerHTML = '<option value="">–</option>' + takken;
     $('v-jaar').innerHTML = '<option value="">–</option>' + jaren;
-    $('ff-speltak').innerHTML = '<option value="">Alle speltakken</option>' + takken;
-    $('ff-jaar').innerHTML = '<option value="">Alle jaren</option>' + jaren;
-    $('fu-speltak').innerHTML = '<option value="">–</option>' + takken;
-    $('fu-jaar').innerHTML = '<option value="">–</option>' + jaren;
 
     try {
       if (!Data.ingelogd() || !await Data.magVerhalen()) {
@@ -1109,7 +1110,7 @@
         toon();
         // The Speurtocht tile only once a dossier is visible.
         if (speur.dossiers) {
-          $('d-speur').hidden = false; $('tabs').classList.add('vier');
+          $('d-speur').hidden = false; $('tabs').classList.add('drie');
           // A riddle rather than a statistic: faces without a name / photos with such faces.
           // All named: how many were found.
           const open = speur.open ?? 0;
@@ -1117,10 +1118,11 @@
           $('d-speur-n').title = open ? `${open} ${open === 1 ? 'gezicht' : 'gezichten'} zonder naam` : `${speur.gevonden} gevonden`;
           $('d-speur-voor').textContent = open ? 'Help je zoeken?' : 'Alles gevonden!';
         }
-        tab(location.hash === '#fotos' ? 'fotos' : location.hash === '#verhalen' || DOEL.startsWith('verhaal-') ? 'verhalen'
+        // Old addresses: #verhalen and #fotos (the second as "Alle foto's").
+        if (location.hash === '#fotos') zetWeergave('fotos');
+        tab(['#herinneringen', '#verhalen', '#fotos'].includes(location.hash) || /^(verhaal|foto)-/.test(DOEL) ? 'herinneringen'
           : speur.dossiers && location.hash.startsWith('#speurtocht') ? 'speurtocht' : 'kletsen');
         toonKletsen();
-        if (!DOEL.startsWith('foto-') && $('tab-fotos').hidden) laadFotos();     // count and thumbnails on the Foto's tile and in Kletsen
       }
     } catch (err) { $('laden').textContent = err.message; return; }
     $('laden').hidden = true;

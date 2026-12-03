@@ -684,3 +684,24 @@ img.sp-fotovoorstel { width: 120px; aspect-ratio: 3 / 2; object-fit: cover; bord
 .yt-dicht { font-size: 12.5px; margin-right: 10px; }
 .yt-los { color: var(--muted) !important; }
 .lb-reacties .yt-speel { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .15); color: #aab3c5; }
+
+/* Herinneringen: the photos of one herinnering as a collage (1 wide, 2 side by side,
+   3 = one wide and two small, 4 or more = grid with "+N" on the last). */
+.collage { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 6px 0 12px; border-radius: 10px; overflow: hidden; }
+.collage .c-foto { position: relative; display: block; padding: 0; border: 0; background: var(--chip); cursor: pointer; font: inherit; color: inherit; }
+.collage img { display: block; width: 100%; height: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
+.collage.n1 { grid-template-columns: 1fr; }
+.collage.n1 img { aspect-ratio: auto; height: auto; max-height: 520px; }
+.collage.n3 .c-foto:first-child { grid-column: 1 / -1; }
+.collage.n3 .c-foto:first-child img { aspect-ratio: 2 / 1; }
+.collage .label { position: absolute; top: 6px; left: 6px; }
+.collage .lup { position: absolute; top: 6px; right: 6px; background: var(--accent); color: #412402; border-radius: 999px; font-size: 12px; padding: 1px 7px; }
+.collage .meer { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, .5); color: #fff; font-size: 28px; font-weight: 700; }
+.herinnering .meta:first-child { margin-bottom: 6px; }
+.weergave-rij { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.weergave-rij .summary { margin: 0; }
+.weergave-rij + .verhalen, .weergave-rij + .verhalen + .fotogrid { margin-top: 12px; }
+.h-fotos { margin-top: 14px; }
+.h-fotos .drop { margin-top: 8px; }
+.keuze-knoppen { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 14px; }
+.keuze-knoppen .linkbtn { white-space: nowrap; }

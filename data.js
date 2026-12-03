@@ -905,12 +905,13 @@ const Data = (() => {
       return v.id;
     },
     // Photos for a herinnering of your own: items [{ groot, klein, extra?, speur?, titel, breedte, hoogte }].
-    // Each waits for the comité (placed with the herinnering, or on its own when added later).
+    // Returns the new ids. Each waits for the comité (placed with the herinnering, or on its own when added later).
     async voegFotosToe(verhaal, items, voortgang = () => {}) {
       const ik = lees(DEMO_SESSIE, null);
       if (!ik) throw fout('sessie', MELD.sessie);
       const v = verhalenStore().find(x => x.id === verhaal && x.auteur === ik);
       if (!v) throw fout('weg', MELD.weg);
+      const ids = [];
       for (const [i, it] of items.entries()) {
         const lijst = fotosStore();
         if (lijst.filter(f => f.auteur === ik && f.status !== 'afgewezen').length >= MAX_FOTOS) throw fout('max', MELD.max);
@@ -925,8 +926,10 @@ const Data = (() => {
           titel: (it.titel || '').trim().slice(0, 80), speltak: v.speltak, jaar: v.jaar, toon_naam: v.toon_naam, status: 'nieuw',
           aangemaakt: nu(), bijgewerkt: nu(), breedte: it.breedte, hoogte: it.hoogte, speur: it.speur ? 'voorgesteld' : null, groot: !!(it.speur && it.extra) });
         schrijf(DEMO_FOTOS, lijst);
+        ids.push(id);
       }
       voortgang(items.length);
+      return ids;
     },
     // Order and captions: lijst [{ id, titel }] in the new order. No new review.
     async bewerkFotos(verhaal, lijst) {
@@ -1563,6 +1566,7 @@ const Data = (() => {
       const t = await moetToken(), uid = sessie().user.id;
       const bestaand = await verzoek(`/rest/v1/fotos?verhaal=eq.${encodeURIComponent(verhaal)}&select=volgorde`, { token: t });
       let volgorde = Math.max(0, ...bestaand.map(f => f.volgorde || 0));
+      const ids = [];
       for (const [i, it] of items.entries()) {
         voortgang(i);
         const id = crypto.randomUUID(), pad = `${uid}/${id}`;
@@ -1579,8 +1583,10 @@ const Data = (() => {
           await wisBestanden([pad], t);
           throw fout('upload', MELD.upload);
         }
+        ids.push(id);
       }
       voortgang(items.length);
+      return ids;
     },
     // Order and captions: lijst [{ id, titel }] in the new order. No new review.
     async bewerkFotos(verhaal, lijst) {

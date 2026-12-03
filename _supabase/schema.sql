@@ -109,6 +109,16 @@ alter table public.geblokkeerd enable row level security;
 alter table public.geparkeerd enable row level security;
 alter table public.verhalen enable row level security;
 
+-- Herinneringen (December 2026): a row in verhalen is a herinnering: text, photos (fotos.verhaal)
+-- or both. Title and text may therefore be empty; the site makes sure there is text or a photo,
+-- and a herinnering without text loses its row with its last photo (fotos_weg).
+alter table public.verhalen alter column titel set default '';
+alter table public.verhalen alter column tekst set default '';
+alter table public.verhalen drop constraint if exists verhalen_titel_check;
+alter table public.verhalen add constraint verhalen_titel_check check (char_length(titel) <= 80);
+alter table public.verhalen drop constraint if exists verhalen_tekst_check;
+alter table public.verhalen add constraint verhalen_tekst_check check (char_length(tekst) <= 3000);
+
 -- ---------------------------------------------------------------- helpers
 
 create or replace function public.is_beheerder()
@@ -187,8 +197,14 @@ begin
     new.auteur := auth.uid(); new.aangemaakt := now();
   else
     new.id := old.id; new.auteur := old.auteur; new.aangemaakt := old.aangemaakt;
+    -- Speltak, year or showing your name: no new review (since December 2026).
+    if new.titel is not distinct from old.titel and new.tekst is not distinct from old.tekst then
+      new.status := old.status; new.toelichting := old.toelichting;
+      new.melding := old.melding; new.gemeld_door := old.gemeld_door; new.gemeld_op := old.gemeld_op;
+      return new;
+    end if;
   end if;
-  -- Every new or changed story waits for the comité again.
+  -- Every new story and every new title or text waits for the comité again.
   new.status := 'nieuw'; new.toelichting := null;
   new.melding := null; new.gemeld_door := null; new.gemeld_op := null;
   return new;
@@ -472,11 +488,16 @@ returns boolean
 language sql stable security definer set search_path = public
 as $$ select exists (select 1 from geblokkeerd where email = lower(trim(adres))); $$;
 
--- Number of placed stories, for the teaser visitors see.
+-- Number of placed herinneringen, for the teaser visitors see. plpgsql: fotos.verhaal is added further down.
 create or replace function public.aantal_verhalen()
 returns int
-language sql stable security definer set search_path = public
-as $$ select count(*)::int from verhalen where status = 'geplaatst'; $$;
+language plpgsql stable security definer set search_path = public
+as $$
+begin
+  return (select count(*)::int from verhalen v where v.status = 'geplaatst'
+            and (trim(v.tekst) <> '' or exists (select 1 from fotos f where f.verhaal = v.id and f.status = 'geplaatst')));
+end;
+$$;
 
 -- Stories for participants: all placed ones plus your own (any status). The author's name
 -- follows what they show on "Wie komen er?", and is left out when toon_naam is off.
@@ -496,7 +517,8 @@ begin
            case when v.toon_naam and d.toon_achternaam and d.achternaam <> '' then d.achternaam end,
            v.aangemaakt
     from verhalen v left join deelnemers d on d.id = v.auteur
-    where v.status = 'geplaatst' or v.auteur = auth.uid()
+    where (v.status = 'geplaatst' or v.auteur = auth.uid())
+      and trim(v.tekst) <> ''        -- old site: a herinnering with photos only is not a story
     order by v.aangemaakt desc;
 end;
 $$;
@@ -535,9 +557,12 @@ $$;
 
 -- Comité: actie = 'plaatsen', 'afwijzen' (with notitie for the author), 'aanpassen' (nieuwe_titel,
 -- nieuwe_tekst) or 'verwijderen'. Parameter names differ from the columns on purpose.
+-- A herinnering: placing also places its waiting photos; verwijderen returns the photo paths, so
+-- the site can delete the files (since December 2026).
+drop function if exists public.beoordeel_verhaal(uuid, text, text, text, text);
 create or replace function public.beoordeel_verhaal(verhaal uuid, actie text, notitie text default null,
                                                     nieuwe_titel text default null, nieuwe_tekst text default null)
-returns void
+returns setof text
 language plpgsql security definer set search_path = public
 as $$
 begin
@@ -546,12 +571,15 @@ begin
   if actie = 'plaatsen' then
     update verhalen v set status = 'geplaatst', toelichting = null, melding = null, gemeld_door = null, gemeld_op = null
       where v.id = verhaal;
+    update fotos f set status = 'geplaatst', bijgewerkt = now()
+      where f.verhaal = beoordeel_verhaal.verhaal and f.status = 'nieuw';
   elsif actie = 'afwijzen' then
     update verhalen v set status = 'afgewezen', toelichting = left(nullif(trim(notitie), ''), 500)
       where v.id = verhaal;
   elsif actie = 'aanpassen' then
     update verhalen v set titel = nieuwe_titel, tekst = nieuwe_tekst where v.id = verhaal;
   elsif actie = 'verwijderen' then
+    return query select f.pad from fotos f where f.verhaal = beoordeel_verhaal.verhaal;
     delete from verhalen v where v.id = verhaal;
   else
     raise exception 'onbekende actie' using errcode = '22023';
@@ -669,6 +697,13 @@ alter table public.fotos add column if not exists bijgewerkt timestamptz;
 update public.fotos set bijgewerkt = coalesce(gemeld_op::timestamptz, aangemaakt) where bijgewerkt is null;
 alter table public.fotos alter column bijgewerkt set default now();
 
+-- Herinneringen (December 2026): every photo belongs to a herinnering (fotos.verhaal), shown in
+-- volgorde; titel is its caption. Speltak, year and toon_naam follow the herinnering (triggers
+-- further down). Each photo keeps its own status, so one photo can be reported or rejected alone.
+alter table public.fotos add column if not exists verhaal uuid references public.verhalen (id) on delete cascade;
+alter table public.fotos add column if not exists volgorde int not null default 0;
+create index if not exists fotos_verhaal on public.fotos (verhaal);
+
 create or replace function public.fotos_stempel()
 returns trigger
 language plpgsql security definer set search_path = public
@@ -677,6 +712,12 @@ begin
   if auth.uid() is null or current_setting('reunie.comite', true) = '1' then return new; end if;
   if (select count(*) from fotos where auteur = auth.uid() and status <> 'afgewezen') >= 30 then
     raise exception 'max' using errcode = '22023';
+  end if;
+  if not exists (select 1 from verhalen v where v.id = new.verhaal and v.auteur = auth.uid()) then
+    raise exception 'verhaal' using errcode = '42501';
+  end if;
+  if (select count(*) from fotos f where f.verhaal = new.verhaal and f.status <> 'afgewezen') >= 10 then
+    raise exception 'max10' using errcode = '22023';
   end if;
   new.auteur := auth.uid(); new.status := 'nieuw'; new.aangemaakt := now(); new.bijgewerkt := now();
   new.melding := null; new.gemeld_door := null; new.gemeld_op := null; new.toelichting := null;
@@ -713,7 +754,9 @@ as $$
 begin
   return exists (select 1 from fotos f
     where naam in (f.pad || '.jpg', f.pad || '-klein.jpg', f.pad || '-groot.jpg')
-      and (f.auteur = auth.uid() or public.is_beheerder() or (f.status = 'geplaatst' and public.mag_verhalen())))
+      and (f.auteur = auth.uid() or public.is_beheerder()
+           or (f.status = 'geplaatst' and public.mag_verhalen()
+               and exists (select 1 from verhalen v where v.id = f.verhaal and v.status = 'geplaatst'))))
   or exists (select 1 from profielfotos p
     where naam = p.pad || '.jpg'
       and (p.auteur = auth.uid() or public.is_beheerder() or (p.status = 'zichtbaar' and public.mag_verhalen())))
@@ -747,7 +790,7 @@ create policy "fotos verwijderen" on storage.objects
 create or replace function public.aantal_fotos()
 returns int
 language sql stable security definer set search_path = public
-as $$ select count(*)::int from fotos where status = 'geplaatst'; $$;
+as $$ select count(*)::int from fotos f join verhalen v on v.id = f.verhaal where f.status = 'geplaatst' and v.status = 'geplaatst'; $$;
 
 -- Placed photos plus your own, newest first; the name follows "Wie komen er?" like the stories.
 create or replace function public.fotos_lijst()
@@ -1032,7 +1075,8 @@ as $$
 begin
   if not is_beheerder() then return 0; end if;
   return (select count(*)::int from verhalen where status in ('nieuw', 'gemeld'))
-       + (select count(*)::int from fotos where status in ('nieuw', 'gemeld'))
+       + (select count(*)::int from fotos f join verhalen v on v.id = f.verhaal
+          where f.status = 'gemeld' or (f.status = 'nieuw' and v.status = 'geplaatst'))
        + (select count(*)::int from profielfotos where status = 'gemeld')
        + (select count(*)::int from reacties where status = 'gemeld');
 end;
@@ -1238,7 +1282,8 @@ begin
                    or exists (select 1 from berichten m where m.gesprek = g.id and not m.systeem
                               and m.auteur is distinct from ik and m.aangemaakt > coalesce(z.tijd, grens))),
     'beoordelen_nieuw', (select count(*)::int from verhalen where status in ('nieuw', 'gemeld') and bijgewerkt > b)
-                      + (select count(*)::int from fotos where status in ('nieuw', 'gemeld') and bijgewerkt > b)
+                      + (select count(*)::int from fotos f join verhalen v on v.id = f.verhaal
+                         where (f.status = 'gemeld' or (f.status = 'nieuw' and v.status = 'geplaatst')) and f.bijgewerkt > b)
                       + (select count(*)::int from profielfotos where status = 'gemeld' and bijgewerkt > b)
                       + (select count(*)::int from reacties where status = 'gemeld' and bijgewerkt > b),
     'beoordelen', aantal_te_beoordelen());
@@ -1293,6 +1338,11 @@ as $$
 declare n int;
 begin
   if not mag_verhalen() then raise exception 'alleen voor deelnemers' using errcode = '42501'; end if;
+  -- Since December 2026 hearts belong to the herinnering, also when given on one of its photos.
+  if soort = 'foto' then
+    select f.verhaal into ref from fotos f where f.id = ref;
+    soort := 'verhaal';
+  end if;
   if soort = 'verhaal' then
     if not exists (select 1 from verhalen v where v.id = ref and v.status = 'geplaatst' and v.auteur <> auth.uid()) then
       raise exception 'niet mogelijk' using errcode = '42501';
@@ -1426,6 +1476,11 @@ begin
   if not mag_verhalen() then raise exception 'alleen voor deelnemers' using errcode = '42501'; end if;
   if t = '' or char_length(t) > 500 then raise exception 'lengte' using errcode = '22023'; end if;
   if num_nonnulls(verhaal, foto, ouder) > 1 then raise exception 'onbekend doel' using errcode = '22023'; end if;
+  -- Since December 2026 reactions belong to the herinnering, also when placed on one of its photos.
+  if foto is not null then
+    select f.verhaal into verhaal from fotos f where f.id = foto;
+    foto := null;
+  end if;
   if verhaal is not null and not exists (select 1 from verhalen v where v.id = verhaal and v.status = 'geplaatst')
      or foto is not null and not exists (select 1 from fotos f where f.id = foto and f.status = 'geplaatst')
      or ouder is not null and not exists (select 1 from reacties o where o.id = ouder and o.status = 'zichtbaar'
@@ -2419,6 +2474,209 @@ grant execute on function public.speur_koppel(uuid, uuid) to authenticated;
 grant execute on function public.speur_niet_dubbel(uuid, uuid) to authenticated;
 grant execute on function public.speur_voorstel(uuid, boolean) to authenticated;
 grant execute on function public.speur_melding(uuid, text) to authenticated;
+
+-- ---------------------------------------------------------------- herinneringen (December 2026)
+
+-- Verhalen and Foto's are one thing now: a herinnering (a row in verhalen) with text, photos
+-- (fotos.verhaal) or both. Hearts and reactions belong to the herinnering; each photo keeps its
+-- own status, so one photo can be reported or rejected without the rest. Safe to run again:
+-- photos without a herinnering (from the old site, or an album photo of the Speurtocht) get one.
+
+-- A new herinnering for photos without one, bypassing verhalen_stempel (status and author given).
+create or replace function public.herinnering_voor(wie uuid, tak text, j int, naam boolean, st text, op timestamptz)
+returns uuid
+language plpgsql security definer set search_path = public
+as $$
+declare
+  i uuid := gen_random_uuid();
+  oud text := coalesce(current_setting('reunie.comite', true), '');
+begin
+  perform set_config('reunie.comite', '1', true);
+  insert into verhalen (id, auteur, titel, tekst, speltak, jaar, toon_naam, status, aangemaakt, bijgewerkt)
+    values (i, wie, '', '', tak, j, naam, st, op, now());
+  perform set_config('reunie.comite', oud, true);       -- never leave the bypass on for the caller
+  return i;
+end;
+$$;
+
+-- Before a photo is added: it joins a herinnering (the one of its upload group, else a new one)
+-- and takes over its speltak, year and toon_naam. Runs before fotos_stempel (alphabetical).
+create or replace function public.fotos_herinnering()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+declare v verhalen;
+begin
+  if new.verhaal is null and new.groep is not null then
+    select f.verhaal into new.verhaal from fotos f where f.groep = new.groep and f.verhaal is not null limit 1;
+  end if;
+  if new.verhaal is null then
+    new.verhaal := herinnering_voor(new.auteur, new.speltak, new.jaar, new.toon_naam,
+                                    case when new.status in ('geplaatst', 'gemeld') then 'geplaatst' else 'nieuw' end,
+                                    coalesce(new.aangemaakt, now()));
+  end if;
+  select * into v from verhalen where id = new.verhaal;
+  new.speltak := v.speltak; new.jaar := v.jaar; new.toon_naam := v.toon_naam;
+  return new;
+end;
+$$;
+drop trigger if exists fotos_herinnering on public.fotos;
+create trigger fotos_herinnering before insert on public.fotos
+  for each row execute function public.fotos_herinnering();
+
+-- After a photo is removed: a herinnering without text and without photos goes too.
+create or replace function public.fotos_weg()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+begin
+  delete from verhalen v where v.id = old.verhaal and trim(v.tekst) = ''
+    and not exists (select 1 from fotos f where f.verhaal = v.id);
+  return null;
+end;
+$$;
+drop trigger if exists fotos_weg on public.fotos;
+create trigger fotos_weg after delete on public.fotos
+  for each row execute function public.fotos_weg();
+
+-- After a herinnering changes: its photos follow its speltak, year and toon_naam (the Speurtocht
+-- and older functions read them from fotos).
+create or replace function public.verhalen_fotos_mee()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if (new.speltak, new.jaar, new.toon_naam) is distinct from (old.speltak, old.jaar, old.toon_naam) then
+    update fotos set speltak = new.speltak, jaar = new.jaar, toon_naam = new.toon_naam where verhaal = new.id;
+  end if;
+  return null;
+end;
+$$;
+drop trigger if exists verhalen_fotos_mee on public.verhalen;
+create trigger verhalen_fotos_mee after update on public.verhalen
+  for each row execute function public.verhalen_fotos_mee();
+
+-- Existing content, once (and again for anything the old site added in between): photos of one
+-- upload group become one herinnering; hearts and reactions on a photo move to it.
+do $$
+declare
+  f record;
+  st text;
+begin
+  for f in select * from fotos where verhaal is null order by aangemaakt, id loop
+    if exists (select 1 from fotos g where g.id = f.id and g.verhaal is not null) then continue; end if;
+    select case when bool_or(g.status in ('geplaatst', 'gemeld')) then 'geplaatst'
+                when bool_and(g.status = 'afgewezen') then 'afgewezen' else 'nieuw' end
+      into st from fotos g where coalesce(g.groep, g.id) = coalesce(f.groep, f.id);
+    update fotos g set verhaal = herinnering_voor(f.auteur, f.speltak, f.jaar, f.toon_naam, st, f.aangemaakt)
+      where g.id = f.id;
+    update fotos g set verhaal = (select x.verhaal from fotos x where x.id = f.id)
+      where f.groep is not null and g.groep = f.groep and g.verhaal is null;
+  end loop;
+  insert into hartjes (verhaal, auteur, aangemaakt)
+    select f.verhaal, h.auteur, min(h.aangemaakt) from hartjes h join fotos f on f.id = h.foto join verhalen v on v.id = f.verhaal
+    where v.auteur <> h.auteur group by f.verhaal, h.auteur
+    on conflict (verhaal, auteur) where verhaal is not null do nothing;
+  delete from hartjes where foto is not null;
+  update reacties r set verhaal = f.verhaal, foto = null from fotos f where f.id = r.foto;
+end;
+$$;
+
+-- Herinneringen for participants: placed ones plus your own (any status), newest first, each
+-- with its photos in order (placed ones; your own also when waiting or reported). A herinnering
+-- of someone else without text and without visible photos is left out. The name follows "Wie
+-- doen er mee?"; comite = shared by the comité (an album photo of the Speurtocht).
+create or replace function public.herinneringen_lijst()
+returns table (id uuid, titel text, tekst text, speltak text, jaar int, eigen boolean, status text,
+               toelichting text, toon_naam boolean, voornaam text, bijnaam text, achternaam text,
+               comite boolean, fotos jsonb, aangemaakt timestamptz)
+language plpgsql stable security definer set search_path = public
+as $$
+#variable_conflict use_column
+begin
+  if not mag_verhalen() then raise exception 'alleen voor deelnemers' using errcode = '42501'; end if;
+  return query
+    with h as (
+      select v.*, v.auteur = auth.uid() as mijn,
+             coalesce((select jsonb_agg(jsonb_build_object('id', f.id, 'pad', f.pad, 'titel', f.titel, 'status', f.status,
+                         'breedte', f.breedte, 'hoogte', f.hoogte, 'groot', f.groot,
+                         'speur', case when v.auteur = auth.uid() then f.speur end, 'aangemaakt', f.aangemaakt)
+                       order by f.volgorde, f.aangemaakt, f.id)
+                       from fotos f where f.verhaal = v.id
+                         and (f.status = 'geplaatst' or (v.auteur = auth.uid() and f.status <> 'afgewezen'))), '[]'::jsonb) as lijst
+      from verhalen v
+      where v.status = 'geplaatst' or v.auteur = auth.uid()
+    )
+    select h.id, h.titel, h.tekst, h.speltak, h.jaar, h.mijn, h.status,
+           case when h.mijn then h.toelichting end, h.toon_naam,
+           case when h.toon_naam and d.toon_voornaam then d.voornaam end,
+           case when h.toon_naam and d.toon_bijnaam and d.bijnaam <> '' then d.bijnaam end,
+           case when h.toon_naam and d.toon_achternaam and d.achternaam <> '' then d.achternaam end,
+           exists (select 1 from fotos f where f.verhaal = h.id and f.pad like 'speurtocht/%'),
+           h.lijst, h.aangemaakt
+    from h left join deelnemers d on d.id = h.auteur
+    where h.mijn or trim(h.tekst) <> '' or jsonb_array_length(h.lijst) > 0
+    order by h.aangemaakt desc, h.id;
+end;
+$$;
+
+-- Author or comité: order and captions of the photos of a herinnering, as a list [{id, titel}]
+-- in the new order. The photos themselves stay the same: no new review.
+create or replace function public.bewerk_fotos(herinnering uuid, lijst jsonb)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if not exists (select 1 from verhalen v where v.id = herinnering and (v.auteur = auth.uid() or is_beheerder())) then
+    raise exception 'geen toegang' using errcode = '42501';
+  end if;
+  update fotos f set volgorde = e.i::int, titel = left(coalesce(trim(e.el ->> 'titel'), ''), 80)
+    from jsonb_array_elements(lijst) with ordinality as e(el, i)
+    where f.id = (e.el ->> 'id')::uuid and f.verhaal = herinnering;
+end;
+$$;
+
+-- Comité: herinneringen that need a decision: new or reported, or with a photo that is reported
+-- or waits on its own (added later to a placed herinnering). Oldest first, with the full author
+-- name and all photos except rejected ones.
+create or replace function public.herinneringen_te_beoordelen()
+returns table (id uuid, titel text, tekst text, speltak text, jaar int, toon_naam boolean, status text,
+               melding text, gemeld_door text, gemeld_op date, auteur_naam text, comite boolean,
+               fotos jsonb, aangemaakt timestamptz, bijgewerkt timestamptz)
+language plpgsql stable security definer set search_path = public
+as $$
+#variable_conflict use_column
+begin
+  if not is_beheerder() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  return query
+    select v.id, v.titel, v.tekst, v.speltak, v.jaar, v.toon_naam, v.status, v.melding, v.gemeld_door, v.gemeld_op,
+           coalesce(nullif(trim(d.voornaam || ' ' || d.achternaam), ''), u.email::text),
+           exists (select 1 from fotos f where f.verhaal = v.id and f.pad like 'speurtocht/%'),
+           coalesce((select jsonb_agg(jsonb_build_object('id', f.id, 'pad', f.pad, 'titel', f.titel, 'status', f.status,
+                       'melding', f.melding, 'gemeld_door', f.gemeld_door, 'gemeld_op', f.gemeld_op,
+                       'breedte', f.breedte, 'hoogte', f.hoogte, 'bijgewerkt', f.bijgewerkt)
+                     order by f.volgorde, f.aangemaakt, f.id)
+                     from fotos f where f.verhaal = v.id and f.status <> 'afgewezen'), '[]'::jsonb),
+           v.aangemaakt,
+           greatest(v.bijgewerkt, (select max(f.bijgewerkt) from fotos f where f.verhaal = v.id and f.status in ('nieuw', 'gemeld')))
+    from verhalen v left join deelnemers d on d.id = v.auteur left join auth.users u on u.id = v.auteur
+    where v.status in ('nieuw', 'gemeld')
+       or exists (select 1 from fotos f where f.verhaal = v.id
+                  and (f.status = 'gemeld' or (f.status = 'nieuw' and v.status = 'geplaatst')))
+    order by v.aangemaakt, v.id;
+end;
+$$;
+
+revoke all on function public.herinnering_voor(uuid, text, int, boolean, text, timestamptz) from public, anon, authenticated;
+revoke all on function public.fotos_herinnering() from public, anon, authenticated;
+revoke all on function public.fotos_weg() from public, anon, authenticated;
+revoke all on function public.verhalen_fotos_mee() from public, anon, authenticated;
+revoke all on function public.herinneringen_lijst() from public, anon, authenticated;
+revoke all on function public.bewerk_fotos(uuid, jsonb) from public, anon, authenticated;
+revoke all on function public.herinneringen_te_beoordelen() from public, anon, authenticated;
+grant execute on function public.herinneringen_lijst() to authenticated;
+grant execute on function public.bewerk_fotos(uuid, jsonb) to authenticated;
+grant execute on function public.herinneringen_te_beoordelen() to authenticated;
 
 -- Comité members: hoofdbeheerders add ordinary beheerders on the site (Beheer > Comité).
 -- Hoofdbeheerders are set here only:

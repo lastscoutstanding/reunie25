@@ -5,8 +5,10 @@
 # {bedrag} wordt het bedrag uit betalen.txt, {privacy} een link naar "Hoe veilig is het?" in de privacyverklaring. E-mailadressen worden vanzelf een link.
 # Regels die met # beginnen worden overgeslagen.
 
-V: Wie mogen er komen?
+V: Wie mogen er meedoen?
 A: Iedereen die lid, leiding, bestuurslid of vrijwilliger is of was bij Scouting Brandevoort, van toen en van nu.
+
+Meedoen kan ook als je op 23 mei niet kunt komen. Je staat dan op "Wie doen er mee?", en bij het Kampvuur lees je de verhalen, bekijk je de foto's en deel je zelf herinneringen. Bij het meedoen kies je of je naar de reünie komt, het nog niet weet of helaas niet kunt. Dat kun je later altijd aanpassen.
 
 V: Hoe laat moet ik er zijn?
 A: De receptie is van 14:00 tot 19:00. Kom wanneer het je uitkomt.

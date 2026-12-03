@@ -156,6 +156,7 @@
   <form method="dialog" id="meld-form">
     <h3 style="margin:0 0 8px" id="meld-kop">Verhaal melden</h3>
     <p style="margin:0 0 10px" id="meld-tekst"></p>
+    <p class="muted" style="margin:0 0 10px;font-size:14px" id="meld-noot" hidden>🔒 Foto's bij het Kampvuur zijn alleen te zien voor wie meedoet, niet voor andere bezoekers van de site.</p>
     <label><span>Wat is er aan de hand? <span class="muted" style="font-weight:400">(optioneel)</span></span><textarea id="meld-reden" maxlength="500" style="min-height:90px"></textarea></label>
     <p class="err" id="meld-fout" hidden></p>
     <div class="acties">
@@ -463,6 +464,7 @@
       verhaal: 'Sta je in dit verhaal en wil je dat liever niet, of klopt er iets niet? Na het melden is het verhaal meteen niet meer te zien.',
       reactie: 'Vind je dit bericht niet oké? Na het melden is het meteen niet meer te zien.',
     }[soort] + ' Het reüniecomité kijkt ernaar en neemt zo nodig contact met je op.';
+    $('meld-noot').hidden = soort !== 'foto';
     $('meld-reden').value = ''; $('meld-fout').hidden = true;
     $('meld').showModal();
   }
@@ -621,7 +623,7 @@
     const aanpassen = f.eigen || comite ? `<button class="linkbtn" type="button" id="lb-bewerk">Aanpassen</button> ` : '';
     const ov = Overleg.knop('foto', f.id, f.titel || 'zonder titel');
     $('lb-actie').innerHTML = speurKnop(f) + aanpassen + (f.eigen ? `<button class="linkbtn" type="button" id="lb-weg">Verwijderen</button>`
-      : `<button class="linkbtn" type="button" id="lb-meld">Sta jij hierop en wil je dat niet? Meld het</button>`) + (ov ? '<br>' + ov : '');
+      : `<button class="linkbtn" type="button" id="lb-meld">Sta je hier liever niet op? Meld het</button>`) + (ov ? '<br>' + ov : '');
     $('lb-vorige').hidden = $('lb-volgende').hidden = zichtbaar.length < 2;
     toonLbReacties(f);
     if (!$('lb').open) { $('lb').showModal(); $('lb').focus(); }

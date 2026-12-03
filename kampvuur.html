@@ -1043,8 +1043,8 @@
       berichten && `${berichten} ${berichten === 1 ? 'bericht' : 'berichten'}`, speur && 'een speurtocht'].filter(Boolean);
     $('buiten-kop').textContent = delen.length ? `Al ${delen.length > 1 ? delen.slice(0, -1).join(', ') + ' en ' + delen.at(-1) : delen[0]} rond het kampvuur!` : 'Verhalen, foto\'s en praatjes van vroeger';
     $('buiten-tekst').textContent = ingelogd
-      ? 'Het kampvuur is er voor wie meedoet aan de reünie. Maak je inschrijving af om verhalen en foto\'s te bekijken en mee te kletsen.'
-      : 'Het kampvuur is er voor wie meedoet aan de reünie. Doe mee of log in om verhalen en foto\'s te bekijken en mee te kletsen.';
+      ? 'Maak je inschrijving af, dan kun je alles lezen en bekijken, en zelf iets delen. Ook als je in mei niet kunt komen.'
+      : 'Ben of was je lid, leiding of vrijwilliger bij Scouting Brandevoort? Doe dan mee, dan kun je alles lezen en bekijken, en zelf iets delen. Ook als je in mei niet kunt komen. Doe je al mee? Log dan in.';
     if (geparkeerd) $('buiten-tekst').textContent = 'Het comité kijkt nog even naar je inschrijving. Tot dan is het kampvuur dicht. Je hoort van ons via reunie@scoutingbrandevoort.nl.';
     $('buiten-knoppen').innerHTML = geparkeerd ? '<a class="btn" href="mijn.html">Mijn inschrijving</a>' : ingelogd ? '<a class="btn" href="inschrijven.html">Inschrijving afmaken</a>'
       : '<a class="btn" href="inschrijven.html">Doe mee</a> <a class="btn ghost" href="inloggen.html">Inloggen</a>';

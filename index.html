@@ -103,7 +103,7 @@
       if (!delen.length) return;
       const lijst = delen.length > 1 ? delen.slice(0, -1).join(', ') + ' en ' + delen.at(-1) : delen[0];
       return blok(`<a class="card" href="kampvuur.html"><h3>Al ${lijst} rond het kampvuur!</h3>
-        <p class="kort muted">Het kampvuur is er voor wie meedoet aan de reünie. ${Data.ingelogd() ? 'Maak je inschrijving af' : 'Doe mee of log in'} om verhalen en foto's te bekijken en mee te kletsen.</p>
+        <p class="kort muted">${Data.ingelogd() ? 'Maak je inschrijving af, dan kun je alles lezen en bekijken, en zelf iets delen.' : 'Ben of was je lid, leiding of vrijwilliger bij Scouting Brandevoort? Doe dan mee, dan kun je alles lezen en bekijken, en zelf iets delen.'} Ook als je in mei niet kunt komen.</p>
         <span class="verder">Naar het kampvuur →</span></a>`);
     }
     const [verhalen, fotos, reacties] = await Promise.all([Data.verhalen().catch(() => []), Data.fotos().catch(() => []), Data.reacties().catch(() => [])]);

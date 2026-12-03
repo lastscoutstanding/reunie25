@@ -85,6 +85,7 @@ const Data = (() => {
   const DEMO_PROFIEL = 'reunie25.demo.profiel';
   const DEMO_REACTIES = 'reunie25.demo.reacties';
   const MAX_FOTOS = 30;
+  const MAX_PER_HERINNERING = 10;
   const AUTH = 'reunie25.auth';
   const DEMO_CODE = '123456';
 
@@ -111,6 +112,7 @@ const Data = (() => {
     zelf_parkeren: 'Jezelf parkeren kan niet.',
     comite_parkeren: 'Dit adres hoort bij het comité en kan niet geparkeerd worden. Haal het eerst weg uit het comité.',
     max: 'Je hebt het maximum van 30 foto\'s bereikt. Wil je een andere delen? Verwijder dan eerst een van je eigen foto\'s.',
+    max10: 'Een herinnering heeft maximaal 10 foto\'s.',
     upload: 'Het versturen van een foto lukte niet. Probeer het later opnieuw.',
     profielmax: 'Het opslaan van je foto lukte niet. Probeer het later opnieuw.',
     te_snel: 'Je hebt het afgelopen uur al veel berichten geplaatst. Probeer het straks nog eens.',
@@ -220,6 +222,10 @@ const Data = (() => {
     { id: 'demo-v3', auteur: 'tim.hendriks@voorbeeld.nl', titel: 'De verdwenen kampvuurpan', speltak: 'Scouts', jaar: 2010, toon_naam: true,
       status: 'nieuw', aangemaakt: '2026-11-19T08:00:00Z',
       tekst: 'Op zomerkamp was op de laatste avond ineens de grote pan weg. Twee dagen later stond hij, gepoetst en wel, op de stoep van de blokhut.' },
+    // A herinnering with text and five photos (demo-h5-0 … demo-h5-4 below).
+    { id: 'demo-h5', auteur: 'lotte.smits@voorbeeld.nl', titel: 'Zomerkamp Neerpelt', speltak: 'Scouts', jaar: 2011, toon_naam: true,
+      status: 'geplaatst', aangemaakt: '2026-11-28T18:00:00Z',
+      tekst: 'Vijf dagen regen, en toch het beste kamp ooit. Op de laatste avond stond het hele veld blank, dus we hebben het kampvuur in de keukentent gehouden. De leiding deed alsof dat zo gepland was.' },
   ];
   // Photos in DEMO: rows in localStorage, image files only in memory (gone after a reload,
   // then a coloured placeholder is shown). Sample photos are placeholders too.
@@ -239,7 +245,10 @@ const Data = (() => {
     // A group photo Tim proposed for the Speurtocht (drawn, see groepsfoto()).
     { id: 'demo-fg1', pad: 'demo/groep1', groep: 'demo-gg1', auteur: 'tim.hendriks@voorbeeld.nl', titel: 'Pinksterkamp', speltak: 'Welpen', jaar: 2006,
       toon_naam: true, status: 'geplaatst', aangemaakt: '2026-11-26T12:00:00Z', breedte: 1200, hoogte: 800, speur: 'voorgesteld', groot: true },
-  ]);
+  ], ['Groepsfoto bij de poort', 'De keukentent', 'Noor in haar gele regenjas', 'Het veld na vijf dagen regen', 'Laatste avond'].map((titel, i) => ({
+    id: 'demo-h5-' + i, pad: 'demo/h5-' + i, groep: 'demo-gh5', verhaal: 'demo-h5', volgorde: i, auteur: 'lotte.smits@voorbeeld.nl', titel,
+    speltak: 'Scouts', jaar: 2011, toon_naam: true, status: 'geplaatst', aangemaakt: '2026-11-28T18:00:00Z', breedte: i === 2 ? 600 : 800, hoogte: i === 2 ? 800 : 600,
+  })));
   // Hearts in DEMO: {soort, ref, auteur}; the samples come from made-up participants.
   const hartjesStore = () => lees(DEMO_HARTJES, null)
     ?? [['verhaal', 'demo-v1', 4], ['verhaal', 'demo-v2', 7], ['foto', 'demo-f0', 3], ['foto', 'demo-f1', 12], ['foto', 'demo-f3', 1]]
@@ -304,6 +313,52 @@ const Data = (() => {
     schrijf(DEMO_REACTIES, lijst);
     return lijst;
   })();
+
+  // Herinneringen (December 2026): photos without a herinnering get one (one per upload group);
+  // hearts and reactions on a photo move to its herinnering. Runs once per page load in DEMO.
+  function demoOmzetten() {
+    const fotos = fotosStore(), verhalen = verhalenStore();
+    for (const f of [...fotos].sort((a, b) => a.aangemaakt.localeCompare(b.aangemaakt))) {
+      if (f.verhaal) continue;
+      const al = f.groep && fotos.find(g => g.groep === f.groep && g.verhaal);
+      if (al) { f.verhaal = al.verhaal; continue; }
+      const groep = fotos.filter(g => (g.groep || g.id) === (f.groep || f.id));
+      const status = groep.some(g => ['geplaatst', 'gemeld'].includes(g.status)) ? 'geplaatst'
+        : groep.every(g => g.status === 'afgewezen') ? 'afgewezen' : 'nieuw';
+      f.verhaal = 'demo-h-' + f.id;
+      verhalen.push({ id: f.verhaal, auteur: f.auteur, titel: '', tekst: '', speltak: f.speltak || null, jaar: f.jaar || null,
+        toon_naam: f.toon_naam !== false, status, aangemaakt: f.aangemaakt });
+    }
+    fotos.forEach(f => { f.volgorde ??= 0; });
+    const naar = id => fotos.find(f => f.id === id)?.verhaal;
+    const hartjes = [];
+    for (const h of hartjesStore()) {
+      const x = h.soort === 'foto' ? { soort: 'verhaal', ref: naar(h.ref), auteur: h.auteur } : h;
+      if (x.ref && !hartjes.some(y => y.soort === x.soort && y.ref === x.ref && y.auteur === x.auteur)) hartjes.push(x);
+    }
+    const reacties = reactiesStore().map(r => r.foto ? { ...r, verhaal: naar(r.foto) || null, foto: null } : r);
+    schrijf(DEMO_FOTOS, fotos); schrijf(DEMO_VERHALEN, verhalen); schrijf(DEMO_HARTJES, hartjes); schrijf(DEMO_REACTIES, reacties);
+  }
+  // A herinnering as pages get it (see herinneringen_lijst in the schema).
+  function demoHerinnering(v, ik, fotos) {
+    const p = v.toon_naam && demoPersoon(v.auteur), n = p ? publiek(p) : {}, eigen = v.auteur === ik;
+    const lijst = fotos.filter(f => f.verhaal === v.id && (f.status === 'geplaatst' || (eigen && f.status !== 'afgewezen')))
+      .sort((a, b) => (a.volgorde || 0) - (b.volgorde || 0) || a.aangemaakt.localeCompare(b.aangemaakt))
+      .map(f => ({ id: f.id, pad: f.pad, titel: f.titel || '', status: f.status, breedte: f.breedte || null, hoogte: f.hoogte || null,
+        groot: !!f.groot, speur: eigen ? f.speur || null : null, aangemaakt: f.aangemaakt }));
+    return { id: v.id, titel: v.titel || '', tekst: v.tekst || '', speltak: v.speltak || null, jaar: v.jaar || null, eigen, status: v.status,
+      toelichting: eigen ? v.toelichting || null : null, toon_naam: v.toon_naam,
+      voornaam: n.voornaam || null, bijnaam: n.bijnaam || null, achternaam: n.achternaam || null,
+      comite: fotos.some(f => f.verhaal === v.id && f.pad.startsWith('speurtocht/')), fotos: lijst, aangemaakt: v.aangemaakt };
+  }
+  // A herinnering is gone: its hearts and reactions too (rij: also the row itself).
+  function demoHerinneringWeg(id, { rij = true } = {}) {
+    if (rij) schrijf(DEMO_VERHALEN, verhalenStore().filter(v => v.id !== id));
+    schrijf(DEMO_HARTJES, hartjesStore().filter(h => !(h.soort === 'verhaal' && h.ref === id)));
+    schrijf(DEMO_REACTIES, reactiesStore().filter(r => r.verhaal !== id));
+  }
+  // A photo is shown to others when it and its herinnering are placed.
+  const demoZichtbaar = (f, verhalen = verhalenStore()) => f.status === 'geplaatst' && verhalen.some(v => v.id === f.verhaal && v.status === 'geplaatst');
 
   const nu = () => new Date().toISOString();
   const demoId = soort => `demo-${soort}${Date.now()}${Math.floor(Math.random() * 1000)}`;
@@ -817,12 +872,99 @@ const Data = (() => {
       return lijst[id];
     },
     async geefVrij(id) { const lijst = geparkeerdLijst(); delete lijst[id]; schrijf(DEMO_GEPARKEERD, lijst); },
-    async aantalVerhalen() { return verhalenStore().filter(v => v.status === 'geplaatst').length; },
+    async aantalVerhalen() {
+      const fotos = fotosStore();
+      return verhalenStore().filter(v => v.status === 'geplaatst' && ((v.tekst || '').trim() || fotos.some(f => f.verhaal === v.id && f.status === 'geplaatst'))).length;
+    },
+    // ---- herinneringen (verhalen and photos together) ----
+    async herinneringen() {
+      const ik = lees(DEMO_SESSIE, null);
+      if (!ik) throw fout('sessie', MELD.sessie);
+      const fotos = fotosStore();
+      return verhalenStore().filter(v => v.status === 'geplaatst' || v.auteur === ik)
+        .map(v => demoHerinnering(v, ik, fotos))
+        .filter(h => h.eigen || h.tekst.trim() || h.fotos.length)
+        .sort((a, b) => b.aangemaakt.localeCompare(a.aangemaakt));
+    },
+    // New herinnering (no id) or a change to your own. A new title or text waits for the comité
+    // again; speltak, year and showing your name do not. Returns the id.
+    async bewaarHerinnering(h) {
+      const ik = lees(DEMO_SESSIE, null);
+      if (!ik) throw fout('sessie', MELD.sessie);
+      const lijst = verhalenStore();
+      const velden = { titel: (h.titel || '').trim().slice(0, 80), tekst: (h.tekst || '').trim().slice(0, 3000), speltak: h.speltak || null,
+        jaar: h.jaar || null, toon_naam: !!h.toon_naam };
+      const opnieuw = { status: 'nieuw', toelichting: null, melding: null, gemeld_door: null, gemeld_op: null, bijgewerkt: nu() };
+      let v = lijst.find(x => x.id === h.id && x.auteur === ik);
+      if (v) {
+        const anders = v.titel !== velden.titel || v.tekst !== velden.tekst;
+        Object.assign(v, velden, anders ? opnieuw : {});
+      } else lijst.push(v = { id: demoId('h'), auteur: ik, aangemaakt: nu(), ...velden, ...opnieuw });
+      schrijf(DEMO_VERHALEN, lijst);
+      schrijf(DEMO_FOTOS, fotosStore().map(f => f.verhaal === v.id ? { ...f, speltak: v.speltak, jaar: v.jaar, toon_naam: v.toon_naam } : f));
+      return v.id;
+    },
+    // Photos for a herinnering of your own: items [{ groot, klein, extra?, speur?, titel, breedte, hoogte }].
+    // Each waits for the comité (placed with the herinnering, or on its own when added later).
+    async voegFotosToe(verhaal, items, voortgang = () => {}) {
+      const ik = lees(DEMO_SESSIE, null);
+      if (!ik) throw fout('sessie', MELD.sessie);
+      const v = verhalenStore().find(x => x.id === verhaal && x.auteur === ik);
+      if (!v) throw fout('weg', MELD.weg);
+      for (const [i, it] of items.entries()) {
+        const lijst = fotosStore();
+        if (lijst.filter(f => f.auteur === ik && f.status !== 'afgewezen').length >= MAX_FOTOS) throw fout('max', MELD.max);
+        const erin = lijst.filter(f => f.verhaal === verhaal && f.status !== 'afgewezen');
+        if (erin.length >= MAX_PER_HERINNERING) throw fout('max10', MELD.max10);
+        voortgang(i);
+        const id = demoId('f'), pad = `demo/${id}`;
+        demoBestanden.set(pad + '.jpg', URL.createObjectURL(it.groot));
+        demoBestanden.set(pad + '-klein.jpg', URL.createObjectURL(it.klein));
+        if (it.speur && it.extra) demoBestanden.set(pad + '-groot.jpg', URL.createObjectURL(it.extra));
+        lijst.push({ id, pad, groep: verhaal, verhaal, volgorde: Math.max(-1, ...erin.map(f => f.volgorde || 0)) + 1, auteur: ik,
+          titel: (it.titel || '').trim().slice(0, 80), speltak: v.speltak, jaar: v.jaar, toon_naam: v.toon_naam, status: 'nieuw',
+          aangemaakt: nu(), bijgewerkt: nu(), breedte: it.breedte, hoogte: it.hoogte, speur: it.speur ? 'voorgesteld' : null, groot: !!(it.speur && it.extra) });
+        schrijf(DEMO_FOTOS, lijst);
+      }
+      voortgang(items.length);
+    },
+    // Order and captions: lijst [{ id, titel }] in the new order. No new review.
+    async bewerkFotos(verhaal, lijst) {
+      const fotos = fotosStore();
+      lijst.forEach((x, i) => { const f = fotos.find(y => y.id === x.id && y.verhaal === verhaal); if (f) Object.assign(f, { volgorde: i + 1, titel: (x.titel || '').trim().slice(0, 80) }); });
+      schrijf(DEMO_FOTOS, fotos);
+    },
+    // Your own herinnering, with its photos (and a dossier made from one of them).
+    async verwijderHerinnering(id) {
+      const ik = lees(DEMO_SESSIE, null);
+      if (!verhalenStore().some(v => v.id === id && v.auteur === ik)) return;
+      for (const f of fotosStore().filter(f => f.verhaal === id)) await this.verwijderFoto(f.id);
+      demoHerinneringWeg(id);
+    },
+    async herinneringenTeBeoordelen() {
+      if (!lees(DEMO_SESSIE, null)) return [];
+      const fotos = fotosStore();
+      return verhalenStore().filter(v => ['nieuw', 'gemeld'].includes(v.status)
+          || fotos.some(f => f.verhaal === v.id && (f.status === 'gemeld' || (f.status === 'nieuw' && v.status === 'geplaatst'))))
+        .sort((a, b) => a.aangemaakt.localeCompare(b.aangemaakt))
+        .map(v => {
+          const lijst = fotos.filter(f => f.verhaal === v.id && f.status !== 'afgewezen')
+            .sort((a, b) => (a.volgorde || 0) - (b.volgorde || 0) || a.aangemaakt.localeCompare(b.aangemaakt));
+          return { id: v.id, titel: v.titel || '', tekst: v.tekst || '', speltak: v.speltak || null, jaar: v.jaar || null, toon_naam: v.toon_naam,
+            status: v.status, melding: v.melding || null, gemeld_door: v.gemeld_door || null, gemeld_op: v.gemeld_op || null,
+            auteur_naam: demoNaam(v.auteur) || v.auteur, comite: lijst.some(f => f.pad.startsWith('speurtocht/')),
+            fotos: lijst.map(f => ({ id: f.id, pad: f.pad, titel: f.titel || '', status: f.status, melding: f.melding || null,
+              gemeld_door: f.gemeld_door || null, gemeld_op: f.gemeld_op || null, breedte: f.breedte || null, hoogte: f.hoogte || null,
+              bijgewerkt: f.bijgewerkt || f.aangemaakt })),
+            aangemaakt: v.aangemaakt,
+            bijgewerkt: [v.bijgewerkt || v.aangemaakt, ...lijst.filter(f => ['nieuw', 'gemeld'].includes(f.status)).map(f => f.bijgewerkt || f.aangemaakt)].sort().at(-1) };
+        });
+    },
     async magVerhalen() { const ik = lees(DEMO_SESSIE, null); return !!ik && !geparkeerdLijst()[ik]; },
     async verhalen() {
       const ik = lees(DEMO_SESSIE, null);
       if (!ik) throw fout('sessie', MELD.sessie);
-      return verhalenStore().filter(v => v.status === 'geplaatst' || v.auteur === ik)
+      return verhalenStore().filter(v => (v.status === 'geplaatst' || v.auteur === ik) && (v.tekst || '').trim())
         .sort((a, b) => b.aangemaakt.localeCompare(a.aangemaakt))
         .map(v => {
           const p = v.toon_naam && demoPersoon(v.auteur);
@@ -863,13 +1005,19 @@ const Data = (() => {
       let lijst = verhalenStore();
       const v = lijst.find(x => x.id === id);
       if (!v) return;
-      if (actie === 'plaatsen') Object.assign(v, { status: 'geplaatst', toelichting: null, melding: null, gemeld_door: null, gemeld_op: null });
-      else if (actie === 'afwijzen') Object.assign(v, { status: 'afgewezen', toelichting: notitie.trim() || null });
+      if (actie === 'plaatsen') {
+        Object.assign(v, { status: 'geplaatst', toelichting: null, melding: null, gemeld_door: null, gemeld_op: null });
+        schrijf(DEMO_FOTOS, fotosStore().map(f => f.verhaal === id && f.status === 'nieuw' ? { ...f, status: 'geplaatst', bijgewerkt: nu() } : f));
+      } else if (actie === 'afwijzen') Object.assign(v, { status: 'afgewezen', toelichting: notitie.trim() || null });
       else if (actie === 'aanpassen') Object.assign(v, { titel, tekst });
-      else if (actie === 'verwijderen') lijst = lijst.filter(x => x !== v);
+      else if (actie === 'verwijderen') {
+        lijst = lijst.filter(x => x !== v);
+        schrijf(DEMO_FOTOS, fotosStore().filter(f => f.verhaal !== id));
+        demoHerinneringWeg(id, { rij: false });
+      }
       schrijf(DEMO_VERHALEN, lijst);
     },
-    async aantalFotos() { return fotosStore().filter(f => f.status === 'geplaatst').length; },
+    async aantalFotos() { const v = verhalenStore(); return fotosStore().filter(f => demoZichtbaar(f, v)).length; },
     async fotos() {
       const ik = lees(DEMO_SESSIE, null);
       if (!ik) throw fout('sessie', MELD.sessie);
@@ -951,7 +1099,10 @@ const Data = (() => {
     async verwijderFoto(id) {
       const ik = lees(DEMO_SESSIE, null);
       if (!fotosStore().some(f => f.id === id && f.auteur === ik)) return;
+      const verhaal = fotosStore().find(f => f.id === id)?.verhaal;
       schrijf(DEMO_FOTOS, fotosStore().filter(f => f.id !== id));
+      const v = verhalenStore().find(x => x.id === verhaal);
+      if (v && !(v.tekst || '').trim() && !fotosStore().some(f => f.verhaal === verhaal)) demoHerinneringWeg(verhaal);
       // A dossier made from this photo goes with it; an album copy just leaves the album.
       const st = speurStore(), o = st.dossiers.find(x => x.foto === id);
       st.dossiers.forEach(x => { if (x.album === id) x.album = null; });
@@ -1010,6 +1161,7 @@ const Data = (() => {
     async zetHartje(soort, ref, aan) {
       const ik = lees(DEMO_SESSIE, null);
       if (!ik) throw fout('sessie', MELD.sessie);
+      if (soort === 'foto') { ref = fotosStore().find(f => f.id === ref)?.verhaal; soort = 'verhaal'; }
       const item = (soort === 'verhaal' ? verhalenStore() : fotosStore()).find(x => x.id === ref && x.status === 'geplaatst');
       if (!item || item.auteur === ik) throw new Error('Dat kan hier niet.');
       const lijst = hartjesStore().filter(h => !(h.soort === soort && h.ref === ref && h.auteur === ik));
@@ -1019,8 +1171,9 @@ const Data = (() => {
     },
     async aantalTeBeoordelen() {
       if (!lees(DEMO_SESSIE, null)) return 0;
-      return verhalenStore().filter(v => ['nieuw', 'gemeld'].includes(v.status)).length
-        + fotosStore().filter(f => ['nieuw', 'gemeld'].includes(f.status)).length
+      const v = verhalenStore();
+      return v.filter(x => ['nieuw', 'gemeld'].includes(x.status)).length
+        + fotosStore().filter(f => f.status === 'gemeld' || (f.status === 'nieuw' && v.some(x => x.id === f.verhaal && x.status === 'geplaatst'))).length
         + profielStore().filter(x => x.status === 'gemeld').length
         + reactiesStore().filter(x => x.status === 'gemeld').length;
     },
@@ -1037,7 +1190,10 @@ const Data = (() => {
     async nieuwVoorMij() {
       if (!lees(DEMO_SESSIE, null)) return { overleg: 0, beoordelen_nieuw: 0, beoordelen: 0 };
       const z = lees(DEMO_GEZIEN, {}), b = grens(z, 'beoordelen:');
-      const wacht = [...verhalenStore(), ...fotosStore(), ...profielStore(), ...reactiesStore()].filter(x => ['nieuw', 'gemeld'].includes(x.status));
+      const v = verhalenStore();
+      const fotoWacht = f => f.status === 'gemeld' || (f.status === 'nieuw' && v.some(x => x.id === f.verhaal && x.status === 'geplaatst'));
+      const wacht = [...v.filter(x => ['nieuw', 'gemeld'].includes(x.status)), ...fotosStore().filter(fotoWacht),
+        ...[...profielStore(), ...reactiesStore()].filter(x => x.status === 'gemeld')];
       return {
         overleg: (await this.overleg()).filter(g => isNieuw(g, z)).length,
         beoordelen_nieuw: wacht.filter(x => Date.parse(x.bijgewerkt || x.aangemaakt) > b).length,
@@ -1116,6 +1272,7 @@ const Data = (() => {
       if (!ik) throw fout('sessie', MELD.sessie);
       const t = String(tekst || '').trim();
       if (!t || t.length > 500) throw fout('lengte', MELD.lengte);
+      if (foto) { verhaal = fotosStore().find(f => f.id === foto)?.verhaal || null; foto = null; }
       const lijst = reactiesStore();
       const bestaat = verhaal ? verhalenStore().some(x => x.id === verhaal && x.status === 'geplaatst')
         : foto ? fotosStore().some(x => x.id === foto && x.status === 'geplaatst')
@@ -1382,6 +1539,66 @@ const Data = (() => {
       const t = await moetToken();
       return await verzoek('/rest/v1/rpc/verhalen_lijst', { method: 'POST', token: t, body: {} });
     },
+    // ---- herinneringen (verhalen and photos together) ----
+    async herinneringen() {
+      const t = await moetToken();
+      return await verzoek('/rest/v1/rpc/herinneringen_lijst', { method: 'POST', token: t, body: {} });
+    },
+    // New herinnering (no id) or a change to your own; the database sets status and author
+    // (a new title or text waits for the comité again). Returns the id.
+    async bewaarHerinnering(h) {
+      const t = await moetToken();
+      const body = { titel: (h.titel || '').trim(), tekst: (h.tekst || '').trim(), speltak: h.speltak || null, jaar: h.jaar || null, toon_naam: !!h.toon_naam };
+      if (h.id) {
+        await verzoek(`/rest/v1/verhalen?id=eq.${encodeURIComponent(h.id)}`, { method: 'PATCH', token: t, body, headers: { Prefer: 'return=minimal' } });
+        return h.id;
+      }
+      const id = crypto.randomUUID();
+      await verzoek('/rest/v1/verhalen', { method: 'POST', token: t, body: { ...body, id, auteur: sessie().user.id }, headers: { Prefer: 'return=minimal' } });
+      return id;
+    },
+    // Photos for a herinnering of your own: items [{ groot, klein, extra?, speur?, titel, breedte, hoogte }].
+    // Row first (the database checks the limits), then the files; a failed upload removes the row again.
+    async voegFotosToe(verhaal, items, voortgang = () => {}) {
+      const t = await moetToken(), uid = sessie().user.id;
+      const bestaand = await verzoek(`/rest/v1/fotos?verhaal=eq.${encodeURIComponent(verhaal)}&select=volgorde`, { token: t });
+      let volgorde = Math.max(0, ...bestaand.map(f => f.volgorde || 0));
+      for (const [i, it] of items.entries()) {
+        voortgang(i);
+        const id = crypto.randomUUID(), pad = `${uid}/${id}`;
+        await verzoek('/rest/v1/fotos', { method: 'POST', token: t, headers: { Prefer: 'return=minimal' },
+          body: { id, auteur: uid, pad, groep: verhaal, verhaal, volgorde: ++volgorde, titel: (it.titel || '').trim(), breedte: it.breedte, hoogte: it.hoogte,
+                  ...(it.speur ? { speur: 'voorgesteld', groot: !!it.extra } : {}) } })
+          .catch(e => { throw e.message === 'max' ? fout('max', MELD.max) : e.message === 'max10' ? fout('max10', MELD.max10) : e; });
+        try {
+          await opslag(`/fotos/${pad}.jpg`, { method: 'POST', token: t, type: 'image/jpeg', body: it.groot });
+          await opslag(`/fotos/${pad}-klein.jpg`, { method: 'POST', token: t, type: 'image/jpeg', body: it.klein });
+          if (it.speur && it.extra) await opslag(`/fotos/${pad}-groot.jpg`, { method: 'POST', token: t, type: 'image/jpeg', body: it.extra });
+        } catch (e) {
+          await verzoek(`/rest/v1/fotos?id=eq.${id}`, { method: 'DELETE', token: t }).catch(() => {});
+          await wisBestanden([pad], t);
+          throw fout('upload', MELD.upload);
+        }
+      }
+      voortgang(items.length);
+    },
+    // Order and captions: lijst [{ id, titel }] in the new order. No new review.
+    async bewerkFotos(verhaal, lijst) {
+      const t = await moetToken();
+      await verzoek('/rest/v1/rpc/bewerk_fotos', { method: 'POST', token: t,
+        body: { herinnering: verhaal, lijst: lijst.map(x => ({ id: x.id, titel: (x.titel || '').trim() })) } });
+    },
+    // Your own herinnering: the row (its photos go with it), then the files in your own folder.
+    async verwijderHerinnering(id) {
+      const t = await moetToken();
+      const fotos = await verzoek(`/rest/v1/fotos?verhaal=eq.${encodeURIComponent(id)}&select=pad`, { token: t });
+      await verzoek(`/rest/v1/verhalen?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', token: t });
+      await wisBestanden(fotos.map(f => f.pad), t);
+    },
+    async herinneringenTeBeoordelen() {
+      const t = await moetToken();
+      return await verzoek('/rest/v1/rpc/herinneringen_te_beoordelen', { method: 'POST', token: t, body: {} });
+    },
     // New story (no id) or a change to your own; the database sets status and author.
     async bewaarVerhaal(v) {
       const t = await moetToken();
@@ -1403,8 +1620,10 @@ const Data = (() => {
     },
     async beoordeel(id, actie, { notitie = '', titel = null, tekst = null } = {}) {
       const t = await moetToken();
-      await verzoek('/rest/v1/rpc/beoordeel_verhaal', { method: 'POST', token: t,
+      const paden = await verzoek('/rest/v1/rpc/beoordeel_verhaal', { method: 'POST', token: t,
         body: { verhaal: id, actie, notitie: notitie || null, nieuwe_titel: titel, nieuwe_tekst: tekst } });
+      // verwijderen: the files of its photos (not those of the Speurtocht album)
+      if (actie === 'verwijderen' && Array.isArray(paden)) await wisBestanden(paden.filter(p => p && !p.startsWith('speurtocht/')), t);
     },
 
     // ---- photos ----
@@ -1787,5 +2006,6 @@ const Data = (() => {
     async speurMelding(cirkel, actie) { await rpc('speur_melding', { cirkel, actie }); },
   };
 
+  if (DEMO) demoOmzetten();
   return { DEMO, DEMO_CODE, publiek, isNieuw, ...(DEMO ? { ...demo, ...demoSpeur } : { ...live, ...liveSpeur }) };
 })();

@@ -30,6 +30,7 @@
   .poster { container-type: inline-size; width: 100%; aspect-ratio: 210 / 297; background: #fff; overflow: hidden;
             display: flex; flex-direction: column; }
   .poster p { margin: 0; }
+  .poster[hidden] { display: none; }
 
   .top { position: relative; background: #2c4696; color: #fff; padding: 5.5cqw 7cqw 4.5cqw; }
   .kop { display: flex; align-items: center; justify-content: space-between; gap: 3cqw; }
@@ -62,6 +63,22 @@
   .url { font-size: 3.6cqw; font-weight: 700; color: #2c4696; margin-top: 1.6cqw !important; }
   .vraag { font-size: 3cqw; color: #5f6b80; margin-top: 2cqw !important; }
 
+  /* Poster 2 "De route": the site is the party now, the reunion is the finish */
+  .pR h2 { margin-top: 2.5cqw; padding-right: 20cqw; font-size: 8.5cqw; line-height: 1.02; }
+  .pR .sub { margin-top: 2cqw !important; font-size: 3.4cqw; line-height: 1.4; }
+  .pR ol.route { position: relative; padding: 3.5cqw 7cqw 0; gap: 1.8cqw; }
+  .pR .route::before { content: ""; position: absolute; left: 11cqw; top: 6cqw; bottom: 6cqw; border-left: .7cqw dashed #c9d2e6; }
+  .pR .route li { position: relative; gap: 4cqw; }
+  .pR .route .n { width: 8cqw; height: 8cqw; font-size: 4.2cqw; }
+  .pR .route b { font-size: 4.1cqw; }
+  .pR .route span { font-size: 2.9cqw; }
+  .pR .route .finish { background: #2c4696; color: #fff; border-radius: 3cqw; padding: 2cqw 3cqw; margin: 0 -3cqw; }
+  .pR .route .finish .n { background: #fff; }
+  .pR .route .finish b { color: #ffe400; font-size: 4.6cqw; }
+  .pR .route .finish span { color: #fff; opacity: .9; }
+  .pR .voet { margin-bottom: 4cqw; padding-top: 3cqw; }
+  .pR .qr { width: 21cqw; }
+
   @media print {
     body { background: #fff; }
     .balk { display: none; }
@@ -74,8 +91,12 @@
 </head>
 <body>
   <div class="balk">
-    <h1>Poster</h1>
-    <p>Print op A4 of A3. Kies het formaat en druk op Printen; met "Bewaar als PDF" krijg je een bestand voor de drukker. Zet in het printvenster "Achtergronden" of "Achtergrondafbeeldingen" aan.</p>
+    <h1>Posters</h1>
+    <p>Twee posters, elk op A4 of A3. Kies de poster en het formaat en druk op Printen; met "Bewaar als PDF" krijg je een bestand voor de drukker. Zet in het printvenster "Achtergronden" of "Achtergrondafbeeldingen" aan.</p>
+    <div class="keuzes">
+      <label><input type="radio" name="poster" value="reunie" checked> 25 jaar! Reünie</label>
+      <label><input type="radio" name="poster" value="route"> Het feest begint nu al</label>
+    </div>
     <div class="keuzes">
       <label><input type="radio" name="formaat" value="A4" checked> A4</label>
       <label><input type="radio" name="formaat" value="A3"> A3</label>
@@ -86,7 +107,7 @@
   </div>
 
   <div class="vel" id="vel">
-    <div class="poster">
+    <div class="poster" id="p-reunie">
       <div class="top">
         <div class="kop">
           <div class="logo"><img src="logo-wit.svg" alt="Logo Scouting Brandevoort"><span>Scouting Brandevoort<small>2001 – 2026</small></span></div>
@@ -109,6 +130,32 @@
         </div>
       </div>
     </div>
+
+    <div class="poster pR" id="p-route" hidden>
+      <div class="top">
+        <div class="kop">
+          <div class="logo"><img src="logo-wit.svg" alt="Logo Scouting Brandevoort"><span>Scouting Brandevoort<small>2001 – 2026</small></span></div>
+          <figure class="toen"><span class="sticker"><img src="logo-oud.png" alt="Het oude logo van Scouting Brandevoort"></span><figcaption>toen</figcaption></figure>
+        </div>
+        <h2>Het feest begint <span>nu al</span></h2>
+        <p class="sub">Je hoeft niet tot mei te wachten: met scouts van nu en toen vieren we het nu al online.</p>
+      </div>
+      <ol class="route">
+        <li><span class="n">✋</span><div><b>Doe mee</b><span>Ook als je nog niet weet of je in mei kunt.</span></div></li>
+        <li><span class="n">📸</span><div><b>Deel je herinneringen</b><span>Foto's en verhalen van kampen en opkomsten.</span></div></li>
+        <li><span class="n">💬</span><div><b>Klets bij het Kampvuur</b><span>Zie wie er nog meer is en haal oude verhalen op.</span></div></li>
+        <li><span class="n">🔍</span><div><b>Help zoeken</b><span>Wie staat er op de oude groepsfoto's?</span></div></li>
+        <li class="finish"><span class="n">🏁</span><div><b>Zondag 23 mei 2027: de reünie</b><span>Het slotfeest in de blokhut. 14:00–19:00, vrije inloop.</span></div></li>
+      </ol>
+      <div class="voet">
+        <div class="qr"><img src="poster-qr.svg" alt="QR-code naar reunie.scoutingbrandevoort.nl"></div>
+        <div>
+          <p class="scan">Scan en ga op tocht</p>
+          <p class="url">reunie.scoutingbrandevoort.nl</p>
+          <p class="vraag">Vragen? reunie@scoutingbrandevoort.nl</p>
+        </div>
+      </div>
+    </div>
   </div>
 <script>
   // Page size and optional white margin for printing
@@ -120,11 +167,15 @@
     vel.style.setProperty('--breed', b + 'mm');
     vel.style.setProperty('--hoog', h + 'mm');
     vel.classList.toggle('rand', document.getElementById('rand').checked);
+    const welke = document.querySelector('[name=poster]:checked').value;
+    document.querySelectorAll('.poster').forEach(p => { p.hidden = p.id !== 'p-' + welke; });
+    document.title = (welke === 'route' ? 'Poster De route' : 'Poster') + ' · Reünie 25 jaar Scouting Brandevoort';
   }
-  // Optional ?formaat=A3&rand=1, handy for printing to PDF from the command line
+  // Optional ?poster=route&formaat=A3&rand=1, handy for printing to PDF from the command line
   const q = new URLSearchParams(location.search);
   if (maten[q.get('formaat')]) document.querySelector(`[name=formaat][value=${q.get('formaat')}]`).checked = true;
   if (q.get('rand') === '1') document.getElementById('rand').checked = true;
+  if (q.get('poster') === 'route') document.querySelector('[name=poster][value=route]').checked = true;
   document.querySelectorAll('.keuzes input').forEach(i => i.addEventListener('change', zet));
   zet();
 </script>

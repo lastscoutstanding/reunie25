@@ -239,4 +239,5 @@ Besloten op 18 en 19 november 2026, na mockups:
 - [ ] Schema opnieuw draaien (2 december 2026): kolom `dossiers.beeld_op`, aangepaste `speur_zet_beeld()`, nieuwe `speur_origineel()`.
 - [x] Herinneringen live (3 december 2026): schema gedraaid door Bas (na een fix in het omzetblok), omzetting gecontroleerd (7 herinneringen, geen foto's, hartjes of reacties achtergebleven), gepusht.
 - [ ] Herinneringen live testen volgens `_docs/herinneringen.md`. Daarna een opruimstap in het schema: oude functies `verhalen_lijst`, `te_beoordelen`, `fotos_lijst`, `fotos_te_beoordelen`, `bewerk_foto` weg.
+- [ ] "Iedereen": één lijst van wie we willen bereiken (inschrijvingen, gevonden personen en de maillijst van 248), met contactmomenten en bounces; besluiten en stappen in `_docs/iedereen.md`. Wacht op de opbouw van het mailbestand, dan eerst een mockup.
 - [ ] Speurtocht verder live testen: naam zetten als deelnemer, voorstel, link doorsturen, melden, koppelen, samenvoegen, spelbeheerder toevoegen en diens weergave.

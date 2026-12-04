@@ -31,15 +31,16 @@
             display: flex; flex-direction: column; }
   .poster p { margin: 0; }
 
-  .top { background: #2c4696; color: #fff; padding: 5.5cqw 7cqw 4.5cqw; }
+  .top { position: relative; background: #2c4696; color: #fff; padding: 5.5cqw 7cqw 4.5cqw; }
   .kop { display: flex; align-items: center; justify-content: space-between; gap: 3cqw; }
   .logo { display: flex; align-items: center; gap: 3cqw; font-weight: 800; font-size: 3.8cqw; line-height: 1.15; }
   .logo img { height: 11cqw; }
   .logo small { display: block; font-weight: 500; font-size: 3cqw; opacity: .85; margin-top: .4cqw; }
-  .toen { display: flex; flex-direction: column; align-items: center; gap: 1.4cqw; margin: 0; flex: none; }
+  /* old logo: stacked, so it hangs at the top right beside the heading instead of making the header row taller */
+  .toen { position: absolute; top: 4cqw; right: 5cqw; display: flex; flex-direction: column; align-items: center; gap: 1.4cqw; margin: 0; }
   .sticker { display: block; background: #fff; padding: 1.1cqw 1.5cqw; border-radius: 1.5cqw;
              box-shadow: 0 .6cqw 1.6cqw rgba(0,0,0,.3); transform: rotate(5deg); line-height: 0; }
-  .sticker img { height: 8cqw; width: auto; }
+  .sticker img { display: block; height: 15cqw; width: auto; }
   .toen figcaption { font-size: 2.7cqw; text-transform: uppercase; letter-spacing: .14em; opacity: .85; }
   h2 { margin: 2.5cqw 0 0; font-size: 10cqw; line-height: 1; font-weight: 900; letter-spacing: -.02em; }
   h2 span { color: #ffe400; }
@@ -89,7 +90,7 @@
       <div class="top">
         <div class="kop">
           <div class="logo"><img src="logo-wit.svg" alt="Logo Scouting Brandevoort"><span>Scouting Brandevoort<small>2001 – 2026</small></span></div>
-          <figure class="toen"><span class="sticker"><img src="logo-oud.gif" alt="Het oude logo van Scouting Brandevoort"></span><figcaption>toen</figcaption></figure>
+          <figure class="toen"><span class="sticker"><img src="logo-oud.png" alt="Het oude logo van Scouting Brandevoort"></span><figcaption>toen</figcaption></figure>
         </div>
         <h2>25 jaar! <span>Reünie</span></h2>
         <p class="wanneer"><b>Zondag 23 mei 2027</b>14:00–19:00 · vrije inloop<br>Blokhut de Brandnetel, Helmond</p>

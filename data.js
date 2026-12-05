@@ -60,6 +60,15 @@
 // or 'd:<key>' (a participant in deelnemers, with what they show on "Wie doen er mee?"), or null.
 // speurBeheer() gives the same for whoever manages it, plus concepts, contact details (comité),
 // voorstellen (a different name for a named circle) and nee (pairs that are not the same person).
+// Persons there also have geboortejaar, bron ('speurtocht' | 'mail': from the comité's mailing
+// list) and, for the comité, adressen [{ adres, terug_op }] (terug_op = the mail came back).
+//
+// Iedereen (Beheer, comité): iedereen() gives { momenten: [{ id, wie, soort, op, batch, door,
+// aangemaakt }] }, the contact log; wie = 'p:<id>' (a person) or a registration id. soort:
+// uitnodiging, herinnering, betaal, foto, anders. contactMarkeer(lijst, soort, op) logs one for
+// everyone in lijst (same kind and day only once) and returns the batch; contactWeg({ batch } or
+// { moment }) undoes; adresZet(persoon, adres, 'toevoegen' | 'weg' | 'terug' | 'niet_terug').
+// Mailed to an address that did not bounce = status 'comite' (and back to 'gezocht' without one).
 //
 // Comité members (beheerders) can also list all registrations and mark payments.
 // Hoofdbeheerders can also add and remove beheerders. Comité member record:
@@ -119,6 +128,7 @@ const Data = (() => {
     te_snel: 'Je hebt het afgelopen uur al veel berichten geplaatst. Probeer het straks nog eens.',
     weg: 'Dit bericht, verhaal of deze foto is er niet meer.',
     lengte: 'Een bericht is maximaal 500 tekens.',
+    geboortejaar: 'Vul een geboortejaar tussen 1900 en 2030 in, of laat het leeg.',
   };
 
   // What others may see of a record: hidden fields become null.
@@ -410,7 +420,7 @@ const Data = (() => {
   const SPEUR_FOTOS = { 'speurtocht/demo-1': [12, '#a9cbe0'], 'speurtocht/demo-2': [9, '#cfe0a9'], 'speurtocht/demo-3': [8, '#e0d3a9'], 'demo/groep1': [10, '#d8c8e8'] };
   // Visible at the Kampvuur: made visible and, when made from a photo, that photo is placed.
   const dz = o => o.status === 'zichtbaar' && (!o.foto || fotosStore().some(f => f.id === o.foto && f.status === 'geplaatst'));
-  const speurStore = () => lees(DEMO_SPEUR, null) ?? (() => {
+  const speurStore = () => iedereenDemo(lees(DEMO_SPEUR, null) ?? (() => {
     const p = (id, voornaam, achternaam = '', extra = {}) => ({ id, voornaam, achternaam, bijnaam: '', status: 'gezocht',
       link_door: null, link_op: null, door: 'lotte.smits@voorbeeld.nl', aangemaakt: geleden(200), ...extra });
     const gezochten = [
@@ -449,8 +459,56 @@ const Data = (() => {
       nee: [] };
     schrijf(DEMO_SPEUR, st);
     return st;
-  })();
+  })());
   const speurBewaar = st => schrijf(DEMO_SPEUR, st);
+
+  // ---- Iedereen in DEMO (5 December 2026) ----
+  // The same store gets addresses ({ id: [{ adres, terug_op }] }) and the contact log (momenten:
+  // [{ id, gezocht | deelnemer, soort, op, batch, door, aangemaakt }]), plus a few people from the
+  // comité's mailing list (bron 'mail'). Added once to a store that doesn't have them yet.
+  function iedereenDemo(st) {
+    if (st.adressen) return st;
+    const mail = (id, voornaam, achternaam, geboortejaar, extra = {}) => ({ id, voornaam, achternaam, bijnaam: '', status: 'comite',
+      link_door: null, link_op: null, door: null, aangemaakt: '2026-11-30T20:00:00Z', geboortejaar, bron: 'mail', ...extra });
+    st.gezochten.push(
+      mail('demo-m1', 'Noor', 'Smits', 2015), mail('demo-m2', 'Daan', 'Verhoeven', 2014), mail('demo-m3', 'Mila', 'de Groot', 2013),
+      mail('demo-m4', 'Finn', 'Smits', 2013), mail('demo-m5', 'Jesse', 'Willems', 2011, { status: 'gezocht' }),
+      mail('demo-m6', 'Sanne', 'de Wit', 1992));
+    st.adressen = {
+      'demo-p7': [{ adres: 'dirk.vanloon@voorbeeld.nl', terug_op: null }],
+      'demo-p10': [{ adres: 'wouter@voorbeeld.nl', terug_op: null }],
+      'demo-m1': [{ adres: 'ouder1.smits@voorbeeld.nl', terug_op: null }, { adres: 'ouder2.smits@voorbeeld.nl', terug_op: null }],
+      'demo-m2': [{ adres: 'fam.verhoeven@voorbeeld.nl', terug_op: null }],
+      'demo-m3': [{ adres: 'degroot@voorbeeld.nl', terug_op: null }, { adres: 'oud.adres.degroot@voorbeeld.nl', terug_op: '2026-12-01' }],
+      'demo-m4': [{ adres: 'lotte.smits@voorbeeld.nl', terug_op: null }],      // a parent who signed up herself
+      'demo-m5': [{ adres: 'willems.thuis@voorbeeld.nl', terug_op: '2026-12-01' }],
+      'demo-m6': [{ adres: 'sanne.dewit@voorbeeld.nl', terug_op: null }],
+    };
+    for (const id of ['demo-p7', 'demo-p10']) if (st.contact[id]) st.contact[id].email = null;
+    const m = (wie, soort, op, batch) => ({ id: demoId('k'), ...(wie.startsWith('voorbeeld-') ? { deelnemer: wie, gezocht: null } : { gezocht: wie, deelnemer: null }),
+      soort, op, batch, door: batch === 'demo-import' ? 'mailbestand' : 'Mark', aangemaakt: op + 'T20:00:00Z' });
+    st.momenten = [
+      ...['demo-m1', 'demo-m2', 'demo-m3', 'demo-m4', 'demo-m5', 'demo-m6', 'demo-p10', 'voorbeeld-0', 'voorbeeld-2', 'voorbeeld-5']
+        .map(w => m(w, 'uitnodiging', '2026-11-30', 'demo-import')),
+      m('demo-p7', 'anders', '2026-11-20', 'demo-a1'),
+      m('demo-m1', 'herinnering', '2026-12-03', 'demo-h1'), m('demo-m2', 'herinnering', '2026-12-03', 'demo-h1'),
+      m('voorbeeld-2', 'betaal', '2026-12-04', 'demo-b1'),
+    ];
+    // Noor is on the concept photo (spelbeheerders see her there, participants don't).
+    const c = st.cirkels.find(x => x.id === 'demo-c3-1');
+    if (c && !c.gezocht && !c.deelnemer) Object.assign(c, { gezocht: 'demo-m1', genoemd_door: 'mark.devries@voorbeeld.nl' });
+    schrijf(DEMO_SPEUR, st);
+    return st;
+  }
+  // Like iedereen_status() in the schema: mailed to an address that did not bounce = comité has contact.
+  function demoStatus(st, id) {
+    const p = st.gezochten.find(x => x.id === id);
+    if (!p || !['gezocht', 'comite'].includes(p.status)) return;
+    const bereik = (st.adressen[id] || []).some(a => !a.terug_op) && st.momenten.some(x => x.gezocht === id);
+    p.status = bereik ? 'comite' : 'gezocht';
+  }
+  // Participants see people from the mailing list only once they are named on a visible photo.
+  const lijstZichtbaar = (st, p) => p.bron !== 'mail' || st.cirkels.some(c => c.gezocht === p.id && !c.gemeld && st.dossiers.some(o => o.id === c.dossier && dz(o)));
   const speurRecords = () => {
     const p = geparkeerdLijst();
     return new Map([...voorbeeldVol(), ...alle()].map(r => [r.id || r.email, { ...r, geparkeerd: !!p[r.id || r.email] }]));
@@ -467,6 +525,7 @@ const Data = (() => {
     const st = speurStore();
     st.cirkels.forEach(c => { if (c.deelnemer === id) Object.assign(c, { deelnemer: null, genoemd_door: null }); });
     st.voorstellen = st.voorstellen.filter(v => v.deelnemer !== id);
+    st.momenten = (st.momenten || []).filter(m => m.deelnemer !== id);
     speurBewaar(st);
   }
   const demoSpeur = {
@@ -502,7 +561,7 @@ const Data = (() => {
               id: c.id, nr: c.nr, x: c.x, y: c.y, r: c.r,
               wie: c.gemeld || (c.deelnemer && recs.get(c.deelnemer)?.geparkeerd) ? null : sleutelVan(c.gezocht, c.deelnemer),
               eigen: c.genoemd_door === ik, gemeld: c.gemeld, voorstel: st.voorstellen.some(v => v.cirkel === c.id && v.door === ik) })) })),
-        personen: st.gezochten.map(p => ({ id: 'p:' + p.id, voornaam: p.voornaam, achternaam: p.achternaam || null, bijnaam: p.bijnaam || null,
+        personen: st.gezochten.filter(p => lijstZichtbaar(st, p)).map(p => ({ id: 'p:' + p.id, voornaam: p.voornaam, achternaam: p.achternaam || null, bijnaam: p.bijnaam || null,
           status: klaar(p) ? 'comite' : linkActief(p) ? 'link' : 'gezocht',
           link_naam: !klaar(p) && linkActief(p) && p.link_door !== ik ? (recVan(recs, p.link_door) ? publiek(recVan(recs, p.link_door)).voornaam || 'iemand' : 'iemand') : null,
           link_eigen: !klaar(p) && !!linkActief(p) && p.link_door === ik }))
@@ -584,8 +643,9 @@ const Data = (() => {
             gemeld: c.gemeld, melding: c.melding, gemeld_door: c.gemeld_door, gemeld_op: c.gemeld_op })) })),
         personen: st.gezochten.map(p => ({ id: 'p:' + p.id, voornaam: p.voornaam, achternaam: p.achternaam || null, bijnaam: p.bijnaam || null,
           status: p.status, link_naam: linkActief(p) ? voornaamVan(recs, p.link_door) : null, link_op: linkActief(p) ? p.link_op : null,
-          door: p.door ? voornaamVan(recs, p.door) : null, aangemaakt: p.aangemaakt,
-          ...(demoSpel() ? {} : { email: st.contact[p.id]?.email || null, telefoon: st.contact[p.id]?.telefoon || null, notitie: st.contact[p.id]?.notitie || null }) }))
+          door: p.door ? voornaamVan(recs, p.door) : null, aangemaakt: p.aangemaakt, geboortejaar: p.geboortejaar || null, bron: p.bron || 'speurtocht',
+          ...(demoSpel() ? {} : { adressen: (st.adressen[p.id] || []).slice().sort((a, b) => a.adres.localeCompare(b.adres)),
+            telefoon: st.contact[p.id]?.telefoon || null, notitie: st.contact[p.id]?.notitie || null }) }))
           .sort((a, b) => (a.voornaam + (a.achternaam || '')).localeCompare(b.voornaam + (b.achternaam || ''))),
         deelnemers: [...genoemd].filter(id => recs.has(id)).map(id => {
           const r = recs.get(id);
@@ -644,17 +704,22 @@ const Data = (() => {
       speurBewaar(st);
       return 'p:' + id;
     },
-    async speurBewerkPersoon(persoon, { voornaam, achternaam = '', bijnaam = '', status = null }) {
+    async speurBewerkPersoon(persoon, { voornaam, achternaam = '', bijnaam = '', status = null, geboortejaar = null }) {
       const st = speurStore(), p = st.gezochten.find(x => 'p:' + x.id === persoon);
       if (!p) return;
       if (!String(voornaam || '').trim()) throw fout('voornaam', 'Vul in elk geval een voornaam in.');
-      Object.assign(p, { voornaam: voornaam.trim().slice(0, 60), achternaam: achternaam.trim().slice(0, 80), bijnaam: bijnaam.trim().slice(0, 40), status: status || p.status });
+      // geboortejaar: null leaves it as it is, 0 clears it (like the schema).
+      if (geboortejaar && !(geboortejaar >= 1900 && geboortejaar <= 2030)) throw fout('geboortejaar', MELD.geboortejaar);
+      Object.assign(p, { voornaam: voornaam.trim().slice(0, 60), achternaam: achternaam.trim().slice(0, 80), bijnaam: bijnaam.trim().slice(0, 40),
+        status: status || p.status, geboortejaar: geboortejaar == null ? p.geboortejaar ?? null : geboortejaar || null });
       speurBewaar(st);
     },
+    // An e-mail address is added to the person's addresses (since 5 December 2026); empty leaves them alone.
     async speurContact(persoon, { email = '', telefoon = '', notitie = '' }) {
+      if (email?.trim()) await this.adresZet(persoon, email, 'toevoegen');
       const st = speurStore(), id = persoon.replace(/^p:/, '');
-      const k = { email: email.trim().slice(0, 200) || null, telefoon: telefoon.trim().slice(0, 40) || null, notitie: notitie.trim().slice(0, 500) || null };
-      if (k.email || k.telefoon || k.notitie) st.contact[id] = k; else delete st.contact[id];
+      const k = { email: null, telefoon: telefoon?.trim().slice(0, 40) || null, notitie: notitie?.trim().slice(0, 2000) || null };
+      if (k.telefoon || k.notitie) st.contact[id] = k; else delete st.contact[id];
       speurBewaar(st);
     },
     async speurVerwijderPersoon(persoon) {
@@ -664,6 +729,8 @@ const Data = (() => {
       st.voorstellen = st.voorstellen.filter(v => v.gezocht !== id);
       st.nee = st.nee.filter(([a, b]) => a !== id && b !== id);
       delete st.contact[id];
+      delete st.adressen[id];
+      st.momenten = st.momenten.filter(m => m.gezocht !== id);
       speurBewaar(st);
     },
     async speurSamenvoegen(van, naar) {
@@ -677,6 +744,14 @@ const Data = (() => {
       if (kv) st.contact[n] = { email: kn?.email || kv.email, telefoon: kn?.telefoon || kv.telefoon,
         notitie: [kn?.notitie, kv.notitie].filter(Boolean).join(' · ').slice(0, 500) || null };
       delete st.contact[v];
+      const al = new Set((st.adressen[n] ||= []).map(a => a.adres));
+      st.adressen[n].push(...(st.adressen[v] || []).filter(a => !al.has(a.adres)));
+      delete st.adressen[v];
+      st.momenten = st.momenten.filter(m => m.gezocht !== v || !st.momenten.some(x => x.gezocht === n && x.soort === m.soort && x.op === m.op))
+        .map(m => m.gezocht === v ? { ...m, gezocht: n } : m);
+      pn.geboortejaar ??= pv.geboortejaar ?? null;
+      if (pn.status === 'gezocht') pn.status = pv.status;
+      if ((pv.bron || 'speurtocht') === 'speurtocht') pn.bron = 'speurtocht';
       if (!pn.bijnaam) pn.bijnaam = pv.bijnaam;
       if (!pn.link_door) Object.assign(pn, { link_door: pv.link_door, link_op: pv.link_op });
       st.gezochten = st.gezochten.filter(p => p !== pv);
@@ -690,9 +765,47 @@ const Data = (() => {
       st.cirkels.forEach(c => { if (c.gezocht === id) Object.assign(c, { gezocht: null, deelnemer }); });
       st.voorstellen.forEach(x => { if (x.gezocht === id) Object.assign(x, { gezocht: null, deelnemer }); });
       st.voorstellen = st.voorstellen.filter(x => !st.cirkels.some(c => c.id === x.cirkel && x.deelnemer && c.deelnemer === x.deelnemer));
+      st.momenten = st.momenten.filter(m => m.gezocht !== id || !st.momenten.some(x => x.deelnemer === deelnemer && x.soort === m.soort && x.op === m.op))
+        .map(m => m.gezocht === id ? { ...m, gezocht: null, deelnemer } : m);
       st.gezochten = st.gezochten.filter(p => p.id !== id);
       st.nee = st.nee.filter(([a, b]) => a !== id && b !== id);
       delete st.contact[id];
+      delete st.adressen[id];
+      speurBewaar(st);
+    },
+    // ---- Iedereen ----
+    async iedereen() {
+      if (!lees(DEMO_SESSIE, null)) throw fout('sessie', MELD.sessie);
+      return { momenten: speurStore().momenten.map(({ gezocht, deelnemer, ...m }) => ({ ...m, wie: gezocht ? 'p:' + gezocht : deelnemer }))
+        .sort((a, b) => a.op.localeCompare(b.op) || a.aangemaakt.localeCompare(b.aangemaakt)) };
+    },
+    async contactMarkeer(lijst, soort, op) {
+      const st = speurStore(), batch = demoId('b'), door = (await demo.ik())?.voornaam || 'iemand';
+      for (const w of lijst) {
+        const g = w.startsWith('p:') ? w.slice(2) : null, d = g ? null : w;
+        if (g ? !st.gezochten.some(p => p.id === g) : !speurRecords().has(d)) continue;
+        if (st.momenten.some(m => (g ? m.gezocht === g : m.deelnemer === d) && m.soort === soort && m.op === op)) continue;
+        st.momenten.push({ id: demoId('k'), gezocht: g, deelnemer: d, soort, op, batch, door, aangemaakt: nu() });
+        if (g) demoStatus(st, g);
+      }
+      speurBewaar(st);
+      return batch;
+    },
+    async contactWeg({ batch = null, moment = null } = {}) {
+      const st = speurStore(), weg = st.momenten.filter(m => (batch && m.batch === batch) || (moment && m.id === moment));
+      st.momenten = st.momenten.filter(m => !weg.includes(m));
+      weg.forEach(m => m.gezocht && demoStatus(st, m.gezocht));
+      speurBewaar(st);
+    },
+    async adresZet(persoon, adres, actie) {
+      const st = speurStore(), id = persoon.replace(/^p:/, ''), a = String(adres || '').trim().toLowerCase();
+      const lijst = st.adressen[id] ||= [];
+      if (actie === 'toevoegen') {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a) || a.length > 200) throw fout('adres', MELD.adres);
+        if (!lijst.some(x => x.adres === a)) lijst.push({ adres: a, terug_op: null });
+      } else if (actie === 'weg') st.adressen[id] = lijst.filter(x => x.adres !== a);
+      else lijst.filter(x => x.adres === a).forEach(x => { x.terug_op = actie === 'terug' ? new Date().toLocaleDateString('sv') : null; });
+      demoStatus(st, id);
       speurBewaar(st);
     },
     async speurNietDubbel(een, ander) {
@@ -1871,8 +1984,8 @@ const Data = (() => {
     async speurNieuwePersoon({ voornaam, achternaam = '', bijnaam = '' }) {
       return 'p:' + await rpc('speur_nieuwe_persoon', { voornaam, achternaam, bijnaam }).catch(speurFout);
     },
-    async speurBewerkPersoon(persoon, { voornaam, achternaam = '', bijnaam = '', status = null }) {
-      await rpc('speur_bewerk_persoon', { persoon: pid(persoon), voornaam, achternaam, bijnaam, status }).catch(speurFout);
+    async speurBewerkPersoon(persoon, { voornaam, achternaam = '', bijnaam = '', status = null, geboortejaar = null }) {
+      await rpc('speur_bewerk_persoon', { persoon: pid(persoon), voornaam, achternaam, bijnaam, status, geboortejaar }).catch(speurFout);
     },
     async speurContact(persoon, { email = '', telefoon = '', notitie = '' }) {
       await rpc('speur_contact', { persoon: pid(persoon), email, telefoon, notitie });
@@ -1881,6 +1994,15 @@ const Data = (() => {
     async speurSamenvoegen(van, naar) { await rpc('speur_samenvoegen', { van: pid(van), naar: pid(naar) }); },
     async speurKoppel(persoon, deelnemer) { await rpc('speur_koppel', { persoon: pid(persoon), deelnemer }).catch(speurFout); },
     async speurNietDubbel(een, ander) { await rpc('speur_niet_dubbel', { een: pid(een), ander: pid(ander) }); },
+    // ---- Iedereen (Beheer, comité) ----
+    async iedereen() { return await rpc('iedereen'); },
+    // lijst: ['p:<id>' for persons, the registration id for participants]; returns the batch.
+    async contactMarkeer(lijst, soort, op) { return await rpc('contact_markeer', { lijst, soort, op }); },
+    async contactWeg({ batch = null, moment = null } = {}) { await rpc('contact_weg', { batch, moment }); },
+    // actie: toevoegen, weg, terug (the mail came back), niet_terug.
+    async adresZet(persoon, adres, actie) {
+      await rpc('adres_zet', { persoon: pid(persoon), adres, actie }).catch(e => { throw e.message === 'adres' ? fout('adres', MELD.adres) : e; });
+    },
     async speurVoorstel(id, aannemen) { await rpc('speur_voorstel', { voorstel: id, aannemen: !!aannemen }); },
     async speurMelding(cirkel, actie) { await rpc('speur_melding', { cirkel, actie }); },
   };

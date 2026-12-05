@@ -1,6 +1,6 @@
 # Iedereen: één lijst van wie we willen bereiken
 
-Plan, besproken op 4 december 2026. Nog niet gebouwd; eerst een mockup, na akkoord van Bas.
+Plan, besproken op 4 december 2026. Gebouwd op 5 december 2026 na de mockup; zie "Iedereen" in `.claude/CLAUDE.md` voor hoe het werkt.
 
 ## Aanleiding
 
@@ -48,13 +48,16 @@ Mockup `_mockup-iedereen.html` (niet gecommit). Besloten door Bas:
 - De import zet bij iedereen uit het mailbestand "Uitnodiging gemaild" op 30-11-2026.
 - Contactmomenten later: na "Kopieer e-mailadressen" en na de CSV-download vraagt de site "Ga je deze mensen mailen?" met soort (uitnodiging, herinnering, betaalherinnering, je staat op een foto, anders) en datum (standaard vandaag); "Nee, alleen kopiëren" zet niets. "Markeer als gemaild…" blijft los beschikbaar voor achteraf. Geen tweede regel bij wie die dag al dezelfde soort heeft. "Laatste markering ongedaan maken" haalt een hele batch in één keer weg.
 
-## Open
+- Spelbeheerders zien alleen "comité heeft contact", geen datums (besloten door Bas, voor nu).
 
-- Of spelbeheerders de datum van een contactmoment mogen zien.
+## Import (5 december 2026)
+
+- 225 personen, 278 adressen, 10 teruggekomen (tabblad "Opgeschoond", 9 regels; één regel had twee kinderen), 164 met geboortejaar. Overgeslagen: Stichting Leergeld.
+- De twee adressen zonder naam horen bij een kind op "Opgeschoond" (via de kolommen Voogd 1/2) en zijn daar bij gezet.
+- 11 personen hebben alleen een voornaam (ouders of vrijwilligers).
 
 ## Stappen (voorlopig)
 
-1. Mockup: Beheer → Iedereen (comité) en de weergave voor spelbeheerders.
-2. Schema: logboek contactmomenten, import, koppelen bij inschrijven, aangepaste Speurtocht-functies.
-3. Beheer → Iedereen met filters en kopiëren.
-4. Privacyverklaring bijwerken.
+1. ~~Mockup~~ (5 december 2026).
+2. ~~Schema, Beheer → Iedereen, Speurtocht-aanpassingen, privacyverklaring~~ (5 december 2026).
+3. Schema draaien, import draaien, live testen, pushen.

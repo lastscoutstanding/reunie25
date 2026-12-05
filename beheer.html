@@ -12,7 +12,7 @@
 <main>
   <h1>Beheer</h1>
   <div class="seg tabs" id="tabs" hidden>
-    <button type="button" data-tab="inschrijvingen" class="on">Inschrijvingen</button><button type="button" data-tab="beoordelen">Te beoordelen<span id="aantal-beoordelen"></span></button><button type="button" data-tab="overleg">Overleg<span id="aantal-overleg"></span></button><button type="button" data-tab="speurtocht">Speurtocht<span id="aantal-speurtocht"></span></button><button type="button" data-tab="comite">Comité</button><a href="poster.html" target="_blank" rel="noopener" title="Posters om te printen (A4 of A3), opent in een nieuw tabblad">Posters ↗</a>
+    <button type="button" data-tab="inschrijvingen" class="on">Inschrijvingen</button><button type="button" data-tab="iedereen">Iedereen</button><button type="button" data-tab="beoordelen">Te beoordelen<span id="aantal-beoordelen"></span></button><button type="button" data-tab="overleg">Overleg<span id="aantal-overleg"></span></button><button type="button" data-tab="speurtocht">Speurtocht<span id="aantal-speurtocht"></span></button><button type="button" data-tab="comite">Comité</button><a href="poster.html" target="_blank" rel="noopener" title="Posters om te printen (A4 of A3), opent in een nieuw tabblad">Posters ↗</a>
   </div>
   <p class="muted" id="laden">Laden…</p>
   <div class="card narrow" id="geen" hidden>
@@ -44,6 +44,39 @@
       Een andere keuze bij "Erbij?" en een vinkje bij "Betaald" worden meteen opgeslagen. "Sinds" = wanneer de keuze voor het laatst veranderde. Het betaalvinkje staat alleen bij "ja" (en bij wie al betaald heeft). De deelnemer ziet beide op Mijn inschrijving; anderen zien alleen de aantallen.</p>
   </div>
 
+  <div id="tab-iedereen" hidden>
+    <p style="margin-top:0">Iedereen die we willen bereiken, in één lijst: wie meedoet, wie we uit het mailbestand of de Speurtocht kennen, en wat het comité al gestuurd heeft. Mailen doe je zelf (BCC); de site houdt bij wie wat kreeg.</p>
+    <div id="ied-beslis"></div>
+    <div class="tegels filtertegels" id="ied-tegels"></div>
+    <div class="filters">
+      <input type="search" id="ied-zoek" placeholder="Zoek op naam of adres" aria-label="Zoek op naam of adres">
+      <label class="check"><input type="checkbox" id="ied-recent"> Niet gemaild in de afgelopen 2 weken</label>
+      <label class="check">Ook: <select id="ied-ook" aria-label="Ook">
+        <option value="">iedereen</option><option value="foto">op een foto</option><option value="geenfoto">niet op een foto</option><option value="open">doet mee: ja, nog niet betaald</option>
+      </select></label>
+    </div>
+    <div class="filters">
+      <button class="btn" id="ied-kopieer" type="button">Kopieer e-mailadressen</button>
+      <button class="btn ghost" id="ied-markeer" type="button">Markeer als gemaild…</button>
+      <button class="btn ghost" id="ied-csv" type="button">Download CSV</button>
+    </div>
+    <p class="summary" id="ied-telling"></p>
+    <form class="card ied-vraag" id="ied-vraag" hidden>
+      <h3 id="ied-vraag-kop" style="margin:0 0 6px"></h3>
+      <p id="ied-vraag-tekst" style="margin:0 0 8px"></p>
+      <div class="sp-velden"><label>Wat<select name="soort">
+          <option value="uitnodiging">Uitnodiging</option><option value="herinnering">Herinnering om in te schrijven</option>
+          <option value="betaal">Betaalherinnering</option><option value="foto">Je staat op een foto</option><option value="anders">Anders</option>
+        </select></label>
+        <label>Datum<input type="date" name="op" required></label></div>
+      <div class="acties" style="justify-content:flex-start"><button class="btn" type="submit" id="ied-vraag-ja"></button><button class="btn ghost" type="button" id="ied-vraag-nee"></button></div>
+      <p class="muted" style="font-size:13px;margin:8px 0 0">Wie op die dag al dezelfde soort mail heeft, krijgt geen tweede regel. Alleen mensen met een adres tellen mee.</p>
+    </form>
+    <p class="muted" id="ied-ongedaan" style="font-size:14px"></p>
+    <div class="ied-lijst" id="ied-lijst"><p class="muted">Laden…</p></div>
+    <p class="muted" style="font-size:14px">Labels in kleur bepaalt de site zelf: wie meedoet, wie gemaild is, wie op een foto staat. Na "Kopieer" of de CSV vraagt de site of je die mensen gaat mailen; dan komt het in het logboek, en wie we uit het mailbestand of de Speurtocht kennen, staat dan voor deelnemers op "comité heeft contact". Komt een mail terug, klik dan bij dat adres op "mail kwam terug": zonder werkend adres staat iemand weer op "gezocht", zodat deelnemers kunnen helpen. Schrijft iemand zich in met een adres én naam van de lijst, dan koppelt de site dat zelf; alleen het adres (vaak van een ouder) komt bij "Om te beslissen".</p>
+  </div>
+
   <div id="tab-beoordelen" hidden>
     <p style="margin-top:0">Nieuwe herinneringen van het Kampvuur (verhalen en foto's), en wat iemand heeft gemeld (ook profielfoto's en berichten bij Kletsen). Pas na "Plaatsen" zien de deelnemers het. Wie iets instuurt, ziet tot die tijd alleen "binnenkort". Een foto die later bij een geplaatste herinnering komt, wacht apart; de rest blijft dan gewoon staan.</p>
     <div class="tegels" id="foto-tegels"></div>
@@ -64,7 +97,8 @@
     <h2 style="margin:26px 0 6px">Beslissen <span class="muted" style="font-size:16px;font-weight:400" id="sp-beslis-aantal"></span></h2>
     <p class="muted" style="margin:0 0 8px;font-size:14px">Meldingen, twee verschillende namen bij één gezicht, nieuwe inschrijvingen die op iemand uit de Speurtocht lijken, en namen die dubbel lijken.</p>
     <div id="sp-beslissen"></div>
-    <h2 style="margin:26px 0 6px">Gevonden personen</h2>
+    <h2 style="margin:26px 0 6px">Personen</h2>
+    <p class="muted" style="margin:0 0 8px;font-size:14px">Iedereen op de lijst die (nog) niet is ingeschreven: gevonden op een foto, toegevoegd, of uit het mailbestand van het comité. Wie uit het mailbestand komt, zien deelnemers pas als die bij een gezicht staat.</p>
     <div class="tegels filtertegels" id="sp-tegels"></div>
     <div class="filters">
       <input type="search" id="sp-zoek" placeholder="Zoek op naam" aria-label="Zoek op naam">
@@ -217,6 +251,7 @@
 <script src="overleg.js"></script>
 <script src="speurtocht.js"></script>
 <script src="speurbeheer.js"></script>
+<script src="iedereen.js"></script>
 <script>
   if (!Data.ingelogd()) location.replace('inloggen.html');
   const E = Reunie.esc;
@@ -944,6 +979,7 @@
     $('tab-comite').hidden = naam !== 'comite';
     $('tab-overleg').hidden = naam !== 'overleg';
     $('tab-speurtocht').hidden = naam !== 'speurtocht';
+    $('tab-iedereen').hidden = naam !== 'iedereen';
     document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === naam));
     history.replaceState(null, '', naam === 'inschrijvingen' ? location.pathname
       : naam === 'overleg' && gekozen ? '#overleg-' + gekozen : '#' + naam);
@@ -958,7 +994,17 @@
     }
     if (naam === 'overleg') laadOverleg();
     if (naam === 'speurtocht') SpeurBeheer.laad();
+    if (naam === 'iedereen') Iedereen.laad();
   }
+  // Between Iedereen and Speurtocht > Personen.
+  window.naarIedereen = async key => { tab('iedereen'); await Iedereen.laad(); Iedereen.toonPersoon(key); };
+  window.naarSpeurtocht = key => {
+    tab('speurtocht');
+    $('sp-zoek').value = ''; $('sp-zoek').dispatchEvent(new Event('input'));
+    const knop = document.querySelector(`#sp-personen [data-persoon="${CSS.escape(key)}"]`);
+    if (knop && knop.getAttribute('aria-expanded') !== 'true') knop.click();
+    document.querySelector(`#sp-personen [data-persoon="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'center' });
+  };
   $('tabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) tab(b.dataset.tab); });
 
   // Spelbeheerders only get the Speurtocht tab (without contact details and registrations).
@@ -981,7 +1027,7 @@
     Overleg.klaar.then(() => { overlegKlaar = true; toonVlaggen(); if (lijst) toon(); });   // buttons in the details
     const m = location.hash.match(/^#overleg-([\w-]+)$/);
     if (m) { gekozen = m[1]; tab('overleg'); }
-    else if (['#beoordelen', '#comite', '#overleg', '#speurtocht'].includes(location.hash)) tab(location.hash.slice(1));
+    else if (['#beoordelen', '#comite', '#overleg', '#speurtocht', '#iedereen'].includes(location.hash)) tab(location.hash.slice(1));
     if (huidig !== 'beoordelen') laadBeoordelen();          // for the count on the tab
     if (huidig !== 'speurtocht') SpeurBeheer.laad();         // idem
     betalen = await Reunie.laadBetalen();

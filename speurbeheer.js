@@ -624,7 +624,7 @@ const SpeurBeheer = (() => {
   function toonPersonen() {
     const n = k => data.personen.filter(STATUS[k][2]).length;
     const tegel = (k, label, waarde) => `<button type="button" data-pfilter="${k}" class="${pFilter === k ? 'on' : ''}${k === 'onbereikbaar' ? ' let-op' : ''}" aria-pressed="${pFilter === k}"><span>${label}</span><strong>${waarde}</strong></button>`;
-    $('sp-tegels').innerHTML = tegel('alle', 'Gevonden, nog niet ingeschreven', data.personen.length)
+    $('sp-tegels').innerHTML = tegel('alle', 'Op de lijst, nog niet ingeschreven', data.personen.length)
       + Object.entries(STATUS).map(([k, [label]]) => tegel(k, label[0].toUpperCase() + label.slice(1), n(k))).join('')
       + tegel('mee', 'Op een foto en doet mee', data.deelnemers.length);
     const q = Speur.norm(pZoek);
@@ -638,7 +638,7 @@ const SpeurBeheer = (() => {
     const lijst = data.personen.filter(p => (pFilter === 'alle' || STATUS[pFilter][2](p)) && past(p));
     $('sp-personen').innerHTML = lijst.map(p => {
       const s = STATUS[statusVan(p)], plekken = waar(p.id);
-      return `<tr><td><button class="linkbtn" type="button" data-persoon="${E(p.id)}" aria-expanded="${pOpen.has(p.id)}">${E(Reunie.naam(p))}</button></td>
+      return `<tr><td><button class="linkbtn" type="button" data-persoon="${E(p.id)}" aria-expanded="${pOpen.has(p.id)}">${E(Reunie.naam(p))}</button>${p.geboortejaar ? ` <small class="muted">${p.geboortejaar}</small>` : ''}</td>
           <td><span class="pill ${s[1] === 'let-op' ? 'geparkeerd' : s[1]}">${E(s[0])}</span>${p.link_naam ? `<br><small class="muted">${E(p.link_naam)} stuurt de link (${datum(p.link_op)})</small>` : ''}</td>
           <td class="sp-plekken">${plekken.map(plek).join(', ') || '<span class="muted">op geen foto</span>'}</td></tr>`
         + (pOpen.has(p.id) ? `<tr class="meer"><td colspan="3">${details(p, plekken)}</td></tr>` : '');
@@ -684,16 +684,18 @@ const SpeurBeheer = (() => {
       .sort((a, b) => opVoornaam(a[1], b[1])).map(([id, n]) => `<option value="${E(id)}">${E(n)}</option>`).join('');
     return `<div class="sp-details" data-id="${E(p.id)}">
       ${plekken.length ? `<div class="sp-gezichten">${plekken.slice(0, 8).map(({ d, c }) => `<span>${gezicht(d, c, 56)}<small class="muted">${plek({ d, c })}</small></span>`).join('')}</div>` : ''}
-      <p class="muted" style="margin:0 0 8px">Toegevoegd ${p.door ? `door ${E(p.door)} ` : ''}op ${datum(p.aangemaakt)}.${p.link_naam
+      <p class="muted" style="margin:0 0 8px">${p.bron === 'mail' ? `Uit het mailbestand van het comité (${datum(p.aangemaakt)}).` : `Toegevoegd ${p.door ? `door ${E(p.door)} ` : ''}op ${datum(p.aangemaakt)}.`}${p.link_naam
         ? ` ${E(p.link_naam)} stuurt de link sinds ${datum(p.link_op)}. <button class="linkbtn" type="button" data-link-weg>Link weghalen</button>` : ''}</p>
       <form class="sp-pform">
         <div class="sp-velden"><label>Voornaam<input name="voornaam" maxlength="60" value="${E(p.voornaam)}" required></label>
           <label>Achternaam<input name="achternaam" maxlength="80" value="${E(p.achternaam || '')}"></label>
-          <label>Bijnaam<input name="bijnaam" maxlength="40" value="${E(p.bijnaam || '')}"></label></div>
+          <label>Bijnaam<input name="bijnaam" maxlength="40" value="${E(p.bijnaam || '')}"></label>
+          <label>Geboortejaar<input name="geboortejaar" inputmode="numeric" maxlength="4" pattern="(19|20)[0-9]{2}" value="${p.geboortejaar || ''}"></label></div>
         ${comite ? `<p class="muted" style="margin:10px 0 4px;font-size:13px">🔒 Alleen het comité ziet dit</p>
         <div class="sp-velden"><label>Status<select name="status">${['gezocht', 'comite', 'onbereikbaar', 'nee'].map(k => `<option value="${k}"${p.status === k ? ' selected' : ''}>${STATUS[k][0]}</option>`).join('')}</select></label>
-          <label>E-mail<input name="email" type="email" maxlength="200" value="${E(p.email || '')}"></label>
           <label>Telefoon<input name="telefoon" maxlength="40" value="${E(p.telefoon || '')}"></label></div>
+        <p style="margin:8px 0 0;font-size:15px">E-mail: ${(p.adressen || []).length ? p.adressen.map(a => a.terug_op ? `<s>${E(a.adres)}</s> <small class="muted">(kwam terug)</small>` : E(a.adres)).join(', ') : '<span class="muted">geen adres</span>'}
+          · <a href="#iedereen" data-iedereen="${E(p.id)}">adressen en logboek bij Iedereen</a></p>
         <label style="margin-top:8px">Notitie<textarea name="notitie" class="sp-notitie" maxlength="2000" rows="2" placeholder="bijv. zus van Femke, woont in Eindhoven">${E(p.notitie || '')}</textarea></label>` : ''}
         <div class="acties" style="justify-content:flex-start"><button class="btn" type="submit">Opslaan</button></div>
       </form>
@@ -712,6 +714,8 @@ const SpeurBeheer = (() => {
   });
   $('sp-zoek').addEventListener('input', e => { pZoek = e.target.value; toonPersonen(); });
   $('sp-personen').addEventListener('click', e => {
+    const a = e.target.closest('a[data-iedereen]');
+    if (a) { e.preventDefault(); return window.naarIedereen?.(a.dataset.iedereen); }
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.persoon) { const id = b.dataset.persoon; pOpen.has(id) ? pOpen.delete(id) : pOpen.add(id); return toonPersonen(); }
@@ -719,7 +723,7 @@ const SpeurBeheer = (() => {
     if ('linkWeg' in b.dataset) return actie(b, () => Data.speurLink(id, false));
     if ('persoonWeg' in b.dataset) {
       const n = waar(id).length;
-      if (!confirm(`${Reunie.naam(p)} weghalen?${n ? ` De naam verdwijnt ook bij ${n === 1 ? 'het gezicht' : `${n} gezichten`} op de foto's.` : ''}${comite && (p.email || p.telefoon || p.notitie) ? ' De contactgegevens gaan ook weg.' : ''}`)) return;
+      if (!confirm(`${Reunie.naam(p)} weghalen?${n ? ` De naam verdwijnt ook bij ${n === 1 ? 'het gezicht' : `${n} gezichten`} op de foto's.` : ''}${comite && (p.adressen?.length || p.telefoon || p.notitie) ? ' De contactgegevens en het logboek gaan ook weg.' : ''}`)) return;
       pOpen.delete(id);
       return actie(b, () => Data.speurVerwijderPersoon(id));
     }
@@ -735,7 +739,7 @@ const SpeurBeheer = (() => {
       return actie(s, () => Data.speurSamenvoegen(id, naar.id));
     }
     const r = inschrijvingen.find(x => x.id === s.value);
-    if (!confirm(`${Reunie.naam(p)} is ${regNaam(r)}, die zich heeft ingeschreven? Bij de foto's staat dan "doet mee" en ${Reunie.naam(p)} gaat uit deze lijst${comite && (p.email || p.telefoon || p.notitie) ? ', met de contactgegevens' : ''}.`)) { s.value = ''; return; }
+    if (!confirm(`${Reunie.naam(p)} is ${regNaam(r)}, die zich heeft ingeschreven? Bij de foto's staat dan "doet mee" en ${Reunie.naam(p)} gaat uit deze lijst${comite && (p.adressen?.length || p.telefoon || p.notitie) ? ', met de contactgegevens (het logboek gaat mee naar de inschrijving)' : ''}.`)) { s.value = ''; return; }
     pOpen.delete(id);
     actie(s, () => Data.speurKoppel(id, r.id));
   });
@@ -743,19 +747,22 @@ const SpeurBeheer = (() => {
     e.preventDefault();
     const f = e.target, id = f.closest('.sp-details').dataset.id, knop = f.querySelector('button[type=submit]');
     if (!f.voornaam.value.trim()) return alert('Vul in elk geval een voornaam in.');
+    const jaar = f.geboortejaar.value.trim();
+    if (jaar && !/^(19|20)\d\d$/.test(jaar)) return alert('Vul een geboortejaar in, zoals 1985, of laat het leeg.');
     actie(knop, async () => {
-      await Data.speurBewerkPersoon(id, { voornaam: f.voornaam.value, achternaam: f.achternaam.value, bijnaam: f.bijnaam.value, status: comite ? f.status.value : null });
-      if (comite) await Data.speurContact(id, { email: f.email.value, telefoon: f.telefoon.value, notitie: f.notitie.value });
+      await Data.speurBewerkPersoon(id, { voornaam: f.voornaam.value, achternaam: f.achternaam.value, bijnaam: f.bijnaam.value,
+        status: comite ? f.status.value : null, geboortejaar: jaar ? +jaar : 0 });
+      if (comite) await Data.speurContact(id, { email: '', telefoon: f.telefoon.value, notitie: f.notitie.value });
     });
   });
 
   // Semicolons and a BOM, so Excel with Dutch settings opens it in columns (like the registrations).
   $('sp-csv').addEventListener('click', () => {
     const cel = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const kop = ['Voornaam', 'Achternaam', 'Bijnaam', 'Status', 'Link door', 'Foto\'s', ...(comite ? ['E-mail', 'Telefoon', 'Notitie'] : [])];
+    const kop = ['Voornaam', 'Achternaam', 'Bijnaam', 'Geboortejaar', 'Status', 'Link door', 'Foto\'s', ...(comite ? ['E-mail', 'Telefoon', 'Notitie'] : [])];
     const regels = data.personen.filter(p => pFilter === 'alle' || pFilter === 'mee' || STATUS[pFilter][2](p)).map(p => [p.voornaam, p.achternaam, p.bijnaam,
-      STATUS[statusVan(p)][0], p.link_naam || '', waar(p.id).map(x => `${dossierNaam(x.d)} (${x.c.nr})`).join(', '),
-      ...(comite ? [p.email, p.telefoon, p.notitie] : [])]);
+      p.geboortejaar, STATUS[statusVan(p)][0], p.link_naam || '', waar(p.id).map(x => `${dossierNaam(x.d)} (${x.c.nr})`).join(', '),
+      ...(comite ? [(p.adressen || []).filter(a => !a.terug_op).map(a => a.adres).join(', '), p.telefoon, p.notitie] : [])]);
     const csv = '﻿' + [kop, ...regels].map(rij => rij.map(cel).join(';')).join('\r\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -764,5 +771,5 @@ const SpeurBeheer = (() => {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
 
-  return { laad };
+  return { laad, data: () => data };
 })();

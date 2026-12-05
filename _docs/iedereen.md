@@ -26,12 +26,23 @@ Er zijn drie losse lijsten: inschrijvingen (`deelnemers`), gevonden personen uit
   - Bij jonge leden is het adres vaak van een ouder. Eén adres kan bij meer kinderen horen, en één kind kan op meer regels staan met verschillende adressen.
   - Soms staan twee mensen op één regel ("X en Y"): splitsen in twee personen met hetzelfde adres.
   - Daarom alleen automatisch koppelen als adres én naam kloppen; alleen het adres = voorstel in Beslissen.
-  - Twee groepen aanmelddatums (23-12-2025 met speltak/functie, 30-11-2026 zonder): betekenis navragen.
+  - Het is een export uit een mailprogramma: de aanmelddatum is wanneer een adres erin kwam (23-12-2025 de leden, 23-06-2026 een paar, 30-11-2026 vooral tweede adressen van ouders). Geen maildatum.
+  - Tabblad "Uitgeschreven" is leeg; tabblad "Opgeschoond" heeft 9 adressen, betekenis nog onbekend (niet als bounce importeren zolang dat niet zeker is).
+  - Leeg of geen persoon: 2 adressen zonder naam, één organisatie. Niet importeren.
 - Het bestand komt niet in de repo; de import-SQL ook niet.
+
+## Vergelijking (5 december 2026, met de CSV's van Beheer)
+
+- Ongeveer 224 personen in het mailbestand. 38 inschrijvingen, 60 gevonden personen in de Speurtocht.
+- 26 personen uit het bestand zijn al ingeschreven: 24 met hetzelfde adres en dezelfde naam, 2 met dezelfde naam en een ander adres of een andere schrijfwijze.
+- 1 keer heeft een ouder zich ingeschreven met het adres van zijn kind: bevestigt de regel "adres én naam".
+- 23 gevonden personen uit de Speurtocht staan in het bestand. Daarvan hebben we dus al een adres, en ze zijn al gemaild.
+- 11 inschrijvingen staan niet in het bestand: 9 scouts van toen, en 2 die nu nog actief zijn (staan er onder een andere naam en ander adres in, of ontbreken).
+- Een ingeschreven naam met `œ` in plaats van `ö` werd door de vergelijking niet herkend; `Speur.lijktOp()` daarop nakijken.
 
 ## Open
 
-- Wat de aanmelddatum betekent.
+- Wat het tabblad "Opgeschoond" betekent.
 - Of spelbeheerders de datum van een contactmoment mogen zien.
 
 ## Stappen (voorlopig)

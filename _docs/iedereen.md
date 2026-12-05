@@ -27,7 +27,7 @@ Er zijn drie losse lijsten: inschrijvingen (`deelnemers`), gevonden personen uit
   - Soms staan twee mensen op één regel ("X en Y"): splitsen in twee personen met hetzelfde adres.
   - Daarom alleen automatisch koppelen als adres én naam kloppen; alleen het adres = voorstel in Beslissen.
   - Het is een export uit een mailprogramma: de aanmelddatum is wanneer een adres erin kwam (23-12-2025 de leden, 23-06-2026 een paar, 30-11-2026 vooral tweede adressen van ouders). Geen maildatum.
-  - Tabblad "Uitgeschreven" is leeg; tabblad "Opgeschoond" heeft 9 adressen, betekenis nog onbekend (niet als bounce importeren zolang dat niet zeker is).
+  - Tabblad "Uitgeschreven" is leeg; tabblad "Opgeschoond" (9 adressen) zijn bounces (bevestigd door Bas, 5 december 2026): importeren als "mail kwam terug".
   - Leeg of geen persoon: 2 adressen zonder naam, één organisatie. Niet importeren.
 - Het bestand komt niet in de repo; de import-SQL ook niet.
 
@@ -40,9 +40,16 @@ Er zijn drie losse lijsten: inschrijvingen (`deelnemers`), gevonden personen uit
 - 11 inschrijvingen staan niet in het bestand: 9 scouts van toen, en 2 die nu nog actief zijn (staan er onder een andere naam en ander adres in, of ontbreken).
 - Een ingeschreven naam met `œ` in plaats van `ö` werd door de vergelijking niet herkend; `Speur.lijktOp()` daarop nakijken.
 
+## Na de mockup (5 december 2026)
+
+Mockup `_mockup-iedereen.html` (niet gecommit). Besloten door Bas:
+- Tabblad Iedereen komt naast Inschrijvingen; Inschrijvingen blijft zoals het is.
+- Spelbeheerders zien het geboortejaar (helpt bij herkennen).
+- De import zet bij iedereen uit het mailbestand "Uitnodiging gemaild" op 30-11-2026.
+- Contactmomenten later: na "Kopieer e-mailadressen" en na de CSV-download vraagt de site "Ga je deze mensen mailen?" met soort (uitnodiging, herinnering, betaalherinnering, je staat op een foto, anders) en datum (standaard vandaag); "Nee, alleen kopiëren" zet niets. "Markeer als gemaild…" blijft los beschikbaar voor achteraf. Geen tweede regel bij wie die dag al dezelfde soort heeft. "Laatste markering ongedaan maken" haalt een hele batch in één keer weg.
+
 ## Open
 
-- Wat het tabblad "Opgeschoond" betekent.
 - Of spelbeheerders de datum van een contactmoment mogen zien.
 
 ## Stappen (voorlopig)

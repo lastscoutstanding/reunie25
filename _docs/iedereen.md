@@ -60,4 +60,5 @@ Mockup `_mockup-iedereen.html` (niet gecommit). Besloten door Bas:
 
 1. ~~Mockup~~ (5 december 2026).
 2. ~~Schema, Beheer → Iedereen, Speurtocht-aanpassingen, privacyverklaring~~ (5 december 2026).
-3. Schema draaien, import draaien, live testen, pushen.
+3. ~~Schema draaien, import draaien, pushen~~ (6 december 2026).
+4. Live testen.

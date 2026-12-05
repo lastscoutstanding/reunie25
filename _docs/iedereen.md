@@ -18,9 +18,20 @@ Er zijn drie losse lijsten: inschrijvingen (`deelnemers`), gevonden personen uit
 - **Deelnemers**: zien iemand van de lijst pas als die op een foto gekoppeld is. Een getypte naam die op de lijst staat, wordt achter de schermen aan die persoon gekoppeld (de "Bedoel je misschien…?"-check moet daarvoor ook tegen onzichtbare namen vergelijken, zonder ze te tonen). Gemaild = voor deelnemers "het comité heeft contact", dus geen "Ik stuur de link door".
 - **Privacy**: de maillijst op de site is een nieuwe verwerking. Opnemen in de privacyverklaring en in het wissen uiterlijk 23 augustus 2027.
 
+## Het mailbestand (5 december 2026)
+
+- Excel, 261 regels (niet 248). Kolommen: E-mailadres, Voornaam, Achternaam (met tussenvoegsel), Geboortedatum, Aanmelddatum, Speltak, Functie.
+- Besluit Bas: alleen voornaam, achternaam, e-mail en geboortejaar (uit de geboortedatum) overnemen. Speltak en functie vult iemand zelf in bij inschrijven.
+- Let op bij importeren en koppelen:
+  - Bij jonge leden is het adres vaak van een ouder. Eén adres kan bij meer kinderen horen, en één kind kan op meer regels staan met verschillende adressen.
+  - Soms staan twee mensen op één regel ("X en Y"): splitsen in twee personen met hetzelfde adres.
+  - Daarom alleen automatisch koppelen als adres én naam kloppen; alleen het adres = voorstel in Beslissen.
+  - Twee groepen aanmelddatums (23-12-2025 met speltak/functie, 30-11-2026 zonder): betekenis navragen.
+- Het bestand komt niet in de repo; de import-SQL ook niet.
+
 ## Open
 
-- Hoe het bestand met de 248 is opgebouwd (alleen adressen, of ook namen, speltak, jaren; waar het staat). Bas vraagt het na.
+- Wat de aanmelddatum betekent.
 - Of spelbeheerders de datum van een contactmoment mogen zien.
 
 ## Stappen (voorlopig)

@@ -260,7 +260,7 @@ Besloten op 18 en 19 november 2026, na mockups:
 - [x] Herinneringen live (3 december 2026): schema gedraaid door Bas (na een fix in het omzetblok), omzetting gecontroleerd (7 herinneringen, geen foto's, hartjes of reacties achtergebleven), gepusht.
 - [ ] Herinneringen live testen volgens `_docs/herinneringen.md`. Daarna een opruimstap in het schema: oude functies `verhalen_lijst`, `te_beoordelen`, `fotos_lijst`, `fotos_te_beoordelen`, `bewerk_foto` weg.
 - [x] Iedereen: schema en import gedraaid door Bas, aantallen gecontroleerd, gepusht (6 december 2026). De SQL-editor toont de notice met aantallen niet; controleren met een `select count(*)`.
-- [ ] Schema opnieuw draaien (6 december 2026): tabel `deelnemer_notities`, `deelnemer_notitie()`, aangepaste `iedereen()` en `speur_koppel_intern()` (notities bij inschrijvingen).
+- [ ] Notities bij inschrijvingen (6 december 2026): schema gedraaid door Bas en gepusht. Live testen: notitie bij een inschrijving, bij een nieuw contact, en koppelen.
 - [ ] Comité en spelbeheer in het logboek (6 december 2026): schema gedraaid door Bas en gepusht. Live testen: iemand spelbeheerder maken en weer weghalen.
 - [ ] Spelbeheerders bij uitschrijven (6 december 2026): schema gedraaid door Bas en gepusht. Nog op Beheer → Comité kijken of er spelbeheerders zonder naam staan die zich al hadden uitgeschreven, en die met de hand weghalen.
 - [ ] Tegels, automatisch logboek en uitschrijven (6 december 2026): schema gedraaid door Bas en gepusht. Live testen: tegels, verwijzing vanaf Inschrijvingen, logboek (erbij wijzigen, betaald, parkeren, naam bij een gezicht), uitschrijven met een testinschrijving.

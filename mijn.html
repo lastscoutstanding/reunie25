@@ -185,15 +185,26 @@
   }
 
   // Hearts on your own placed herinneringen; nothing when there are none.
+  // Plus the Speurtocht group photos you are named on. Nothing when there is neither.
   async function leukBlok() {
-    const [h, her] = await Promise.all([Data.hartjes(), Data.herinneringen()]).catch(() => []);
-    if (!h) return;
-    const totaal = h.filter(r => r.eigen).reduce((n, r) => n + r.aantal, 0);
-    if (!totaal) return;
-    const n = her.filter(x => x.eigen && x.status === 'geplaatst').length;
-    const hart = `<b class="rood">♥\uFE0E ${totaal}</b>`;
-    $('leuk').innerHTML = `<h2>Jouw herinneringen</h2><p style="margin:0">Je deelde ${n === 1 ? 'een herinnering' : `${n} herinneringen`}. `
-      + `${n === 1 ? 'Die kreeg' : 'Samen kregen ze'} ${hart}: leuk! <a href="kampvuur.html#herinneringen">${n === 1 ? 'Bekijken' : 'Bekijk ze'}</a></p>`;
+    const [h, her, st] = await Promise.all([Data.hartjes().catch(() => null), Data.herinneringen().catch(() => null),
+      Data.speurtocht().catch(() => null)]);
+    const regels = [];
+    const totaal = (h || []).filter(r => r.eigen).reduce((n, r) => n + r.aantal, 0);
+    const eigen = (her || []).filter(x => x.eigen && x.status === 'geplaatst').length;
+    if (totaal) {
+      const hart = `<b class="rood">♥\uFE0E ${totaal}</b>`;
+      regels.push(`Je deelde ${eigen === 1 ? 'een herinnering' : `${eigen} herinneringen`}. `
+        + `${eigen === 1 ? 'Die kreeg' : 'Samen kregen ze'} ${hart}: leuk! <a href="kampvuur.html#herinneringen">${eigen === 1 ? 'Bekijken' : 'Bekijk ze'}</a>`);
+    }
+    const ik = st?.deelnemers.find(p => p.ik)?.id, l = ik && Reunie.gespot(st).get(ik);
+    if (l) {
+      regels.push(`📸 Je bent gespot op <b>${l.length === 1 ? 'een groepsfoto' : `${l.length} groepsfoto's`}</b> in de Speurtocht. `
+        + `<a href="${Reunie.esc(Reunie.speurLink(ik, l))}">${l.length === 1 ? 'Bekijk hem' : 'Bekijk ze'}</a>`
+        + (her && !her.some(x => x.eigen) ? `<br><span class="muted" style="font-size:14px">Heb je zelf ook foto's of verhalen van toen? <a href="kampvuur.html#herinneringen">Deel ze bij het kampvuur</a></span>` : ''));
+    }
+    if (!regels.length) return;
+    $('leuk').innerHTML = '<h2>Jouw herinneringen</h2>' + regels.map((r, i) => `<p style="margin:${i < regels.length - 1 ? '0 0 8px' : '0'}">${r}</p>`).join('');
     $('leuk').hidden = false;
   }
 </script>

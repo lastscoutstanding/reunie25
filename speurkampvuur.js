@@ -6,6 +6,7 @@ const SpeurKampvuur = (() => {
   const E = Reunie.esc;
   let st = null, urls = {}, dossier = null, sel = null, k = null, cirkelsAan = true;
   let invoer = '', nieuwOpen = false, andersOpen = false, melding = null;
+  let focus = null;   // 'd:<key>' from a link like #speurtocht~<key>: mark the photos this person is on
 
   const dossierNaam = d => d.titel || 'Groepsfoto';
   const wat = d => [d.speltak, d.jaar].filter(Boolean).join(' · ');
@@ -22,23 +23,33 @@ const SpeurKampvuur = (() => {
       if (paden.length) urls = { ...urls, ...await Data.fotoUrls(paden) };
     } catch (e) { $('sk-dossiers').innerHTML = `<p class="err">${E(e.message)}</p>`; return; }
     toonOverzicht();
-    const gevraagd = location.hash.match(/^#speurtocht-([\w-]+)$/)?.[1];
+    // #speurtocht-<dossier>, optionally ~<key>: from "Gespot op …" on "Wie doen er mee?".
+    const [, gevraagd, wie] = location.hash.match(/^#speurtocht(?:-([\w-]+?))?(?:~([\w-]+))?$/) || [];
+    if (wie) { focus = 'd:' + wie; toonOverzicht(); }
     const id = gevraagd || (houd && dossier ? dossier.id : null);
-    if (id && st.dossiers.some(d => d.id === id)) open(id, { houdSel: houd });
+    if (id && st.dossiers.some(d => d.id === id)) {
+      // Arriving from such a link: pick that person's face (once, not on every reload).
+      const c = wie && !(houd && dossier?.id === id) && st.dossiers.find(d => d.id === id).cirkels.find(x => x.wie === focus);
+      open(id, { houdSel: houd, kies: c?.id, scroll: !!c });
+    }
     else if (dossier) sluit();
   }
 
   function toonOverzicht() {
     const alle = new Set(st.dossiers.flatMap(d => d.cirkels.map(c => c.wie).filter(Boolean)));
     const mee = [...alle].filter(w => w.startsWith('d:')).length;
+    const ik = st.deelnemers.find(p => p.ik)?.id;
+    const f = focus && focus !== ik ? wieVan(focus) : null, wieNaam = f ? f.voornaam || f.bijnaam || '' : '';
     $('sk-dossiers').innerHTML = st.dossiers.map(d => {
       const n = herkend(d), t = d.cirkels.length;
-      return `<button type="button" class="sp-dossier${dossier?.id === d.id ? ' on' : ''}" data-dossier="${E(d.id)}">
+      const jij = ik && d.cirkels.some(c => c.wie === ik), hij = f && d.cirkels.some(c => c.wie === focus);
+      const op = [jij && '📸 jij ook!', hij && (wieNaam ? `📸 ${wieNaam} ook` : '📸 staat erop')].filter(Boolean).join(' · ');
+      return `<button type="button" class="sp-dossier${dossier?.id === d.id ? ' on' : ''}${jij || hij ? ' jij' : ''}" data-dossier="${E(d.id)}">
         <img src="${E(Speur.miniatuur(d, urls))}" alt="" loading="lazy">
         <span class="t">${E(dossierNaam(d))}</span>
         <span class="muted">${E(wat(d)) || '&nbsp;'}</span>
         <span class="sk-balk" aria-hidden="true"><span style="width:${t ? Math.round(n / t * 100) : 0}%"></span></span>
-        <small class="muted">${n} van ${t} herkend${n === t && t ? ' 🎉' : ''}</small>
+        <small class="muted">${n} van ${t} herkend${n === t && t ? ' 🎉' : ''}</small>${op ? `<small class="sk-jij">${E(op)}</small>` : ''}
       </button>`;
     }).join('') || '<p class="muted">Er staan nog geen groepsfoto\'s klaar.</p>';
     $('sk-totaal').textContent = alle.size ? `Samen al ${alle.size} ${alle.size === 1 ? 'persoon' : 'mensen'} gevonden, van wie ${mee} ${mee === 1 ? 'meedoet' : 'meedoen'}.` : '';
@@ -51,13 +62,14 @@ const SpeurKampvuur = (() => {
 
   // ---- one dossier ---------------------------------------------------------------
 
-  function open(id, { houdSel = false, scroll = false } = {}) {
+  function open(id, { houdSel = false, scroll = false, kies = null } = {}) {
     const nieuw = dossier?.id !== id;
     dossier = st.dossiers.find(d => d.id === id);
     if (nieuw || !houdSel || !dossier.cirkels.some(c => c.id === sel)) {
       sel = (dossier.cirkels.find(c => !c.wie && !c.gemeld) || dossier.cirkels[0])?.id || null;
       invoer = ''; nieuwOpen = andersOpen = false; melding = null;
     }
+    if (kies) { sel = kies; invoer = ''; nieuwOpen = andersOpen = false; melding = null; }
     history.replaceState(null, '', '#speurtocht-' + id);
     toonOverzicht();
     const el = $('sk-dossier');

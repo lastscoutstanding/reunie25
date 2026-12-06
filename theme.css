@@ -365,6 +365,9 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, .8); }
 /* Your own card on "Wie doen er mee?": a thin yellowish border and the "jij" label; the bright
    yellow ring is for the card you jumped to from the home page (.gevonden). */
 .person.zelf { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+.person .gespot { display: inline-block; margin-top: 8px; font-size: 13.5px; text-decoration: none; }
+a.gespot:hover { text-decoration: underline; }
+.person.zelf .gespot { color: var(--muted); }
 a.person { display: block; color: inherit; text-decoration: none; }
 a.person:hover { background: color-mix(in srgb, var(--accent) 18%, var(--card)); }
 .person .naar { margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--brand); }
@@ -610,6 +613,8 @@ svg.speur-foto.in { cursor: grab; }
 .sk-c .raak { fill: transparent; }
 .sk-balk { display: block; height: 5px; background: var(--chip); border-radius: 3px; margin: 6px 0 2px; overflow: hidden; }
 .sk-balk span { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.sp-dossier.jij { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent); }
+.sk-jij { color: var(--ink); font-weight: 700; }
 .sk-dossier { margin-top: 18px; }
 .sk-paneel { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 4px; }
 .sk-loep { width: 100%; aspect-ratio: 1; border-radius: 50%; border: 3px solid var(--accent); background: var(--chip); display: block; }

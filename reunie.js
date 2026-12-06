@@ -173,7 +173,11 @@ const Reunie = (() => {
     const kop = `<div class="name">${naamTekst || '<span class="muted">Anoniem</span>'}${jij ? ' <span class="pill jij">jij</span>' : ''}</div>
       <div class="meta">${age || '&nbsp;'}</div>`;
     const g = gezicht(p.gezicht, klik && !jij);
-    return `<${tag} class="person${jij ? ' zelf' : ''}"${id ? ` id="${id}"` : ''}${extra}>${g}${kop}${chips ? `<div class="tk">${chips}</div>` : ''}${jij ? '<div class="naar">Mijn inschrijving →</div>' : ''}</${tag}>`;
+    // p.gespot (optional): { n, href }, on how many Speurtocht group photos this person is named.
+    // Your own card is a link already, so there it is plain text.
+    const sp = p.gespot?.n ? `📸 Gespot op ${p.gespot.n === 1 ? 'een groepsfoto' : `${p.gespot.n} groepsfoto's`}` : '';
+    const spot = !sp ? '' : jij ? `<div class="gespot">${sp}</div>` : `<a class="gespot" href="${esc(p.gespot.href)}">${sp} →</a>`;
+    return `<${tag} class="person${jij ? ' zelf' : ''}"${id ? ` id="${id}"` : ''}${extra}>${g}${kop}${chips ? `<div class="tk">${chips}</div>` : ''}${spot}${jij ? '<div class="naar">Mijn inschrijving →</div>' : ''}</${tag}>`;
   }
 
   // Year fields (class "yr" with min/max): arrow up from empty starts at min (opgericht),
@@ -199,7 +203,23 @@ const Reunie = (() => {
     stapJaar(el, e.clientY < r.top + r.height / 2 ? 1 : -1);
   });
 
-  return { DATUM, TIJD, agenda, erbijTekst, NU, laadSpeltakken, laadBetalen, euro, takken, opgericht, isRol, oudeNamen, takNaam, takPast, berekenJaren, jubileum, leeftijd, leeftijdTekst, knipoog, periode, esc, matcher, isVoor, naam, kaart, zelf, gezicht };
+  // From Data.speurtocht(): per participant ('d:<key>') the visible group photos they are named
+  // on, as Map(wie -> [{ dossier, cirkel }]) (one entry per photo).
+  function gespot(st) {
+    const m = new Map();
+    for (const d of st?.dossiers || []) for (const c of d.cirkels) {
+      if (!c.wie?.startsWith('d:')) continue;
+      const l = m.get(c.wie) || [];
+      if (!l.some(x => x.dossier === d.id)) l.push({ dossier: d.id, cirkel: c.id });
+      m.set(c.wie, l);
+    }
+    return m;
+  }
+  // Link into the Speurtocht for one participant: straight to the face on a single photo,
+  // otherwise the overview with their photos marked.
+  const speurLink = (wie, l) => 'kampvuur.html#speurtocht' + (l.length === 1 ? '-' + l[0].dossier : '') + '~' + wie.slice(2);
+
+  return { DATUM, TIJD, agenda, erbijTekst, NU, laadSpeltakken, laadBetalen, euro, takken, opgericht, isRol, oudeNamen, takNaam, takPast, berekenJaren, jubileum, leeftijd, leeftijdTekst, knipoog, periode, esc, matcher, isVoor, naam, kaart, zelf, gezicht, gespot, speurLink };
 })();
 
 const $ = id => document.getElementById(id);

@@ -204,6 +204,23 @@
     const g = { toen: p.foto_toen && urls[p.foto_toen + '.jpg'], nu: p.foto_nu && urls[p.foto_nu + '.jpg'] };
     p.gezicht = g.toen || g.nu ? g : null;
   }
+  // ---- Speurtocht: "Gespot op N groepsfoto's" (only for who may see the Speurtocht) ----
+  // The public rows have no id, so match on what both lists show (name, nickname, speltakken);
+  // two cards that look the same get nothing.
+  async function gespot() {
+    if (!Data.ingelogd()) return;
+    const st = await Data.speurtocht().catch(() => null);
+    if (!st) return;
+    const per = Reunie.gespot(st);
+    const vgl = p => JSON.stringify([p.voornaam || null, p.achternaam || null, p.bijnaam || null,
+      (p.takken || []).map(t => [t.speltak, t.rol, t.van ?? null, t.tot ?? null, t.naam || null])]);
+    const kaarten = new Map();
+    for (const p of PERSONEN) kaarten.set(vgl(p), kaarten.has(vgl(p)) ? null : p);
+    for (const d of st.deelnemers) {
+      const l = per.get(d.id), p = l && kaarten.get(vgl(d));
+      if (p) p.gespot = { n: l.length, href: Reunie.speurLink(d.id, l) };
+    }
+  }
   let groot = null;     // the person in the big view
   function toonGezicht(p) {
     groot = p;
@@ -272,7 +289,7 @@
     const u = new URLSearchParams(location.search);
     const jaar = u.get('jaar');
     zetFilter(u.get('speltak') || '', u.get('van') || jaar, u.get('tot') || jaar, u.get('voor') === '1');
-    await gezichten();
+    await Promise.all([gezichten(), gespot()]);
     $('totaal').innerHTML = `<b>${d.totaal}</b> ${d.totaal === 1 ? "doet" : "doen"} mee · ${Reunie.erbijTekst(d.erbij)} · <b>${PERSONEN.length}</b> zichtbaar`;
     render(); renderPerJaar();
 

@@ -55,7 +55,7 @@ const Iedereen = (() => {
       ...speur.personen.map(p => ({ key: p.id, soort: 'p', p, voornaam: p.voornaam, achternaam: p.achternaam, bijnaam: p.bijnaam,
         jaar: p.geboortejaar, adressen: (p.adressen || []).filter(a => !a.terug_op).map(a => a.adres),
         terug: (p.adressen || []).filter(a => a.terug_op).map(a => a.adres), fotos: fotos[p.id]?.size || 0, log: log[p.id] || [], notitie: p.notitie || '' })),
-    ].sort((a, b) => `${a.voornaam} ${a.achternaam || ''}`.localeCompare(`${b.voornaam} ${b.achternaam || ''}`, 'nl', { sensitivity: 'base' }));
+    ];
     // To decide: someone signed up with an address of a person on the list. With the same name the
     // database links them itself at sign-up; these are the rest (often a parent's address).
     const nee = new Set(speur.nee.map(([a, b]) => a + '|' + b));
@@ -103,9 +103,31 @@ const Iedereen = (() => {
     geenfoto: ['niet op een foto', x => !x.fotos],
   };
   const veertien = () => new Date(Date.now() - 14 * 864e5).toLocaleDateString('sv');
+  // When someone came onto the list: sign-up date, or when the person was added (imported, found, unsubscribed).
+  const wanneer = x => x.soort === 'd' ? (x.r.sinds ? +new Date(x.r.sinds + 'T00:00') : 0) : (x.p.aangemaakt ? +new Date(x.p.aangemaakt) : 0);
+  // "nieuw" = the last 7 days; not for the import of the mail file (all on one day) or someone who unsubscribed.
+  const isNieuw = x => (x.soort === 'd' || x.p.bron === 'speurtocht') && wanneer(x) && Date.now() - wanneer(x) < 7 * 864e5;
+  // Sorting, as on Inschrijvingen; ties: first name. "van Dijk" under D (lower-case words in front are skipped).
+  const naamVgl = (a, b) => a.localeCompare(b, 'nl', { sensitivity: 'base' });
+  const opNaam = (a, b) => naamVgl(`${a.voornaam} ${a.achternaam || ''}`, `${b.voornaam} ${b.achternaam || ''}`);
+  const zonderVoorvoegsel = n => (n || '').replace(/^(?:(?:[a-z']+)\s+)+(?=\S)/, '');
+  const SORTEER = {
+    voornaam: opNaam,
+    achternaam: (a, b) => naamVgl(`${zonderVoorvoegsel(a.achternaam)} ${a.voornaam}`, `${zonderVoorvoegsel(b.achternaam)} ${b.voornaam}`),
+    nieuw: (a, b) => wanneer(b) - wanneer(a) || opNaam(a, b),
+  };
+  let sorteer = 'voornaam';
+  try { const s = localStorage.getItem('reunie25.iedereen.sorteer'); if (SORTEER[s]) sorteer = s; } catch {}
+  $('ied-sorteer').value = sorteer;
+  $('ied-sorteer').addEventListener('change', e => {
+    sorteer = SORTEER[e.target.value] ? e.target.value : 'voornaam';
+    try { localStorage.setItem('reunie25.iedereen.sorteer', sorteer); } catch {}
+    toon();
+  });
+
   function gefilterd() {
     const q = Speur.norm(zoek), past = TEGELS.find(t => t[0] === tegel)[2];
-    return rijen.filter(x => past(x) && OOK[ook][1](x) && (tegel !== 'open' || !langer || langerJa(x))
+    return rijen.slice().sort(SORTEER[sorteer]).filter(x => past(x) && OOK[ook][1](x) && (tegel !== 'open' || !langer || langerJa(x))
       && (!nietRecent || !laatst(x) || laatst(x) < veertien())
       && (!q || Speur.norm(`${x.voornaam} ${x.bijnaam || ''} ${x.achternaam || ''} ${[...x.adressen, ...x.terug].join(' ')}`).includes(q)));
   }
@@ -160,7 +182,7 @@ const Iedereen = (() => {
     toonOngedaan();
     $('ied-lijst').innerHTML = lijst.map(x => `
       <div class="ied-rij${open.has(x.key) ? ' open' : ''}" data-key="${E(x.key)}">
-        <div class="ied-naam"><button class="linkbtn" type="button" data-open aria-expanded="${open.has(x.key)}">${E(Reunie.naam(x))}</button>
+        <div class="ied-naam"><button class="linkbtn" type="button" data-open aria-expanded="${open.has(x.key)}">${E(Reunie.naam(x))}</button>${isNieuw(x) ? ' <span class="pill nieuw">nieuw</span>' : ''}
           <small class="muted">${x.jaar || 'geboortejaar onbekend'}${x.adressen.length > 1 ? ` · ${x.adressen.length} adressen` : ''}</small></div>
         <div class="ied-labels">${labels(x)}</div>
         ${open.has(x.key) ? details(x) : ''}

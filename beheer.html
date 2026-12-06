@@ -48,11 +48,16 @@
     <div id="ied-beslis"></div>
     <div id="ied-tegels"></div>
     <div class="filters">
-      <input type="search" id="ied-zoek" placeholder="Zoek op naam of adres" aria-label="Zoek op naam of adres">
+      <input type="search" id="ied-zoek" placeholder="Filter op naam of adres" aria-label="Filter op naam of adres">
       <label class="check"><input type="checkbox" id="ied-recent"> Niet gemaild in de afgelopen 2 weken</label>
       <label class="check">Ook: <select id="ied-ook" aria-label="Ook">
         <option value="">iedereen</option><option value="foto">op een foto</option><option value="geenfoto">niet op een foto</option>
       </select></label>
+      <select id="ied-sorteer" aria-label="Sorteren">
+        <option value="voornaam">Voornaam A–Z</option>
+        <option value="achternaam">Achternaam A–Z</option>
+        <option value="nieuw">Nieuwste eerst</option>
+      </select>
     </div>
     <div class="filters">
       <button class="btn" id="ied-kopieer" type="button">Kopieer e-mailadressen</button>

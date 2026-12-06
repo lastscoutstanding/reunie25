@@ -663,7 +663,7 @@ const SpeurBeheer = (() => {
   function toonToevoegen(plek) {
     const f = $('sp-toevoegen'), hier = f.parentElement === $(plek);
     if (!hier) { $(plek).append(f); f.hidden = false; } else f.hidden = !f.hidden;
-    f.querySelector('[data-alleen-comite]').hidden = !comite;
+    f.querySelectorAll('[data-alleen-comite]').forEach(x => { x.hidden = !comite; });
     if (!f.hidden) f.voornaam.focus();
   }
   document.querySelectorAll('#tab-speurtocht [data-toevoegen]').forEach(b => b.addEventListener('click', () => toonToevoegen('sp-toevoegen-plek')));
@@ -676,7 +676,7 @@ const SpeurBeheer = (() => {
     const f = e.target, knop = f.querySelector('button[type=submit]');
     const nieuw = { voornaam: f.voornaam.value.trim(), achternaam: f.achternaam.value.trim(), bijnaam: f.bijnaam.value.trim() };
     if (!nieuw.voornaam) return alert('Vul in elk geval een voornaam in.');
-    const adres = comite ? f.adres.value.trim().toLowerCase() : '';
+    const adres = comite ? f.adres.value.trim().toLowerCase() : '', notitie = comite ? f.notitie.value.trim() : '';
     if (adres && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adres)) return alert('Dit e-mailadres klopt niet helemaal.');
     const lijkt = [...(adres ? data.personen.filter(p => p.adressen?.some(x => x.adres === adres)).map(p => `${Reunie.naam(p)} (zelfde e-mailadres)`) : []),
       ...(adres ? inschrijvingen.filter(r => r.email?.toLowerCase() === adres).map(r => `${regNaam(r)} (ingeschreven met dit adres)`) : []),
@@ -688,6 +688,7 @@ const SpeurBeheer = (() => {
     await actie(knop, async () => {
       id = await Data.speurNieuwePersoon(nieuw); pOpen.add(id); pFilter = 'alle'; pZoek = ''; $('sp-zoek').value = '';
       if (adres) await Data.adresZet(id, adres, 'toevoegen');
+      if (notitie) await Data.speurContact(id, { email: '', telefoon: '', notitie });
     });
     if (!id) return;
     f.reset(); f.hidden = true; knop.disabled = false;

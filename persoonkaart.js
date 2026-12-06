@@ -4,7 +4,8 @@
 // Persoonkaart.html(p, ctx) draws it, Persoonkaart.koppel(container, opties) handles its buttons.
 //   p:   a person from Data.speurBeheer() (id 'p:<id>')
 //   ctx: { comite, fotos (html of the faces), log ([moment]), gebeurt ([event] from iedereen(), the
-//          automatic log; added to the list and bounces are taken from p itself), anderen ([[id, naam]]),
+//          automatic log; added to the list and bounces are taken from p itself), notitie (registration),
+//          anderen ([[id, naam]]),
 //          regs ([[registration id, naam]]), nFotos }
 //   opties: { klaar: async () => reload, open: id => keep that card open, sluit: id => close it }
 // Persoonkaart.inschrijving(r, ctx) is the card for someone who signed up (comité, Iedereen).
@@ -133,6 +134,9 @@ const Persoonkaart = (() => {
     return `<div class="pk" data-pk="${E(r.id)}">
       <div>
         <p style="margin:0">${E(r.email)}</p>
+        <form class="pk-gegevens pk-ins" id="pk-f-${E(r.id.replace(/\W/g, ''))}" style="margin-top:10px">
+          <label>Notitie <span class="pk-slot">🔒 alleen comité</span><textarea name="notitie" class="pk-notitie" maxlength="2000" rows="2" placeholder="bijv. betaalt contant op de dag zelf">${E(ctx.notitie || '')}</textarea></label>
+          <div class="pk-rij"><button class="btn" type="submit">Opslaan</button> <span class="muted" data-pk-gewijzigd hidden>Nog niet opgeslagen</span></div></form>
         <h4 style="margin-top:14px">Foto's</h4>
         ${ctx.fotos || '<p class="muted" style="margin:0">Op geen foto.</p>'}
       </div>
@@ -145,7 +149,7 @@ const Persoonkaart = (() => {
       knop.disabled = true;
       const c = kaartVan(knop), f = c?.k.querySelector('form.pk-gegevens');
       try {
-        if (f && f !== knop.form && gewijzigd(f, c.p)) await bewaar(f, c);
+        if (f && f !== knop.form && gewijzigd(f, c)) await bewaar(f, c);
         await fn(); await opties.klaar();
       }
       catch (err) { alert('Dat lukte niet: ' + err.message); knop.disabled = false; }
@@ -153,9 +157,12 @@ const Persoonkaart = (() => {
     const kaartVan = t => { const k = t.closest('[data-pk]'); return k ? { k, id: k.dataset.pk, ...kaarten.get(k.dataset.pk) } : null; };
     const groei = t => { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, 400) + 'px'; };
 
-    // What the form would change, compared with the person as drawn; null = nothing.
-    function wijzigingen(f, p) {
+    // What the form would change, compared with the card as drawn; null = nothing. A registration's
+    // card only has a note.
+    function wijzigingen(f, c) {
       const v = n => f.elements[n] ? f.elements[n].value.trim() : null;
+      if (f.classList.contains('pk-ins')) return v('notitie') !== (c.ctx.notitie || '').trim() ? { ins: true } : null;
+      const p = c.p;
       const jaar = v('geboortejaar');
       const geg = v('voornaam') !== p.voornaam || v('achternaam') !== (p.achternaam || '') || v('bijnaam') !== (p.bijnaam || '')
         || jaar !== String(p.geboortejaar || '');
@@ -163,10 +170,11 @@ const Persoonkaart = (() => {
       const adres = v('adres') || '';
       return geg || contact || adres ? { geg, contact, adres, jaar } : null;
     }
-    const gewijzigd = (f, p) => !!wijzigingen(f, p);
+    const gewijzigd = (f, c) => !!wijzigingen(f, c);
     async function bewaar(f, c) {
-      const w = wijzigingen(f, c.p);
+      const w = wijzigingen(f, c);
       if (!w) return;
+      if (w.ins) return Data.deelnemerNotitie(c.id, f.elements.notitie.value);
       if (!f.voornaam.value.trim()) { f.voornaam.focus(); throw new Error('vul in elk geval een voornaam in.'); }
       if (w.jaar && !/^(19|20)\d\d$/.test(w.jaar)) { f.geboortejaar.focus(); throw new Error('vul een geboortejaar in, zoals 1985, of laat het leeg.'); }
       if (w.adres && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(w.adres)) { f.elements.adres.focus(); throw new Error('dit e-mailadres klopt niet helemaal.'); }
@@ -179,7 +187,7 @@ const Persoonkaart = (() => {
     el.addEventListener('input', e => {
       if (e.target.classList.contains('pk-notitie')) groei(e.target);
       const f = e.target.form, c = f?.classList.contains('pk-gegevens') && kaartVan(f);
-      if (c) c.k.querySelector('[data-pk-gewijzigd]').hidden = !gewijzigd(f, c.p);
+      if (c) c.k.querySelector('[data-pk-gewijzigd]').hidden = !gewijzigd(f, c);
     });
     el.addEventListener('click', e => {
       const b = e.target.closest('button');
@@ -232,7 +240,7 @@ const Persoonkaart = (() => {
         return actie(t, () => Data.speurSamenvoegen(id, naar[0]));
       }
       const r = ctx.regs.find(([x]) => x === t.value);
-      if (!confirm(`${naam(p)} is ${r[1]}, die zich heeft ingeschreven? Bij de foto's staat dan "doet mee"; het logboek gaat mee naar de inschrijving, de adressen en de notitie gaan weg.`)) { t.value = ''; return; }
+      if (!confirm(`${naam(p)} is ${r[1]}, die zich heeft ingeschreven? Bij de foto's staat dan "doet mee"; het logboek en de notitie gaan mee naar de inschrijving, de adressen gaan weg.`)) { t.value = ''; return; }
       opties.sluit?.(id); opties.open?.(r[0]);
       actie(t, () => Data.speurKoppel(id, r[0]));
     });

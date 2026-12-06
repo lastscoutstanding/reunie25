@@ -65,7 +65,8 @@
 //
 // Iedereen (Beheer, comité): iedereen() gives { momenten: [{ id, wie, soort, op, batch, door, via,
 // aangemaakt }], gebeurtenissen: [{ wie, wat, waarde, door, op }] }, the contact log and the
-// automatic log (wat: ingeschreven, erbij, betaald, niet_betaald, geparkeerd, vrijgegeven, gekoppeld,
+// automatic log, plus notities { <registration id>: text } (comité notes; deelnemerNotitie(id, text)
+// sets or clears one) (wat: ingeschreven, erbij, betaald, niet_betaald, geparkeerd, vrijgegeven, gekoppeld,
 // genoemd, uitgeschreven, comite / comite_weg (waarde = rol), spel / spel_weg; door null = the
 // person themselves). Unsubscribing leaves the name as a
 // person with bron 'uitgeschreven' and status nee; wie = 'p:<id>' (a person) or a registration id. soort:
@@ -534,6 +535,7 @@ const Data = (() => {
     st.cirkels.forEach(c => { if (c.deelnemer === id) Object.assign(c, { deelnemer: null, genoemd_door: null }); });
     st.voorstellen = st.voorstellen.filter(v => v.deelnemer !== id);
     st.momenten = (st.momenten || []).filter(m => m.deelnemer !== id);
+    if (st.notities) delete st.notities[id];
     speurBewaar(st);
   }
   // Added to or removed from the comité or the spelbeheerders: a line in the automatic log of whoever
@@ -807,6 +809,8 @@ const Data = (() => {
         .map(m => m.gezocht === id ? { ...m, gezocht: null, deelnemer } : m);
       (st.gebeurtenissen ||= []).forEach(e => { if (e.gezocht === id) Object.assign(e, { gezocht: null, deelnemer }); });
       const bron = st.gezochten.find(p => p.id === id)?.bron || 'speurtocht';
+      const noot = st.contact[id]?.notitie?.trim();
+      if (noot) (st.notities ||= {})[deelnemer] = [st.notities[deelnemer], noot].filter(Boolean).join(' · ').slice(0, 2000);
       st.gebeurtenissen.push({ gezocht: null, deelnemer, wat: 'gekoppeld', door: voornaamVan(speurRecords(), lees(DEMO_SESSIE, null)), op: new Date().toISOString(),
         waarde: { mail: 'uit het mailbestand', uitgeschreven: 'had zich eerder uitgeschreven' }[bron] || 'uit de Speurtocht' });
       st.gezochten = st.gezochten.filter(p => p.id !== id);
@@ -825,7 +829,7 @@ const Data = (() => {
         r.betaald && { deelnemer: r.id, wat: 'betaald', op: middag(r.betaald) },
         park[r.id] && { deelnemer: r.id, wat: 'geparkeerd', waarde: park[r.id].reden, door: park[r.id].door, op: middag(park[r.id].op) },
       ].filter(Boolean));
-      return { momenten: st.momenten.map(({ gezocht, deelnemer, ...m }) => ({ ...m, wie: gezocht ? 'p:' + gezocht : deelnemer }))
+      return { notities: { ...(st.notities || {}) }, momenten: st.momenten.map(({ gezocht, deelnemer, ...m }) => ({ ...m, wie: gezocht ? 'p:' + gezocht : deelnemer }))
         .sort((a, b) => a.op.localeCompare(b.op) || a.aangemaakt.localeCompare(b.aangemaakt)),
         gebeurtenissen: [...afgeleid, ...(st.gebeurtenissen || [])].map(({ gezocht, deelnemer, ...e }) => ({ door: null, waarde: null, ...e, wie: gezocht ? 'p:' + gezocht : deelnemer }))
           .sort((a, b) => a.op.localeCompare(b.op)) };
@@ -851,6 +855,12 @@ const Data = (() => {
         door: voornaamVan(speurRecords(), lees(DEMO_SESSIE, null)), via: v, aangemaakt: nu() });
       if (v) Object.assign(p, { link_door: null, link_wie: v, link_op: [new Date(op + 'T12:00').toISOString(), p.link_op].filter(Boolean).sort().pop() });
       demoStatus(st, id);
+      speurBewaar(st);
+    },
+    async deelnemerNotitie(id, notitie) {
+      const st = speurStore(), t = String(notitie || '').trim().slice(0, 2000);
+      st.notities ||= {};
+      if (t) st.notities[id] = t; else delete st.notities[id];
       speurBewaar(st);
     },
     async contactWeg({ batch = null, moment = null } = {}) {
@@ -2074,6 +2084,7 @@ const Data = (() => {
     // lijst: ['p:<id>' for persons, the registration id for participants]; returns the batch.
     async contactMarkeer(lijst, soort, op) { return await rpc('contact_markeer', { lijst, soort, op }); },
     async contactWeg({ batch = null, moment = null } = {}) { await rpc('contact_weg', { batch, moment }); },
+    async deelnemerNotitie(id, notitie) { await rpc('deelnemer_notitie', { deelnemer: id, notitie }); },
     // The link was passed on outside the site; via = by whom (empty = the comité itself).
     async speurLinkComite(persoon, via, op) { await rpc('speur_link_comite', { persoon: pid(persoon), via: via || null, op }); },
     // actie: toevoegen, weg, terug (the mail came back), niet_terug.

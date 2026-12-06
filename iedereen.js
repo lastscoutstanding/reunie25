@@ -6,7 +6,7 @@
 // beheer.html calls Iedereen.laad() when the tab opens. See _docs/iedereen.md.
 const Iedereen = (() => {
   const E = Reunie.esc;
-  let rijen = [], beslis = [], momenten = [], gebeurt = {}, sleutels = {}, bezig = false, geladen = false;
+  let rijen = [], beslis = [], momenten = [], gebeurt = {}, notities = {}, sleutels = {}, bezig = false, geladen = false;
   let tegel = 'alle', zoek = '', ook = '', nietRecent = false, langer = false;
   const open = new Set();
 
@@ -28,6 +28,7 @@ const Iedereen = (() => {
       const [inschr, speur, log] = await Promise.all([Data.inschrijvingen(), Data.speurBeheer(), Data.iedereen(), SpeurBeheer.laad()]);
       momenten = log.momenten;
       gebeurt = {};
+      notities = log.notities || {};
       for (const e of log.gebeurtenissen || []) (gebeurt[e.wie] ||= []).push(e);
       bouw(inschr, speur);
       geladen = true;
@@ -50,10 +51,10 @@ const Iedereen = (() => {
     for (const m of momenten) (log[m.wie] ||= []).push(m);
     rijen = [
       ...inschr.map(r => ({ key: r.id, soort: 'd', r, voornaam: r.voornaam, achternaam: r.achternaam, bijnaam: r.bijnaam,
-        jaar: r.geboortejaar, adressen: [r.email], terug: [], fotos: fotos[r.id]?.size || 0, log: log[r.id] || [] })),
+        jaar: r.geboortejaar, adressen: [r.email], terug: [], fotos: fotos[r.id]?.size || 0, log: log[r.id] || [], notitie: notities[r.id] || '' })),
       ...speur.personen.map(p => ({ key: p.id, soort: 'p', p, voornaam: p.voornaam, achternaam: p.achternaam, bijnaam: p.bijnaam,
         jaar: p.geboortejaar, adressen: (p.adressen || []).filter(a => !a.terug_op).map(a => a.adres),
-        terug: (p.adressen || []).filter(a => a.terug_op).map(a => a.adres), fotos: fotos[p.id]?.size || 0, log: log[p.id] || [] })),
+        terug: (p.adressen || []).filter(a => a.terug_op).map(a => a.adres), fotos: fotos[p.id]?.size || 0, log: log[p.id] || [], notitie: p.notitie || '' })),
     ].sort((a, b) => `${a.voornaam} ${a.achternaam || ''}`.localeCompare(`${b.voornaam} ${b.achternaam || ''}`, 'nl', { sensitivity: 'base' }));
     // To decide: someone signed up with an address of a person on the list. With the same name the
     // database links them itself at sign-up; these are the rest (often a parent's address).
@@ -81,7 +82,7 @@ const Iedereen = (() => {
     ['mee', 'Doet mee', x => x.soort === 'd', 1],
     ['lijst', 'Op de lijst, nog niet ingeschreven', x => x.soort === 'p', 1],
     ['foto', 'Staat op een foto', x => x.fotos > 0, 1],
-    ['notitie', 'Met notitie', x => p(x, q => !!q.notitie?.trim()), 1],
+    ['notitie', 'Met notitie', x => !!x.notitie.trim(), 1],
     ['ja', 'Erbij: ja', x => d(x, r => r.erbij === 'ja'), 1],
     ['misschien', 'Misschien', x => d(x, r => r.erbij === 'misschien'), 1],
     ['helaas', 'Helaas niet', x => d(x, r => r.erbij === 'nee'), 1],
@@ -171,7 +172,7 @@ const Iedereen = (() => {
   const opVoornaam = (a, b) => a[1].localeCompare(b[1], 'nl', { sensitivity: 'base' });
   function details(x) {
     const wie = x.soort === 'p' ? x.key : sleutels[x.key];
-    const ctx = { comite: true, log: x.log, gebeurt: gebeurt[x.key] || [], fotos: wie ? SpeurBeheer.gezichten(wie) : '', nFotos: wie ? SpeurBeheer.aantalGezichten(wie) : 0 };
+    const ctx = { comite: true, log: x.log, gebeurt: gebeurt[x.key] || [], notitie: x.notitie, fotos: wie ? SpeurBeheer.gezichten(wie) : '', nFotos: wie ? SpeurBeheer.aantalGezichten(wie) : 0 };
     if (x.soort === 'd') return Persoonkaart.inschrijving(x.r, ctx);
     return Persoonkaart.html(x.p, { ...ctx,
       anderen: rijen.filter(y => y.soort === 'p' && y.key !== x.key).map(y => [y.key, Reunie.naam(y)]).sort(opVoornaam),
@@ -255,7 +256,7 @@ const Iedereen = (() => {
     const r = x => x.soort === 'd' ? x.r : {};
     const regels = lijst.map(x => [x.voornaam, x.achternaam, x.bijnaam, x.jaar, x.soort === 'd' ? 'ja' : 'nee', (r(x).takken || []).map(takTekst).join(', '),
       r(x).sinds || '', ERBIJ[r(x).erbij] || '', r(x).erbij_sinds || '', r(x).betaald || '', x.adressen.join(', '), x.terug.join(', '), x.fotos || '', laatst(x) || '',
-      x.log.map(m => `${m.op} ${SOORT[m.soort] || m.soort}`).join(', '), x.soort === 'p' ? x.p.status : '', x.soort === 'p' ? x.p.notitie || '' : '']);
+      x.log.map(m => `${m.op} ${SOORT[m.soort] || m.soort}`).join(', '), x.soort === 'p' ? x.p.status : '', x.notitie]);
     const csv = '﻿' + [kop, ...regels].map(rij => rij.map(cel).join(';')).join('\r\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));

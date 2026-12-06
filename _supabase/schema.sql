@@ -2350,6 +2350,10 @@ begin
   insert into contactmomenten (deelnemer, soort, op, batch, door, via, aangemaakt)
     select deelnemer, m.soort, m.op, m.batch, m.door, m.via, m.aangemaakt from contactmomenten m where m.gezocht = persoon on conflict do nothing;
   update gebeurtenissen e set gezocht = null, deelnemer = deelnemer where e.gezocht = persoon;
+  -- The note goes along (6 December 2026; before, it went with the person).
+  insert into deelnemer_notities (deelnemer, notitie, door)
+    select deelnemer, left(trim(k.notitie), 2000), mijn_naam() from gezocht_contact k where k.gezocht = persoon and coalesce(trim(k.notitie), '') <> ''
+    on conflict on constraint deelnemer_notities_pkey do update set notitie = left(deelnemer_notities.notitie || ' · ' || excluded.notitie, 2000), bijgewerkt = now();
   perform set_config('reunie.stil', '1', true);   -- moving names is no new naming (cirkels_gebeurtenis)
   insert into gebeurtenissen (deelnemer, wat, waarde, door)
     select deelnemer, 'gekoppeld', case p.bron when 'mail' then 'uit het mailbestand' when 'uitgeschreven' then 'had zich eerder uitgeschreven' else 'uit de Speurtocht' end,
@@ -2871,6 +2875,7 @@ begin
       'id', m.id, 'wie', case when m.gezocht is not null then 'p:' || m.gezocht else m.deelnemer::text end,
       'soort', m.soort, 'op', m.op, 'batch', m.batch, 'door', m.door, 'via', m.via, 'aangemaakt', m.aangemaakt
     ) order by m.op, m.aangemaakt) from contactmomenten m), '[]'::jsonb),
+    'notities', coalesce((select jsonb_object_agg(n.deelnemer, n.notitie) from deelnemer_notities n), '{}'::jsonb),
     'gebeurtenissen', coalesce((select jsonb_agg(jsonb_build_object(
       'wie', case when e.gezocht is not null then 'p:' || e.gezocht else e.deelnemer::text end,
       'wat', e.wat, 'waarde', e.waarde, 'door', e.door, 'op', e.op
@@ -3130,6 +3135,33 @@ insert into public.gebeurtenissen (deelnemer, wat, door, op)
   select d.id, 'spel', s.toegevoegd_door, greatest(s.toegevoegd_op + time '12:00', d.aangemaakt) from public.spelbeheerders s
   join public.deelnemers d on lower(d.email) = s.email
   where not exists (select 1 from public.gebeurtenissen e where e.deelnemer = d.id and e.wat in ('spel', 'spel_weg'));
+
+-- Comité only: a note on a registration (6 December 2026), like the note on a person on the list.
+-- Goes with the registration. Through iedereen() and deelnemer_notitie().
+create table if not exists public.deelnemer_notities (
+  deelnemer  uuid primary key references public.deelnemers (id) on delete cascade,
+  notitie    text not null check (char_length(notitie) between 1 and 2000),
+  door       text,
+  bijgewerkt timestamptz not null default now()
+);
+alter table public.deelnemer_notities enable row level security;
+
+-- Comité: set or clear (empty) the note on a registration.
+create or replace function public.deelnemer_notitie(deelnemer uuid, notitie text)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+#variable_conflict use_variable
+declare t text := left(trim(coalesce(notitie, '')), 2000);
+begin
+  if not is_beheerder() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  if t = '' then delete from deelnemer_notities n where n.deelnemer = deelnemer; return; end if;
+  insert into deelnemer_notities (deelnemer, notitie, door) select d.id, t, mijn_naam() from deelnemers d where d.id = deelnemer
+    on conflict on constraint deelnemer_notities_pkey do update set notitie = excluded.notitie, door = excluded.door, bijgewerkt = now();
+end;
+$$;
+revoke all on function public.deelnemer_notitie(uuid, text) from public, anon, authenticated;
+grant execute on function public.deelnemer_notitie(uuid, text) to authenticated;
 
 revoke all on function public.gebeurtenis_door(uuid) from public, anon, authenticated;
 revoke all on function public.deelnemers_gebeurtenis() from public, anon, authenticated;

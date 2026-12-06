@@ -3,7 +3,7 @@
 Site voor de reünie van 25 jaar Scouting Brandevoort (Helmond), beheerd door Bas. De site staat in de root van deze repo.
 Repo: github.com/lastscoutstanding/reunie25, gehost op GitHub Pages op https://reunie.scoutingbrandevoort.nl (via `CNAME`).
 Afgesplitst uit `lastscoutstanding.com/reunie25/` met de geschiedenis erbij (22 november 2026).
-Stand: 6 december 2026 (één persoonskaart gebouwd, nog niet live; na de verhuizing; Kampvuur met Kletsen gebouwd; teksten speltakkenblok; zoeken op periode; geboortejaar uit een datum; privacy "Hoe veilig is het?"; parkeren op Beheer; Speurtocht gebouwd en live; YouTube-links in Kletsen; 3 december: Herinneringen (verhalen en foto's samen) live; poster om uit te nodigen; 5 december: Beheer → Iedereen gebouwd, live sinds 6 december).
+Stand: 6 december 2026 (één persoonskaart live; na de verhuizing; Kampvuur met Kletsen gebouwd; teksten speltakkenblok; zoeken op periode; geboortejaar uit een datum; privacy "Hoe veilig is het?"; parkeren op Beheer; Speurtocht gebouwd en live; YouTube-links in Kletsen; 3 december: Herinneringen (verhalen en foto's samen) live; poster om uit te nodigen; 5 december: Beheer → Iedereen gebouwd, live sinds 6 december).
 
 ## Verhuisd (26 november 2026)
 
@@ -257,6 +257,6 @@ Besloten op 18 en 19 november 2026, na mockups:
 - [x] Herinneringen live (3 december 2026): schema gedraaid door Bas (na een fix in het omzetblok), omzetting gecontroleerd (7 herinneringen, geen foto's, hartjes of reacties achtergebleven), gepusht.
 - [ ] Herinneringen live testen volgens `_docs/herinneringen.md`. Daarna een opruimstap in het schema: oude functies `verhalen_lijst`, `te_beoordelen`, `fotos_lijst`, `fotos_te_beoordelen`, `bewerk_foto` weg.
 - [x] Iedereen: schema en import gedraaid door Bas, aantallen gecontroleerd, gepusht (6 december 2026). De SQL-editor toont de notice met aantallen niet; controleren met een `select count(*)`.
-- [ ] Eén persoonskaart (6 december 2026): schema opnieuw draaien (zie `_docs/beheer.md`, 6 dec), dan pushen. Live testen: link doorgestuurd door het comité en door iemand anders, regel weghalen, "Ik stuur de link door" bij een foto (logregel, "Lukt toch niet"), statusknoppen, spelbeheerder-weergave.
+- [ ] Eén persoonskaart (6 december 2026): schema gedraaid door Bas en gepusht. Live testen: link doorgestuurd door het comité en door iemand anders, regel weghalen, "Ik stuur de link door" bij een foto (logregel, "Lukt toch niet"), statusknoppen, spelbeheerder-weergave.
 - [ ] Iedereen live testen: tabblad Iedereen, kopiëren + logboekvraag, ongedaan maken, bounce, Om te beslissen, Speurtocht → Personen (geboortejaar, adressenregel), spelbeheerder-weergave, Kampvuur ziet geen mensen uit het mailbestand zonder gezicht. Björn Groenen (ingeschreven als "Bjœrn") staat dubbel: koppelen. Importbestand in Downloads weggooien (als dat nog niet is gebeurd).
 - [ ] Speurtocht verder live testen: naam zetten als deelnemer, voorstel, link doorsturen, melden, koppelen, samenvoegen, spelbeheerder toevoegen en diens weergave.

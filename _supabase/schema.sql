@@ -1685,6 +1685,9 @@ create table if not exists public.speur_nee (
 -- a visible photo. geboortejaar: from the mailing list, or filled in by the comité or a spelbeheerder.
 alter table public.gezochten add column if not exists geboortejaar int check (geboortejaar between 1900 and 2030);
 alter table public.gezochten add column if not exists bron text not null default 'speurtocht' check (bron in ('speurtocht', 'mail'));
+-- One person card (6 December 2026): the comité can note that someone outside the site passes the
+-- link on (link_wie, a first name; link_door stays empty). Counts 14 days, like a participant's.
+alter table public.gezochten add column if not exists link_wie text check (char_length(link_wie) <= 60);
 
 -- Comité only: a person's e-mail addresses (often more than one: both parents of a young member).
 -- terug_op: the mail came back (bounce). Lower case, as typed (a +tag stays).
@@ -1701,7 +1704,8 @@ insert into public.gezocht_adressen (gezocht, adres)
 update public.gezocht_contact set email = null where email is not null;
 
 -- Comité only: the log of contact moments, for a person or a registration. soort: uitnodiging,
--- herinnering (to sign up), betaal (payment reminder), foto ("je staat op een foto"), anders.
+-- herinnering (to sign up), betaal (payment reminder), foto ("je staat op een foto"), anders, and
+-- link (the link to the site was passed on; via = who did it, null = the comité itself).
 -- batch: the rows made together (one "Markeer als gemaild"), undone together. One per person,
 -- kind and day.
 create table if not exists public.contactmomenten (
@@ -1716,6 +1720,11 @@ create table if not exists public.contactmomenten (
   check (num_nonnulls(gezocht, deelnemer) = 1)
 );
 create unique index if not exists contactmomenten_uniek on public.contactmomenten (coalesce(gezocht, deelnemer), soort, op);
+-- Kind link and column via added 6 December 2026 (the table already existed).
+alter table public.contactmomenten add column if not exists via text check (char_length(via) <= 60);
+alter table public.contactmomenten drop constraint if exists contactmomenten_soort_check;
+alter table public.contactmomenten add constraint contactmomenten_soort_check
+  check (soort in ('uitnodiging', 'herinnering', 'betaal', 'foto', 'anders', 'link'));
 
 alter table public.dossiers enable row level security;
 alter table public.gezochten enable row level security;
@@ -1989,21 +1998,56 @@ end;
 $$;
 
 -- Participants: "Ik stuur de link door" (aan) or "Lukt toch niet" (uit, your own; the comité any).
--- Someone else's link counts for 14 days; after that anyone can take it over.
+-- Someone else's link counts for 14 days; after that anyone can take it over. It also goes in the
+-- contact log (soort link, via = your first name); "Lukt toch niet" takes your own line away again.
 create or replace function public.speur_link(persoon uuid, aan boolean)
 returns void
 language plpgsql security definer set search_path = public
 as $$
+declare
+  naam text := (select coalesce(nullif(trim(d.voornaam), ''), 'iemand') from deelnemers d where d.id = auth.uid());
+  oud timestamptz;
 begin
-  if not mag_verhalen() then raise exception 'alleen voor deelnemers' using errcode = '42501'; end if;
   if aan then
-    update gezochten p set link_door = auth.uid(), link_op = now()
+    if not mag_verhalen() then raise exception 'alleen voor deelnemers' using errcode = '42501'; end if;
+    update gezochten p set link_door = auth.uid(), link_wie = null, link_op = now()
       where p.id = persoon and p.status not in ('comite', 'nee')
         and (p.link_op is null or p.link_op < now() - interval '14 days' or p.link_door = auth.uid());
+    if found then
+      insert into contactmomenten (gezocht, soort, op, door, via)
+        values (persoon, 'link', current_date, naam, naam) on conflict do nothing;
+    end if;
   else
-    update gezochten p set link_door = null, link_op = null
+    if not (mag_verhalen() or mag_speur_beheren()) then raise exception 'alleen voor deelnemers' using errcode = '42501'; end if;
+    select p.link_op into oud from gezochten p where p.id = persoon and p.link_door = auth.uid();
+    if oud is not null then
+      delete from contactmomenten m where m.gezocht = persoon and m.soort = 'link' and m.op = oud::date and m.via = naam;
+    end if;
+    update gezochten p set link_door = null, link_wie = null, link_op = null
       where p.id = persoon and (p.link_door = auth.uid() or mag_speur_beheren());
   end if;
+end;
+$$;
+
+-- Comité: the link was passed on outside the site. via: who did it (a first name); empty = the
+-- comité itself, and then the comité has contact. Someone else counts as "link onderweg" for 14 days.
+create or replace function public.speur_link_comite(persoon uuid, via text, op date)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+#variable_conflict use_variable
+declare v text := nullif(trim(coalesce(via, '')), '');
+begin
+  if not is_beheerder() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  if char_length(v) > 60 or op is null or op > current_date + 1 then raise exception 'invoer' using errcode = '22023'; end if;
+  if not exists (select 1 from gezochten p where p.id = persoon) then raise exception 'weg' using errcode = 'P0002'; end if;
+  delete from contactmomenten m where m.gezocht = persoon and m.soort = 'link' and m.op = op;
+  insert into contactmomenten (gezocht, soort, op, door, via) values (persoon, 'link', op, mijn_naam(), v);
+  if v is not null then
+    update gezochten p set link_door = null, link_wie = v, link_op = greatest(op::timestamptz, coalesce(p.link_op, op::timestamptz))
+      where p.id = persoon;
+  end if;
+  perform iedereen_status(persoon);
 end;
 $$;
 
@@ -2052,7 +2096,7 @@ begin
         'id', 'p:' || p.id, 'voornaam', p.voornaam, 'achternaam', nullif(p.achternaam, ''), 'bijnaam', nullif(p.bijnaam, ''),
         'status', p.status,
         'link_naam', case when p.link_op > grens then
-             (select coalesce(nullif(trim(d.voornaam), ''), 'iemand') from deelnemers d where d.id = p.link_door) end,
+             coalesce((select coalesce(nullif(trim(d.voornaam), ''), 'iemand') from deelnemers d where d.id = p.link_door), p.link_wie) end,
         'link_op', case when p.link_op > grens then p.link_op end,
         'door', (select coalesce(nullif(trim(d.voornaam), ''), 'iemand') from deelnemers d where d.id = p.door),
         'aangemaakt', p.aangemaakt, 'geboortejaar', p.geboortejaar, 'bron', p.bron,
@@ -2252,14 +2296,15 @@ begin
       notitie = left(concat_ws(' · ', gezocht_contact.notitie, excluded.notitie), 2000);
   insert into gezocht_adressen (gezocht, adres, terug_op)
     select naar, a.adres, a.terug_op from gezocht_adressen a where a.gezocht = van on conflict do nothing;
-  insert into contactmomenten (gezocht, soort, op, batch, door, aangemaakt)
-    select naar, m.soort, m.op, m.batch, m.door, m.aangemaakt from contactmomenten m where m.gezocht = van on conflict do nothing;
+  insert into contactmomenten (gezocht, soort, op, batch, door, via, aangemaakt)
+    select naar, m.soort, m.op, m.batch, m.door, m.via, m.aangemaakt from contactmomenten m where m.gezocht = van on conflict do nothing;
   update gezochten p set
     geboortejaar = coalesce(p.geboortejaar, (select o.geboortejaar from gezochten o where o.id = van)),
     status = case when p.status = 'gezocht' then (select o.status from gezochten o where o.id = van) else p.status end,
     bron = case when (select o.bron from gezochten o where o.id = van) = 'speurtocht' then 'speurtocht' else p.bron end,
     bijnaam = case when p.bijnaam = '' then (select o.bijnaam from gezochten o where o.id = van) else p.bijnaam end,
-    link_door = coalesce(p.link_door, (select o.link_door from gezochten o where o.id = van)),
+    link_door = case when p.link_op is null then (select o.link_door from gezochten o where o.id = van) else p.link_door end,
+    link_wie = case when p.link_op is null then (select o.link_wie from gezochten o where o.id = van) else p.link_wie end,
     link_op = coalesce(p.link_op, (select o.link_op from gezochten o where o.id = van))
     where p.id = naar;
   delete from speur_nee n where n.a = van or n.b = van;
@@ -2276,8 +2321,8 @@ language plpgsql security definer set search_path = public
 as $$
 #variable_conflict use_variable
 begin
-  insert into contactmomenten (deelnemer, soort, op, batch, door, aangemaakt)
-    select deelnemer, m.soort, m.op, m.batch, m.door, m.aangemaakt from contactmomenten m where m.gezocht = persoon on conflict do nothing;
+  insert into contactmomenten (deelnemer, soort, op, batch, door, via, aangemaakt)
+    select deelnemer, m.soort, m.op, m.batch, m.door, m.via, m.aangemaakt from contactmomenten m where m.gezocht = persoon on conflict do nothing;
   update cirkels k set gezocht = null, deelnemer = deelnemer where k.gezocht = persoon;
   update voorstellen v set gezocht = null, deelnemer = deelnemer where v.gezocht = persoon;
   delete from voorstellen v using cirkels k where v.cirkel = k.id and v.deelnemer = k.deelnemer;
@@ -2765,15 +2810,17 @@ language sql immutable
 as $$ select regexp_replace(lower(trim(adres)), '\+[^@]*@', '@'); $$;
 
 -- A person's status follows the log and the addresses: 'gezocht' becomes 'comite' once mailed to an
--- address that did not bounce, and 'comite' goes back to 'gezocht' when no such address or mail is
--- left (participants may then help again). onbereikbaar and nee stay as the comité set them.
+-- address that did not bounce, or once the comité itself passed the link on (soort link, no via);
+-- 'comite' goes back to 'gezocht' when neither is left (participants may then help again). A link
+-- passed on by someone else is not contact. onbereikbaar and nee stay as the comité set them.
 create or replace function public.iedereen_status(persoon uuid)
 returns void
 language plpgsql security definer set search_path = public
 as $$
 declare
-  bereik boolean := exists (select 1 from gezocht_adressen a where a.gezocht = persoon and a.terug_op is null)
-                    and exists (select 1 from contactmomenten m where m.gezocht = persoon);
+  bereik boolean := (exists (select 1 from gezocht_adressen a where a.gezocht = persoon and a.terug_op is null)
+                     and exists (select 1 from contactmomenten m where m.gezocht = persoon and m.soort <> 'link'))
+                    or exists (select 1 from contactmomenten m where m.gezocht = persoon and m.soort = 'link' and m.via is null);
 begin
   update gezochten p set status = case when bereik then 'comite' else 'gezocht' end
     where p.id = persoon and p.status in ('gezocht', 'comite') and p.status <> case when bereik then 'comite' else 'gezocht' end;
@@ -2789,7 +2836,7 @@ begin
   if not is_beheerder() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
   return jsonb_build_object('momenten', coalesce((select jsonb_agg(jsonb_build_object(
       'id', m.id, 'wie', case when m.gezocht is not null then 'p:' || m.gezocht else m.deelnemer::text end,
-      'soort', m.soort, 'op', m.op, 'batch', m.batch, 'door', m.door, 'aangemaakt', m.aangemaakt
+      'soort', m.soort, 'op', m.op, 'batch', m.batch, 'door', m.door, 'via', m.via, 'aangemaakt', m.aangemaakt
     ) order by m.op, m.aangemaakt) from contactmomenten m), '[]'::jsonb));
 end;
 $$;
@@ -2893,10 +2940,12 @@ revoke all on function public.iedereen() from public, anon, authenticated;
 revoke all on function public.contact_markeer(jsonb, text, date) from public, anon, authenticated;
 revoke all on function public.contact_weg(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.adres_zet(uuid, text, text) from public, anon, authenticated;
+revoke all on function public.speur_link_comite(uuid, text, date) from public, anon, authenticated;
 grant execute on function public.iedereen() to authenticated;
 grant execute on function public.contact_markeer(jsonb, text, date) to authenticated;
 grant execute on function public.contact_weg(uuid, uuid) to authenticated;
 grant execute on function public.adres_zet(uuid, text, text) to authenticated;
+grant execute on function public.speur_link_comite(uuid, text, date) to authenticated;
 
 -- Comité members: hoofdbeheerders add ordinary beheerders on the site (Beheer > Comité).
 -- Hoofdbeheerders are set here only:

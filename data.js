@@ -63,12 +63,15 @@
 // Persons there also have geboortejaar, bron ('speurtocht' | 'mail': from the comité's mailing
 // list) and, for the comité, adressen [{ adres, terug_op }] (terug_op = the mail came back).
 //
-// Iedereen (Beheer, comité): iedereen() gives { momenten: [{ id, wie, soort, op, batch, door,
+// Iedereen (Beheer, comité): iedereen() gives { momenten: [{ id, wie, soort, op, batch, door, via,
 // aangemaakt }] }, the contact log; wie = 'p:<id>' (a person) or a registration id. soort:
-// uitnodiging, herinnering, betaal, foto, anders. contactMarkeer(lijst, soort, op) logs one for
+// uitnodiging, herinnering, betaal, foto, anders, link (the link was passed on; via = by whom,
+// null = the comité itself). speurLinkComite(persoon, via, op) logs a link; speurLink() by a
+// participant logs one too. contactMarkeer(lijst, soort, op) logs one for
 // everyone in lijst (same kind and day only once) and returns the batch; contactWeg({ batch } or
 // { moment }) undoes; adresZet(persoon, adres, 'toevoegen' | 'weg' | 'terug' | 'niet_terug').
-// Mailed to an address that did not bounce = status 'comite' (and back to 'gezocht' without one).
+// Mailed to an address that did not bounce, or the comité passed the link on itself = status
+// 'comite' (and back to 'gezocht' without either).
 //
 // Comité members (beheerders) can also list all registrations and mark payments.
 // Hoofdbeheerders can also add and remove beheerders. Comité member record:
@@ -504,7 +507,8 @@ const Data = (() => {
   function demoStatus(st, id) {
     const p = st.gezochten.find(x => x.id === id);
     if (!p || !['gezocht', 'comite'].includes(p.status)) return;
-    const bereik = (st.adressen[id] || []).some(a => !a.terug_op) && st.momenten.some(x => x.gezocht === id);
+    const bereik = ((st.adressen[id] || []).some(a => !a.terug_op) && st.momenten.some(x => x.gezocht === id && x.soort !== 'link'))
+      || st.momenten.some(x => x.gezocht === id && x.soort === 'link' && !x.via);
     p.status = bereik ? 'comite' : 'gezocht';
   }
   // Participants see people from the mailing list only once they are named on a visible photo.
@@ -618,8 +622,17 @@ const Data = (() => {
     async speurLink(persoon, aan) {
       const ik = lees(DEMO_SESSIE, null), st = speurStore(), p = st.gezochten.find(x => 'p:' + x.id === persoon || x.id === persoon);
       if (!ik || !p) return;
-      if (aan && !klaar(p) && (!linkActief(p) || p.link_door === ik)) Object.assign(p, { link_door: ik, link_op: nu() });
-      if (!aan) Object.assign(p, { link_door: null, link_op: null });
+      const naam = voornaamVan(speurRecords(), lees(DEMO_SESSIE, null)), vandaag = new Date().toLocaleDateString('sv');
+      if (aan && !klaar(p) && (!linkActief(p) || p.link_door === ik)) {
+        Object.assign(p, { link_door: ik, link_wie: null, link_op: nu() });
+        st.momenten ||= [];
+        if (!st.momenten.some(m => m.gezocht === p.id && m.soort === 'link' && m.op === vandaag))
+          st.momenten.push({ id: demoId('k'), gezocht: p.id, deelnemer: null, soort: 'link', op: vandaag, batch: null, door: naam, via: naam, aangemaakt: nu() });
+      }
+      if (!aan) {
+        if (p.link_door === ik && p.link_op) st.momenten = (st.momenten || []).filter(m => !(m.gezocht === p.id && m.soort === 'link' && m.op === p.link_op.slice(0, 10) && m.via === naam));
+        Object.assign(p, { link_door: null, link_wie: null, link_op: null });
+      }
       speurBewaar(st);
     },
     async speurMeld(cirkel, reden = '') {
@@ -642,7 +655,7 @@ const Data = (() => {
             genoemd_door: c.genoemd_door ? voornaamVan(recs, c.genoemd_door) : null,
             gemeld: c.gemeld, melding: c.melding, gemeld_door: c.gemeld_door, gemeld_op: c.gemeld_op })) })),
         personen: st.gezochten.map(p => ({ id: 'p:' + p.id, voornaam: p.voornaam, achternaam: p.achternaam || null, bijnaam: p.bijnaam || null,
-          status: p.status, link_naam: linkActief(p) ? voornaamVan(recs, p.link_door) : null, link_op: linkActief(p) ? p.link_op : null,
+          status: p.status, link_naam: linkActief(p) ? (p.link_door ? voornaamVan(recs, p.link_door) : p.link_wie || null) : null, link_op: linkActief(p) ? p.link_op : null,
           door: p.door ? voornaamVan(recs, p.door) : null, aangemaakt: p.aangemaakt, geboortejaar: p.geboortejaar || null, bron: p.bron || 'speurtocht',
           ...(demoSpel() ? {} : { adressen: (st.adressen[p.id] || []).slice().sort((a, b) => a.adres.localeCompare(b.adres)),
             telefoon: st.contact[p.id]?.telefoon || null, notitie: st.contact[p.id]?.notitie || null }) }))
@@ -753,7 +766,7 @@ const Data = (() => {
       if (pn.status === 'gezocht') pn.status = pv.status;
       if ((pv.bron || 'speurtocht') === 'speurtocht') pn.bron = 'speurtocht';
       if (!pn.bijnaam) pn.bijnaam = pv.bijnaam;
-      if (!pn.link_door) Object.assign(pn, { link_door: pv.link_door, link_op: pv.link_op });
+      if (!pn.link_op) Object.assign(pn, { link_door: pv.link_door, link_wie: pv.link_wie || null, link_op: pv.link_op });
       st.gezochten = st.gezochten.filter(p => p !== pv);
       st.nee = st.nee.filter(([a, b]) => a !== v && b !== v);
       speurBewaar(st);
@@ -780,7 +793,7 @@ const Data = (() => {
         .sort((a, b) => a.op.localeCompare(b.op) || a.aangemaakt.localeCompare(b.aangemaakt)) };
     },
     async contactMarkeer(lijst, soort, op) {
-      const st = speurStore(), batch = demoId('b'), door = (await demo.ik())?.voornaam || 'iemand';
+      const st = speurStore(), batch = demoId('b'), door = voornaamVan(speurRecords(), lees(DEMO_SESSIE, null));
       for (const w of lijst) {
         const g = w.startsWith('p:') ? w.slice(2) : null, d = g ? null : w;
         if (g ? !st.gezochten.some(p => p.id === g) : !speurRecords().has(d)) continue;
@@ -790,6 +803,17 @@ const Data = (() => {
       }
       speurBewaar(st);
       return batch;
+    },
+    async speurLinkComite(persoon, via, op) {
+      const st = speurStore(), id = persoon.replace(/^p:/, ''), p = st.gezochten.find(x => x.id === id), v = String(via || '').trim() || null;
+      if (!p) throw fout('weg', 'Die persoon staat niet meer op de lijst.');
+      if ((v && v.length > 60) || !op) throw fout('invoer', 'Vul een naam (max. 60 tekens) en een datum in.');
+      st.momenten = st.momenten.filter(m => !(m.gezocht === id && m.soort === 'link' && m.op === op));
+      st.momenten.push({ id: demoId('k'), gezocht: id, deelnemer: null, soort: 'link', op, batch: null,
+        door: voornaamVan(speurRecords(), lees(DEMO_SESSIE, null)), via: v, aangemaakt: nu() });
+      if (v) Object.assign(p, { link_door: null, link_wie: v, link_op: [new Date(op + 'T12:00').toISOString(), p.link_op].filter(Boolean).sort().pop() });
+      demoStatus(st, id);
+      speurBewaar(st);
     },
     async contactWeg({ batch = null, moment = null } = {}) {
       const st = speurStore(), weg = st.momenten.filter(m => (batch && m.batch === batch) || (moment && m.id === moment));
@@ -1999,6 +2023,8 @@ const Data = (() => {
     // lijst: ['p:<id>' for persons, the registration id for participants]; returns the batch.
     async contactMarkeer(lijst, soort, op) { return await rpc('contact_markeer', { lijst, soort, op }); },
     async contactWeg({ batch = null, moment = null } = {}) { await rpc('contact_weg', { batch, moment }); },
+    // The link was passed on outside the site; via = by whom (empty = the comité itself).
+    async speurLinkComite(persoon, via, op) { await rpc('speur_link_comite', { persoon: pid(persoon), via: via || null, op }); },
     // actie: toevoegen, weg, terug (the mail came back), niet_terug.
     async adresZet(persoon, adres, actie) {
       await rpc('adres_zet', { persoon: pid(persoon), adres, actie }).catch(e => { throw e.message === 'adres' ? fout('adres', MELD.adres) : e; });

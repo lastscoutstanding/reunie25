@@ -1,16 +1,16 @@
 // Beheer > Iedereen: everyone we want to reach, in one list. Built here from three sources: the
 // registrations (Data.inschrijvingen), the Speurtocht persons with their addresses (Data.speurBeheer;
 // people from the comité's mailing list are persons too) and the contact log (Data.iedereen).
-// Comité only. Load after reunie.js, data.js and speurtocht.js; beheer.html calls Iedereen.laad()
-// when the tab opens. See _docs/iedereen.md.
+// Comité only. Each person opens as the shared card (persoonkaart.js), with the faces from
+// SpeurBeheer. Load after reunie.js, data.js, speurtocht.js, speurbeheer.js and persoonkaart.js;
+// beheer.html calls Iedereen.laad() when the tab opens. See _docs/iedereen.md.
 const Iedereen = (() => {
   const E = Reunie.esc;
-  let rijen = [], beslis = [], momenten = [], bezig = false, geladen = false;
+  let rijen = [], beslis = [], momenten = [], sleutels = {}, bezig = false, geladen = false;
   let tegel = 'alle', zoek = '', ook = '', nietRecent = false;
   const open = new Set();
 
-  const SOORT = { uitnodiging: 'Uitnodiging', herinnering: 'Herinnering om in te schrijven', betaal: 'Betaalherinnering',
-                  foto: 'Je staat op een foto', anders: 'Anders' };
+  const SOORT = Persoonkaart.SOORT;
   const ERBIJ = { ja: 'ja', misschien: 'misschien', nee: 'helaas niet' };
   const vandaag = () => new Date().toLocaleDateString('sv');
   const datum = d => d ? new Date(d.slice(0, 10) + 'T12:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
@@ -23,7 +23,8 @@ const Iedereen = (() => {
     if (bezig) return;
     bezig = true;
     try {
-      const [inschr, speur, log] = await Promise.all([Data.inschrijvingen(), Data.speurBeheer(), Data.iedereen()]);
+      // SpeurBeheer too: its faces go on the cards (it ignores this when it is already loading).
+      const [inschr, speur, log] = await Promise.all([Data.inschrijvingen(), Data.speurBeheer(), Data.iedereen(), SpeurBeheer.laad()]);
       momenten = log.momenten;
       bouw(inschr, speur);
       geladen = true;
@@ -35,6 +36,7 @@ const Iedereen = (() => {
   function bouw(inschr, speur) {
     // Photos per person or registration: the visible and concept dossiers they are named on.
     const sleutelNaarId = Object.fromEntries(speur.deelnemers.map(d => [d.id, d.deelnemer]));
+    sleutels = Object.fromEntries(speur.deelnemers.map(d => [d.deelnemer, d.id]));
     const fotos = {};
     for (const d of speur.dossiers) for (const c of d.cirkels) {
       if (!c.wie) continue;
@@ -62,18 +64,26 @@ const Iedereen = (() => {
   }
 
   // ---- what a row is ----
-  const laatst = x => x.log.length ? x.log[x.log.length - 1].op : null;
-  const gemaild = x => x.log.length > 0;
+  // Mails only: a link passed on is in the log too, but is no mail.
+  const mails = x => x.log.filter(m => m.soort !== 'link');
+  const laatst = x => { const m = mails(x); return m.length ? m[m.length - 1].op : null; };
+  const gemaild = x => mails(x).length > 0;
+  const p = (x, f) => x.soort === 'p' && f(x.p);
+  // Two groups: who, and how far we got with those not signed up. [key, label, test, always shown]
   const TEGELS = [
-    ['alle', 'Iedereen', () => true],
-    ['mee', 'Doet mee', x => x.soort === 'd'],
-    ['gemaild', 'Gemaild, nog niet ingeschreven', x => x.soort === 'p' && gemaild(x) && x.adressen.length && x.p.status !== 'nee'],
-    ['adres', 'Adres, nog niet gemaild', x => x.soort === 'p' && !gemaild(x) && x.adressen.length && x.p.status !== 'nee'],
-    ['geen', 'Nog geen adres', x => x.soort === 'p' && !x.adressen.length && !x.terug.length && x.p.status !== 'nee'],
-    ['foto', 'Staat op een foto', x => x.fotos > 0],
-    ['terug', 'Mail kwam terug', x => x.terug.length > 0],
-    ['nee', 'Wil niet meedoen', x => x.soort === 'p' && x.p.status === 'nee'],
+    ['alle', 'Iedereen', () => true, 1],
+    ['mee', 'Doet mee', x => x.soort === 'd', 1],
+    ['lijst', 'Op de lijst, nog niet ingeschreven', x => x.soort === 'p', 1],
+    ['foto', 'Staat op een foto', x => x.fotos > 0, 1],
+    ['geen', 'Nog geen adres', x => p(x, q => q.status !== 'nee') && !x.adressen.length && !x.terug.length, 1],
+    ['adres', 'Adres, nog niet gemaild', x => p(x, q => q.status !== 'nee') && !gemaild(x) && x.adressen.length, 0],
+    ['gemaild', 'Gemaild, nog niet ingeschreven', x => p(x, q => q.status !== 'nee') && gemaild(x) && x.adressen.length, 1],
+    ['link', 'Link onderweg', x => p(x, Persoonkaart.linkOnderweg), 0],
+    ['terug', 'Mail kwam terug', x => x.terug.length > 0, 0],
+    ['onbereikbaar', 'Niet te bereiken', x => p(x, q => q.status === 'onbereikbaar'), 0],
+    ['nee', 'Wil niet meedoen', x => p(x, q => q.status === 'nee'), 0],
   ];
+  const WIE = ['alle', 'mee', 'lijst', 'foto'];
   const OOK = {
     '': ['iedereen', () => true],
     foto: ['op een foto', x => x.fotos > 0],
@@ -102,9 +112,10 @@ const Iedereen = (() => {
       if (p.status === 'onbereikbaar') l.push(['wacht', 'niet te bereiken']);
       if (!x.adressen.length && !x.terug.length) l.push(['leeg', 'nog geen adres']);
       if (x.terug.length) l.push(['rood', x.adressen.length ? `${x.terug.length} van ${x.terug.length + x.adressen.length} adressen terug` : 'mail kwam terug']);
-      if (p.link_naam) l.push(['nieuw', `link onderweg (${p.link_naam})`]);
+      if (Persoonkaart.linkOnderweg(p)) l.push(['nieuw', `link onderweg · ${p.link_naam}`]);
+      else if (p.status === 'comite' && !gemaild(x)) l.push(['ok', 'comité heeft contact']);
     }
-    if (x.log.length) l.push(['blauw', `gemaild ${x.log.length}× · laatst ${datumKort(laatst(x))}`]);
+    if (gemaild(x)) l.push(['blauw', `gemaild ${mails(x).length}× · laatst ${datumKort(laatst(x))}`]);
     else if (x.soort === 'p' && x.adressen.length) l.push(['leeg', 'nog niet gemaild']);
     if (x.fotos) l.push(['foto', `📷 ${x.fotos} ${x.fotos === 1 ? 'foto' : "foto's"}`]);
     return l.map(([k, t]) => `<span class="ied-lb ${k}">${E(t)}</span>`).join('');
@@ -121,8 +132,10 @@ const Iedereen = (() => {
                : `<button class="btn" type="button" data-ander>Nee, ander persoon</button> <button class="linkbtn" type="button" data-koppel>Ja, koppelen</button>`}
       </div>`).join('') : '';
     const tel = Object.fromEntries(TEGELS.map(([k, , f]) => [k, rijen.filter(f).length]));
-    $('ied-tegels').innerHTML = TEGELS.filter(([k]) => tel[k] || k === tegel || ['alle', 'mee', 'gemaild', 'geen', 'foto'].includes(k))
-      .map(([k, label]) => `<button type="button" data-tegel="${k}" class="${k === tegel ? 'on' : ''}${k === 'terug' ? ' let-op' : ''}" aria-pressed="${k === tegel}"><span>${label}</span><strong>${tel[k]}</strong></button>`).join('');
+    const knop = ([k, label]) => `<button type="button" data-tegel="${k}" class="${k === tegel ? 'on' : ''}${k === 'terug' ? ' let-op' : ''}" aria-pressed="${k === tegel}"><span>${label}</span><strong>${tel[k]}</strong></button>`;
+    const zichtbaar = TEGELS.filter(([k, , , altijd]) => altijd || tel[k] || k === tegel);
+    $('ied-tegels').innerHTML = `<div class="ied-groep">Wie</div><div class="tegels filtertegels">${zichtbaar.filter(t => WIE.includes(t[0])).map(knop).join('')}</div>
+      <div class="ied-groep">Hoe ver, bij wie nog niet meedoet</div><div class="tegels filtertegels">${zichtbaar.filter(t => !WIE.includes(t[0])).map(knop).join('')}</div>`;
     const lijst = gefilterd(), adressen = adressenVan(lijst);
     $('ied-kopieer').textContent = `Kopieer ${adressen.length} e-mailadres${adressen.length === 1 ? '' : 'sen'}`;
     $('ied-telling').textContent = `${lijst.length} ${lijst.length === 1 ? 'persoon' : 'personen'}, ${adressen.length} ${adressen.length === 1 ? 'adres' : 'adressen'}; adressen waarvan de mail terugkwam tellen niet mee.`;
@@ -134,38 +147,18 @@ const Iedereen = (() => {
         <div class="ied-labels">${labels(x)}</div>
         ${open.has(x.key) ? details(x) : ''}
       </div>`).join('') || '<p class="muted">Niemand gevonden.</p>';
+    Persoonkaart.pas($('ied-lijst'));
   }
 
+  // The shared card (persoonkaart.js); faces from SpeurBeheer.
+  const opVoornaam = (a, b) => a[1].localeCompare(b[1], 'nl', { sensitivity: 'base' });
   function details(x) {
-    const log = x.log.slice().reverse().map(m => `<li><span>${datum(m.op)}</span><span>${E(SOORT[m.soort] || m.soort)}${m.door ? ` <small class="muted">(${E(m.door)})</small>` : ''}
-      <button class="linkbtn zacht" type="button" data-moment-weg="${E(m.id)}" title="Weghalen" aria-label="Weghalen">×</button></span></li>`).join('');
-    const nieuwMoment = `<form class="ied-moment"><select name="soort">${Object.entries(SOORT).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select>
-      <input type="date" name="op" value="${vandaag()}" required><button class="btn ghost" type="submit">+ Toevoegen</button></form>`;
-    if (x.soort === 'd') return `<div class="ied-details"><div>
-        <h4>E-mail</h4><p style="margin:0">${E(x.r.email)}</p>
-        <p class="muted" style="font-size:14px">Ingeschreven op ${datum(x.r.sinds)}. Gegevens, erbij en betalen: tabblad Inschrijvingen.</p>
-      </div><div><h4>Logboek</h4><ul class="ied-log">${log || '<li class="muted">Nog niets.</li>'}</ul>${nieuwMoment}</div></div>`;
-    const p = x.p;
-    const adres = (a, terug) => `<li>${terug ? `<s>${E(a)}</s> <small class="muted">kwam terug</small>` : E(a)}
-      <button class="linkbtn zacht" type="button" data-adres="${E(a)}" data-actie="${terug ? 'niet_terug' : 'terug'}">${terug ? 'toch niet terug' : 'mail kwam terug'}</button>
-      <button class="linkbtn zacht" type="button" data-adres="${E(a)}" data-actie="weg">weghalen</button></li>`;
-    return `<div class="ied-details"><div>
-        <h4>Adressen <small class="muted">🔒 alleen comité</small></h4>
-        <ul class="ied-adressen">${[...x.adressen.map(a => adres(a, false)), ...x.terug.map(a => adres(a, true))].join('') || '<li class="muted">Geen adres.</li>'}</ul>
-        <form class="ied-adres"><input type="email" name="adres" maxlength="200" placeholder="nieuw adres" aria-label="Nieuw adres"><button class="btn ghost" type="submit">+ Adres</button></form>
-        <h4 style="margin-top:14px">Notitie <small class="muted">🔒 alleen comité</small></h4>
-        <form class="ied-notitie"><textarea name="notitie" maxlength="2000" rows="2" placeholder="bijv. moeder is leiding bij de Bevers">${E(p.notitie || '')}</textarea>
-          <button class="btn ghost" type="submit">Notitie opslaan</button></form>
-      </div><div>
-        <h4>Logboek</h4><ul class="ied-log">${log || '<li class="muted">Nog niets.</li>'}</ul>${nieuwMoment}
-        <p class="muted" style="font-size:14px;margin:12px 0 6px">${p.bron === 'mail' ? `Uit het mailbestand (${datum(p.aangemaakt)}).` : `Uit de Speurtocht${p.door ? `, toegevoegd door ${E(p.door)}` : ''}.`}
-          Naam, geboortejaar, status, samenvoegen en weghalen: <a href="#speurtocht" data-speur="${E(p.id)}">bij Speurtocht → Personen</a>.</p>
-        <div class="acties" style="justify-content:flex-start">
-          <select data-koppel-aan aria-label="Koppelen aan inschrijving"><option value="">Koppelen aan inschrijving…</option>${rijen.filter(y => y.soort === 'd')
-            .map(y => `<option value="${E(y.key)}">${E(Reunie.naam(y))}</option>`).join('')}</select>
-          <button class="btn ghost" type="button" data-nee>${p.status === 'nee' ? 'Toch niet "wil niet meedoen"' : 'Wil niet meedoen'}</button>
-        </div>
-      </div></div>`;
+    const wie = x.soort === 'p' ? x.key : sleutels[x.key];
+    const ctx = { comite: true, log: x.log, fotos: wie ? SpeurBeheer.gezichten(wie) : '', nFotos: wie ? SpeurBeheer.aantalGezichten(wie) : 0 };
+    if (x.soort === 'd') return Persoonkaart.inschrijving(x.r, ctx);
+    return Persoonkaart.html(x.p, { ...ctx,
+      anderen: rijen.filter(y => y.soort === 'p' && y.key !== x.key).map(y => [y.key, Reunie.naam(y)]).sort(opVoornaam),
+      regs: rijen.filter(y => y.soort === 'd').map(y => [y.key, Reunie.naam(y)]).sort(opVoornaam) });
   }
 
   // ---- the "zet in het logboek" question, after copying, after the CSV, or on its own ----
@@ -259,51 +252,21 @@ const Iedereen = (() => {
   });
 
   $('ied-lijst').addEventListener('click', e => {
-    const a = e.target.closest('a[data-speur]');
-    if (a) { e.preventDefault(); return window.naarSpeurtocht?.(a.dataset.speur); }
-    const b = e.target.closest('button');
+    const b = e.target.closest('button[data-open]');
     if (!b) return;
-    const rij = b.closest('.ied-rij'), x = rijen.find(y => y.key === rij.dataset.key);
-    if ('open' in b.dataset) { open.has(x.key) ? open.delete(x.key) : open.add(x.key); return toon(); }
-    if (b.dataset.momentWeg) {
-      if (!confirm('Deze regel uit het logboek halen?')) return;
-      return actie(b, () => Data.contactWeg({ moment: b.dataset.momentWeg }));
-    }
-    if (b.dataset.adres) {
-      if (b.dataset.actie === 'weg' && !confirm(`${b.dataset.adres} weghalen?`)) return;
-      return actie(b, () => Data.adresZet(x.key, b.dataset.adres, b.dataset.actie));
-    }
-    if ('nee' in b.dataset) {
-      const p = x.p;
-      return actie(b, () => Data.speurBewerkPersoon(p.id, { voornaam: p.voornaam, achternaam: p.achternaam || '', bijnaam: p.bijnaam || '',
-        geboortejaar: p.geboortejaar, status: p.status === 'nee' ? (x.log.length && x.adressen.length ? 'comite' : 'gezocht') : 'nee' }));
-    }
+    const key = b.closest('.ied-rij').dataset.key;
+    open.has(key) ? open.delete(key) : open.add(key);
+    toon();
   });
-  $('ied-lijst').addEventListener('change', e => {
-    const s = e.target.closest('select[data-koppel-aan]');
-    if (!s || !s.value) return;
-    const x = rijen.find(y => y.key === s.closest('.ied-rij').dataset.key), r = rijen.find(y => y.key === s.value);
-    if (!confirm(`${Reunie.naam(x)} is ${Reunie.naam(r)}, die zich heeft ingeschreven? Foto's en logboek gaan mee naar de inschrijving; de adressen en de notitie gaan weg.`)) { s.value = ''; return; }
-    open.delete(x.key); open.add(r.key);
-    actie(s, () => Data.speurKoppel(x.key, r.key));
-  });
-  $('ied-lijst').addEventListener('submit', e => {
-    e.preventDefault();
-    const f = e.target, x = rijen.find(y => y.key === f.closest('.ied-rij').dataset.key), knop = f.querySelector('button');
-    if (f.classList.contains('ied-moment')) return actie(knop, () => Data.contactMarkeer([x.key], f.soort.value, f.op.value));
-    if (f.classList.contains('ied-adres')) {
-      if (!f.adres.value.trim()) return;
-      return actie(knop, () => Data.adresZet(x.key, f.adres.value, 'toevoegen'));
-    }
-    if (f.classList.contains('ied-notitie')) return actie(knop, () => Data.speurContact(x.key, { email: '', telefoon: x.p.telefoon || '', notitie: f.notitie.value }));
-  });
+  Persoonkaart.koppel($('ied-lijst'), { klaar: laad, open: key => open.add(key), sluit: key => open.delete(key) });
 
   // From Speurtocht: open someone here.
-  function toonPersoon(key) {
-    open.add(key); tegel = 'alle'; zoek = ''; ook = ''; nietRecent = false;
+  function toonPersoon(key, naar = 'alle') {
+    if (key) open.add(key);
+    tegel = naar; zoek = ''; ook = ''; nietRecent = false;
     $('ied-zoek').value = ''; $('ied-ook').value = ''; $('ied-recent').checked = false;
     toon();
-    document.querySelector(`.ied-rij[data-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'center' });
+    if (key) document.querySelector(`.ied-rij[data-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'center' });
   }
 
   return { laad, toonPersoon, geladen: () => geladen };

@@ -47,7 +47,7 @@
   <div id="tab-iedereen" hidden>
     <p style="margin-top:0">Iedereen die we willen bereiken, in één lijst: wie meedoet, wie we uit het mailbestand of de Speurtocht kennen, en wat het comité al gestuurd heeft. Mailen doe je zelf (BCC); de site houdt bij wie wat kreeg.</p>
     <div id="ied-beslis"></div>
-    <div class="tegels filtertegels" id="ied-tegels"></div>
+    <div id="ied-tegels"></div>
     <div class="filters">
       <input type="search" id="ied-zoek" placeholder="Zoek op naam of adres" aria-label="Zoek op naam of adres">
       <label class="check"><input type="checkbox" id="ied-recent"> Niet gemaild in de afgelopen 2 weken</label>
@@ -75,6 +75,7 @@
     <p class="muted" id="ied-ongedaan" style="font-size:14px"></p>
     <div class="ied-lijst" id="ied-lijst"><p class="muted">Laden…</p></div>
     <p class="muted" style="font-size:14px">Labels in kleur bepaalt de site zelf: wie meedoet, wie gemaild is, wie op een foto staat. Na "Kopieer" of de CSV vraagt de site of je die mensen gaat mailen; dan komt het in het logboek, en wie we uit het mailbestand of de Speurtocht kennen, staat dan voor deelnemers op "comité heeft contact". Komt een mail terug, klik dan bij dat adres op "mail kwam terug": zonder werkend adres staat iemand weer op "gezocht", zodat deelnemers kunnen helpen. Schrijft iemand zich in met een adres én naam van de lijst, dan koppelt de site dat zelf; alleen het adres (vaak van een ouder) komt bij "Om te beslissen".</p>
+    <p class="muted" style="font-size:14px">Klik op een naam: alles van die persoon staat op één kaart, dezelfde als die spelbeheerders bij de Speurtocht zien (zonder contact en logboek). "🔗 Link doorgestuurd…" zet in het logboek wie de link doorstuurde: iemand van het comité = "comité heeft contact"; iemand anders = "link onderweg", 14 dagen. Klikt een deelnemer bij een foto op "Ik stuur de link door", dan komt dat ook in het logboek.</p>
   </div>
 
   <div id="tab-beoordelen" hidden>
@@ -98,12 +99,15 @@
     <p class="muted" style="margin:0 0 8px;font-size:14px">Meldingen, twee verschillende namen bij één gezicht, nieuwe inschrijvingen die op iemand uit de Speurtocht lijken, en namen die dubbel lijken.</p>
     <div id="sp-beslissen"></div>
     <h2 style="margin:26px 0 6px">Personen</h2>
+    <p id="sp-personen-comite" hidden>👥 De mensen op de foto's staan bij <a href="#iedereen" id="sp-naar-iedereen">Iedereen</a> (tegel "Staat op een foto"): daar staat alles van een persoon op één kaart. Iemand die nog op geen foto staat: <button class="linkbtn" type="button" data-toevoegen>+ Persoon toevoegen</button></p>
+    <div id="sp-personen-lijst">
     <p class="muted" style="margin:0 0 8px;font-size:14px">Iedereen op de lijst die (nog) niet is ingeschreven: gevonden op een foto, toegevoegd, of uit het mailbestand van het comité. Wie uit het mailbestand komt, zien deelnemers pas als die bij een gezicht staat.</p>
     <div class="tegels filtertegels" id="sp-tegels"></div>
     <div class="filters">
       <input type="search" id="sp-zoek" placeholder="Zoek op naam" aria-label="Zoek op naam">
-      <button class="btn ghost" id="sp-toevoegen-knop" type="button">+ Persoon toevoegen</button>
+      <button class="btn ghost" id="sp-toevoegen-knop" type="button" data-toevoegen>+ Persoon toevoegen</button>
       <button class="btn ghost" id="sp-csv" type="button">Download CSV</button>
+    </div>
     </div>
     <form class="card sp-toevoegen" id="sp-toevoegen" hidden novalidate>
       <p style="margin:0 0 8px"><b>Iemand toevoegen die (nog) niet op een foto staat</b></p>
@@ -112,8 +116,10 @@
         <label>Bijnaam<input name="bijnaam" maxlength="40"></label></div>
       <div class="acties" style="justify-content:flex-start"><button class="btn" type="submit">Toevoegen</button><button class="btn ghost" type="button" data-annuleer>Annuleren</button></div>
     </form>
+    <div id="sp-personen-tabel">
     <div class="scroll"><table class="lijst sp-lijst"><thead><tr><th>Naam</th><th>Status</th><th>Op de foto's</th></tr></thead><tbody id="sp-personen"></tbody></table></div>
-    <p class="muted" style="font-size:14px">"+ Persoon toevoegen" zet iemand op de lijst die (nog) op geen foto staat; daarna kun je hem of haar bij een gezicht kiezen. Klik op een naam om die aan te passen, contactgegevens en een notitie toe te voegen (alleen voor het comité), samen te voegen of te koppelen aan een inschrijving. "Link onderweg" = een deelnemer zei dat die de link doorstuurt; na 14 dagen telt dat niet meer en staat iemand weer op "gezocht". Wie zich inschrijft, verschijnt bij Beslissen: na "Ja, koppelen" staat bij de foto's "doet mee".</p>
+    <p class="muted" style="font-size:14px">"+ Persoon toevoegen" zet iemand op de lijst die (nog) op geen foto staat; daarna kun je hem of haar bij een gezicht kiezen. Klik op een naam voor de kaart van die persoon: naam en geboortejaar aanpassen, samenvoegen of weghalen. De status zet het comité. "Link onderweg" = iemand stuurt de link door; na 14 dagen telt dat niet meer en staat iemand weer op "gezocht". Wie zich inschrijft, verschijnt bij Beslissen: na "Ja, koppelen" staat bij de foto's "doet mee".</p>
+    </div>
   </div>
 
   <div id="tab-overleg" hidden>
@@ -250,6 +256,7 @@
 <script src="nav.js"></script>
 <script src="overleg.js"></script>
 <script src="speurtocht.js"></script>
+<script src="persoonkaart.js"></script>
 <script src="speurbeheer.js"></script>
 <script src="iedereen.js"></script>
 <script>
@@ -996,15 +1003,8 @@
     if (naam === 'speurtocht') SpeurBeheer.laad();
     if (naam === 'iedereen') Iedereen.laad();
   }
-  // Between Iedereen and Speurtocht > Personen.
-  window.naarIedereen = async key => { tab('iedereen'); await Iedereen.laad(); Iedereen.toonPersoon(key); };
-  window.naarSpeurtocht = key => {
-    tab('speurtocht');
-    $('sp-zoek').value = ''; $('sp-zoek').dispatchEvent(new Event('input'));
-    const knop = document.querySelector(`#sp-personen [data-persoon="${CSS.escape(key)}"]`);
-    if (knop && knop.getAttribute('aria-expanded') !== 'true') knop.click();
-    document.querySelector(`#sp-personen [data-persoon="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'center' });
-  };
+  // From Speurtocht to someone at Iedereen (key), or to a tile there.
+  window.naarIedereen = async (key, tegel) => { tab('iedereen'); await Iedereen.laad(); Iedereen.toonPersoon(key, tegel); };
   $('tabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) tab(b.dataset.tab); });
 
   // Spelbeheerders only get the Speurtocht tab (without contact details and registrations).

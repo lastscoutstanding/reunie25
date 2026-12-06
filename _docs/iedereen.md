@@ -62,3 +62,4 @@ Mockup `_mockup-iedereen.html` (niet gecommit). Besloten door Bas:
 2. ~~Schema, Beheer → Iedereen, Speurtocht-aanpassingen, privacyverklaring~~ (5 december 2026).
 3. ~~Schema draaien, import draaien, pushen~~ (6 december 2026).
 4. Live testen.
+5. Eén persoonskaart (6 december 2026, na mockup `_mockup-personen.html`): Iedereen en Speurtocht → Personen leken op elkaar maar werkten anders. Nu één kaart (`persoonkaart.js`), status overal als knoppen, "link doorgestuurd" als logregel (ook door het comité aan te merken, met door wie), en voor het comité alleen nog Iedereen. Zie `.claude/CLAUDE.md`.

@@ -59,7 +59,9 @@
       <button class="btn" id="ied-kopieer" type="button">Kopieer e-mailadressen</button>
       <button class="btn ghost" id="ied-markeer" type="button">Markeer als gemaild…</button>
       <button class="btn ghost" id="ied-csv" type="button">Download CSV</button>
+      <button class="btn ghost" id="ied-toevoegen" type="button">+ Persoon toevoegen</button>
     </div>
+    <div id="ied-toevoegen-plek"></div>
     <p class="summary" id="ied-telling"></p>
     <form class="card ied-vraag" id="ied-vraag" hidden>
       <h3 id="ied-vraag-kop" style="margin:0 0 6px"></h3>
@@ -109,11 +111,14 @@
       <button class="btn ghost" id="sp-csv" type="button">Download CSV</button>
     </div>
     </div>
+    <div id="sp-toevoegen-plek"></div>
+    <!-- One form, moved to Iedereen or the Speurtocht by the button that opens it (speurbeheer.js). -->
     <form class="card sp-toevoegen" id="sp-toevoegen" hidden novalidate>
-      <p style="margin:0 0 8px"><b>Iemand toevoegen die (nog) niet op een foto staat</b></p>
+      <p style="margin:0 0 8px"><b>Iemand toevoegen die nog niet op de lijst staat</b></p>
       <div class="sp-velden"><label>Voornaam<input name="voornaam" maxlength="60" required></label>
         <label>Achternaam<input name="achternaam" maxlength="80"></label>
-        <label>Bijnaam<input name="bijnaam" maxlength="40"></label></div>
+        <label>Bijnaam<input name="bijnaam" maxlength="40"></label>
+        <label data-alleen-comite hidden>E-mailadres <span class="muted" style="font-weight:400">(optioneel)</span><input name="adres" type="email" maxlength="200" autocomplete="off"></label></div>
       <div class="acties" style="justify-content:flex-start"><button class="btn" type="submit">Toevoegen</button><button class="btn ghost" type="button" data-annuleer>Annuleren</button></div>
     </form>
     <div id="sp-personen-tabel">

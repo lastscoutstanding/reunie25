@@ -658,10 +658,16 @@ const SpeurBeheer = (() => {
 
   // Add someone who is not on a photo (yet). Warns first when the name looks like someone
   // already on the list, or (comité) someone who signed up.
-  document.querySelectorAll('#tab-speurtocht [data-toevoegen]').forEach(b => b.addEventListener('click', () => {
-    $('sp-toevoegen').hidden = !$('sp-toevoegen').hidden;
-    if (!$('sp-toevoegen').hidden) $('sp-toevoegen').voornaam.focus();
-  }));
+  // The comité can also add an address straight away (Iedereen: the mailing list is not complete).
+  // The same form opens on Iedereen and in the Speurtocht: it moves to where it was asked for.
+  function toonToevoegen(plek) {
+    const f = $('sp-toevoegen'), hier = f.parentElement === $(plek);
+    if (!hier) { $(plek).append(f); f.hidden = false; } else f.hidden = !f.hidden;
+    f.querySelector('[data-alleen-comite]').hidden = !comite;
+    if (!f.hidden) f.voornaam.focus();
+  }
+  document.querySelectorAll('#tab-speurtocht [data-toevoegen]').forEach(b => b.addEventListener('click', () => toonToevoegen('sp-toevoegen-plek')));
+  $('ied-toevoegen')?.addEventListener('click', async () => { await laad(); toonToevoegen('ied-toevoegen-plek'); });
   $('sp-toevoegen').addEventListener('click', e => {
     if ('annuleer' in e.target.dataset) { $('sp-toevoegen').reset(); $('sp-toevoegen').hidden = true; }
   });
@@ -670,12 +676,19 @@ const SpeurBeheer = (() => {
     const f = e.target, knop = f.querySelector('button[type=submit]');
     const nieuw = { voornaam: f.voornaam.value.trim(), achternaam: f.achternaam.value.trim(), bijnaam: f.bijnaam.value.trim() };
     if (!nieuw.voornaam) return alert('Vul in elk geval een voornaam in.');
-    const lijkt = [...data.personen.filter(p => Speur.lijktOp(p, nieuw)).map(p => `${Reunie.naam(p)} (staat al op de lijst)`),
+    const adres = comite ? f.adres.value.trim().toLowerCase() : '';
+    if (adres && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adres)) return alert('Dit e-mailadres klopt niet helemaal.');
+    const lijkt = [...(adres ? data.personen.filter(p => p.adressen?.some(x => x.adres === adres)).map(p => `${Reunie.naam(p)} (zelfde e-mailadres)`) : []),
+      ...(adres ? inschrijvingen.filter(r => r.email?.toLowerCase() === adres).map(r => `${regNaam(r)} (ingeschreven met dit adres)`) : []),
+      ...data.personen.filter(p => Speur.lijktOp(p, nieuw)).map(p => `${Reunie.naam(p)} (staat al op de lijst)`),
       ...data.deelnemers.filter(p => Speur.lijktOp(p, nieuw)).map(p => `${Reunie.naam(p)} (doet mee)`),
       ...(comite ? inschrijvingen.filter(r => Speur.lijktOp(r, nieuw)).map(r => `${regNaam(r)} (ingeschreven)`) : [])];
     if (lijkt.length && !confirm(`Lijkt op: ${[...new Set(lijkt)].join(', ')}.\n\nToch ${Reunie.naam(nieuw)} toevoegen?`)) return;
     let id;
-    await actie(knop, async () => { id = await Data.speurNieuwePersoon(nieuw); pOpen.add(id); pFilter = 'alle'; pZoek = ''; $('sp-zoek').value = ''; });
+    await actie(knop, async () => {
+      id = await Data.speurNieuwePersoon(nieuw); pOpen.add(id); pFilter = 'alle'; pZoek = ''; $('sp-zoek').value = '';
+      if (adres) await Data.adresZet(id, adres, 'toevoegen');
+    });
     if (!id) return;
     f.reset(); f.hidden = true; knop.disabled = false;
     if (comite) return window.naarIedereen?.(id);

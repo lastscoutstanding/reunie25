@@ -130,7 +130,6 @@ const Persoonkaart = (() => {
     kaarten.set(r.id, { r, ctx });
     return `<div class="pk" data-pk="${E(r.id)}">
       <div>
-        <h4>Doet mee</h4>
         <p style="margin:0">${E(r.email)}</p>
         <h4 style="margin-top:14px">Foto's</h4>
         ${ctx.fotos || '<p class="muted" style="margin:0">Op geen foto.</p>'}

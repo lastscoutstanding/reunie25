@@ -44,7 +44,7 @@ const SpeurKampvuur = (() => {
       const n = herkend(d), t = d.cirkels.length;
       const jij = ik && d.cirkels.some(c => c.wie === ik), hij = f && d.cirkels.some(c => c.wie === focus);
       const op = [jij && '📸 jij ook!', hij && (wieNaam ? `📸 ${wieNaam} ook` : '📸 staat erop')].filter(Boolean).join(' · ');
-      return `<button type="button" class="sp-dossier${dossier?.id === d.id ? ' on' : ''}${jij || hij ? ' jij' : ''}" data-dossier="${E(d.id)}">
+      return `<button type="button" class="sp-dossier${dossier?.id === d.id ? ' on' : ''}" data-dossier="${E(d.id)}">
         <img src="${E(Speur.miniatuur(d, urls))}" alt="" loading="lazy">
         <span class="t">${E(dossierNaam(d))}</span>
         <span class="muted">${E(wat(d)) || '&nbsp;'}</span>

@@ -613,7 +613,6 @@ svg.speur-foto.in { cursor: grab; }
 .sk-c .raak { fill: transparent; }
 .sk-balk { display: block; height: 5px; background: var(--chip); border-radius: 3px; margin: 6px 0 2px; overflow: hidden; }
 .sk-balk span { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
-.sp-dossier.jij { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent); }
 .sk-jij { color: var(--ink); font-weight: 700; }
 .sk-dossier { margin-top: 18px; }
 .sk-paneel { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 4px; }

@@ -329,6 +329,8 @@ begin
       values (left(trim(d.voornaam), 60), left(trim(d.achternaam), 80), 'nee', 'uitgeschreven') returning id into g;
     insert into gebeurtenissen (gezocht, wat) values (g, 'uitgeschreven');
   end if;
+  -- A spelbeheerder's address goes too (the work in the Speurtocht stays).
+  if d.id is not null then delete from spelbeheerders s where s.email = lower(d.email); end if;
   delete from auth.users where id = auth.uid();
 end;
 $$;
@@ -427,6 +429,7 @@ begin
               coalesce((select nullif(trim(voornaam), '') from deelnemers where id = auth.uid()), auth.jwt() ->> 'email'))
       on conflict (email) do update set reden = excluded.reden, door = excluded.door, op = current_date;
   end if;
+  delete from spelbeheerders s where s.email = adres;   -- the work in the Speurtocht stays
   delete from auth.users where id = deelnemer;
 end;
 $$;

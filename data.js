@@ -535,6 +535,9 @@ const Data = (() => {
     st.momenten = (st.momenten || []).filter(m => m.deelnemer !== id);
     speurBewaar(st);
   }
+  // Unsubscribed or removed: the address leaves the spelbeheerders too (like the schema).
+  const spelVergeet = email => schrijf(DEMO_SPEL, lees(DEMO_SPEL, [{ email: 'merel.coolen@voorbeeld.nl', toegevoegd_door: 'Mark', toegevoegd_op: '2026-11-30' }])
+    .filter(s => s.email !== norm(email)));
   const demoSpeur = {
     async spelbeheerder() { return demoSpel(); },
     async spelbeheerders() {
@@ -988,6 +991,7 @@ const Data = (() => {
       schrijf(DEMO_PROFIEL, profielStore().filter(x => x.auteur !== email));
       schrijf(DEMO_REACTIES, reactiesStore().filter(x => x.auteur !== email));
       speurVergeet(email);
+      spelVergeet(email);
       schrijf(DEMO_SESSIE, null);
     },
     async uitloggen() { schrijf(DEMO_SESSIE, null); },
@@ -1027,6 +1031,7 @@ const Data = (() => {
       schrijf(DEMO_PROFIEL, profielStore().filter(x => x.auteur !== r.email));
       schrijf(DEMO_REACTIES, reactiesStore().filter(x => x.auteur !== r.email));
       speurVergeet(id);
+      spelVergeet(r.email);
     },
     async geblokkeerde() { return lees(DEMO_GEBLOKKEERD, []); },
     async deblokkeer(email) { schrijf(DEMO_GEBLOKKEERD, lees(DEMO_GEBLOKKEERD, []).filter(g => g.email !== norm(email))); },

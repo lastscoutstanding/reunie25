@@ -66,7 +66,8 @@
 // Iedereen (Beheer, comité): iedereen() gives { momenten: [{ id, wie, soort, op, batch, door, via,
 // aangemaakt }], gebeurtenissen: [{ wie, wat, waarde, door, op }] }, the contact log and the
 // automatic log (wat: ingeschreven, erbij, betaald, niet_betaald, geparkeerd, vrijgegeven, gekoppeld,
-// genoemd, uitgeschreven; door null = the person themselves). Unsubscribing leaves the name as a
+// genoemd, uitgeschreven, comite / comite_weg (waarde = rol), spel / spel_weg; door null = the
+// person themselves). Unsubscribing leaves the name as a
 // person with bron 'uitgeschreven' and status nee; wie = 'p:<id>' (a person) or a registration id. soort:
 // uitnodiging, herinnering, betaal, foto, anders, link (the link was passed on; via = by whom,
 // null = the comité itself). speurLinkComite(persoon, via, op) logs a link; speurLink() by a
@@ -535,6 +536,15 @@ const Data = (() => {
     st.momenten = (st.momenten || []).filter(m => m.deelnemer !== id);
     speurBewaar(st);
   }
+  // Added to or removed from the comité or the spelbeheerders: a line in the automatic log of whoever
+  // is registered with that address (like rollen_gebeurtenis in the schema).
+  function rolGebeurtenis(email, wat, waarde = null) {
+    const r = [...speurRecords().entries()].find(([, x]) => norm(x.email) === norm(email));
+    if (!r) return;
+    const st = speurStore();
+    (st.gebeurtenissen ||= []).push({ gezocht: null, deelnemer: r[0], wat, waarde, door: voornaamVan(speurRecords(), lees(DEMO_SESSIE, null)), op: new Date().toISOString() });
+    speurBewaar(st);
+  }
   // Unsubscribed or removed: the address leaves the spelbeheerders too (like the schema).
   const spelVergeet = email => schrijf(DEMO_SPEL, lees(DEMO_SPEL, [{ email: 'merel.coolen@voorbeeld.nl', toegevoegd_door: 'Mark', toegevoegd_op: '2026-11-30' }])
     .filter(s => s.email !== norm(email)));
@@ -548,11 +558,16 @@ const Data = (() => {
       const a = norm(email);
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a)) throw fout('adres', MELD.adres);
       const lijst = (await this.spelbeheerders()).map(({ naam, ...s }) => s);
-      if (!lijst.some(s => s.email === a)) lijst.push({ email: a, toegevoegd_door: (await demo.ik())?.voornaam || lees(DEMO_SESSIE, null), toegevoegd_op: new Date().toLocaleDateString('sv') });
+      if (lijst.some(s => s.email === a)) return;
+      lijst.push({ email: a, toegevoegd_door: (await demo.ik())?.voornaam || lees(DEMO_SESSIE, null), toegevoegd_op: new Date().toLocaleDateString('sv') });
       schrijf(DEMO_SPEL, lijst);
+      rolGebeurtenis(a, 'spel');
     },
     async spelWeghalen(email) {
-      schrijf(DEMO_SPEL, (await this.spelbeheerders()).map(({ naam, ...s }) => s).filter(s => s.email !== norm(email)));
+      const lijst = (await this.spelbeheerders()).map(({ naam, ...s }) => s);
+      if (!lijst.some(s => s.email === norm(email))) return;
+      schrijf(DEMO_SPEL, lijst.filter(s => s.email !== norm(email)));
+      rolGebeurtenis(email, 'spel_weg');
     },
     async speurAantal() {
       const st = speurStore(), zicht = new Set(st.dossiers.filter(dz).map(o => o.id));
@@ -1013,6 +1028,7 @@ const Data = (() => {
       const ik = await this.ik();
       lijst.push({ email: a, rol: 'beheerder', toegevoegd_door: ik?.voornaam || lees(DEMO_SESSIE, null), toegevoegd_op: new Date().toLocaleDateString('sv') });
       schrijf(DEMO_COMITE, lijst);
+      rolGebeurtenis(a, 'comite', 'beheerder');
     },
     async verwijder(id, { blokkeer = false, reden = '' } = {}) {
       const ik = lees(DEMO_SESSIE, null);
@@ -1246,7 +1262,9 @@ const Data = (() => {
     },
     async fotoOpslag() { return { geplaatst: await this.aantalFotos(), bytes: fotosStore().length * 400e3 }; },
     async comiteWeghalen(email) {
+      if (!comiteLijst().some(c => c.email === norm(email) && c.rol === 'beheerder')) return;
       schrijf(DEMO_COMITE, comiteLijst().filter(c => !(c.email === norm(email) && c.rol === 'beheerder')));
+      rolGebeurtenis(email, 'comite_weg', 'beheerder');
     },
     // ---- hartjes ----
     async hartjes() {

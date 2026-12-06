@@ -39,6 +39,8 @@ const Persoonkaart = (() => {
       gekoppeld: `Gekoppeld aan de lijst${e.waarde ? ` (${E(e.waarde)})` : ''}`,
       genoemd: `Genoemd op “${E(e.waarde || 'een groepsfoto')}”`,
       uitgeschreven: 'Heeft zichzelf uitgeschreven',
+      comite: `In het comité${e.waarde === 'hoofdbeheerder' ? ' (hoofdbeheerder)' : ''}`, comite_weg: 'Uit het comité',
+      spel: 'Spelbeheerder geworden', spel_weg: 'Geen spelbeheerder meer',
       op_lijst: `Op de lijst gezet${e.waarde ? ` (${E(e.waarde)})` : ''}`,
       terug: `Mail kwam terug · ${E(e.waarde)}`,
     }[e.wat] || E(e.wat);

@@ -2987,7 +2987,8 @@ grant execute on function public.speur_link_comite(uuid, text, date) to authenti
 -- Automatic log (6 December 2026): what the site sees happen, next to the contact log on the
 -- person card in Iedereen (comité only, through iedereen()). wat: ingeschreven (waarde = first
 -- choice), erbij (waarde = ja/misschien/nee), betaald, niet_betaald, geparkeerd, vrijgegeven,
--- gekoppeld (to someone on the list), genoemd (on a group photo; waarde = its title), uitgeschreven.
+-- gekoppeld (to someone on the list), genoemd (on a group photo; waarde = its title), uitgeschreven,
+-- comite / comite_weg (waarde = rol), spel / spel_weg (spelbeheerder).
 -- door: who did it (a first name); null = the person themselves. Never counts as mailed.
 -- Added to the list and bounces come from gezochten and gezocht_adressen themselves.
 create table if not exists public.gebeurtenissen (
@@ -3000,6 +3001,10 @@ create table if not exists public.gebeurtenissen (
   op        timestamptz not null default clock_timestamp(),
   check (num_nonnulls(gezocht, deelnemer) = 1)
 );
+-- comite / comite_weg (waarde = rol) and spel / spel_weg added 6 December 2026.
+alter table public.gebeurtenissen drop constraint if exists gebeurtenissen_wat_check;
+alter table public.gebeurtenissen add constraint gebeurtenissen_wat_check check (wat in ('ingeschreven', 'erbij', 'betaald', 'niet_betaald',
+  'geparkeerd', 'vrijgegeven', 'gekoppeld', 'genoemd', 'uitgeschreven', 'comite', 'comite_weg', 'spel', 'spel_weg'));
 create index if not exists gebeurtenissen_wie on public.gebeurtenissen (coalesce(gezocht, deelnemer));
 alter table public.gebeurtenissen enable row level security;
 
@@ -3087,10 +3092,50 @@ insert into public.gebeurtenissen (deelnemer, wat, waarde, door, op)
   select g.deelnemer, 'geparkeerd', g.reden, g.door, g.op + time '12:00' from public.geparkeerd g
   where not exists (select 1 from public.gebeurtenissen e where e.deelnemer = g.deelnemer and e.wat = 'geparkeerd');
 
+-- Added to or removed from the comité or the spelbeheerders (6 December 2026). Both lists go by
+-- e-mail address: only logged for someone who is registered with that address at that moment.
+create or replace function public.rollen_gebeurtenis()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+declare
+  adres text := lower(case when tg_op = 'DELETE' then old.email else new.email end);
+  wat   text;
+  rol   text;
+begin
+  if tg_table_name = 'beheerders' then
+    if tg_op = 'UPDATE' and new.rol is not distinct from old.rol then return null; end if;
+    wat := case when tg_op = 'DELETE' then 'comite_weg' else 'comite' end;
+    rol := case when tg_op = 'DELETE' then old.rol else new.rol end;
+  else
+    wat := case when tg_op = 'DELETE' then 'spel_weg' else 'spel' end;
+  end if;
+  insert into gebeurtenissen (deelnemer, wat, waarde, door)
+    select d.id, wat, rol, coalesce(mijn_naam(), 'via de SQL-editor') from deelnemers d where lower(d.email) = adres;
+  return null;
+end;
+$$;
+drop trigger if exists beheerders_gebeurtenis on public.beheerders;
+create trigger beheerders_gebeurtenis after insert or update of rol or delete on public.beheerders
+  for each row execute function public.rollen_gebeurtenis();
+drop trigger if exists spelbeheerders_gebeurtenis on public.spelbeheerders;
+create trigger spelbeheerders_gebeurtenis after insert or delete on public.spelbeheerders
+  for each row execute function public.rollen_gebeurtenis();
+-- Who is on the comité or a spelbeheerder now, from the day they were added (once).
+insert into public.gebeurtenissen (deelnemer, wat, waarde, door, op)
+  select d.id, 'comite', b.rol, b.toegevoegd_door, greatest(b.toegevoegd_op + time '12:00', d.aangemaakt) from public.beheerders b
+  join public.deelnemers d on lower(d.email) = lower(b.email)
+  where not exists (select 1 from public.gebeurtenissen e where e.deelnemer = d.id and e.wat in ('comite', 'comite_weg'));
+insert into public.gebeurtenissen (deelnemer, wat, door, op)
+  select d.id, 'spel', s.toegevoegd_door, greatest(s.toegevoegd_op + time '12:00', d.aangemaakt) from public.spelbeheerders s
+  join public.deelnemers d on lower(d.email) = s.email
+  where not exists (select 1 from public.gebeurtenissen e where e.deelnemer = d.id and e.wat in ('spel', 'spel_weg'));
+
 revoke all on function public.gebeurtenis_door(uuid) from public, anon, authenticated;
 revoke all on function public.deelnemers_gebeurtenis() from public, anon, authenticated;
 revoke all on function public.geparkeerd_gebeurtenis() from public, anon, authenticated;
 revoke all on function public.cirkels_gebeurtenis() from public, anon, authenticated;
+revoke all on function public.rollen_gebeurtenis() from public, anon, authenticated;
 
 -- Comité members: hoofdbeheerders add ordinary beheerders on the site (Beheer > Comité).
 -- Hoofdbeheerders are set here only:

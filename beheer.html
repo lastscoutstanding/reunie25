@@ -30,9 +30,8 @@
         <option value="voornaam">Voornaam A–Z</option>
         <option value="achternaam">Achternaam A–Z</option>
       </select>
-      <button class="btn ghost" id="kopieer" type="button">Kopieer e-mailadressen</button>
-      <button class="btn ghost" id="csv" type="button">Download CSV</button>
     </div>
+    <p class="verwijs" id="naar-ied"></p>
     <p class="summary" id="telling"></p>
     <div class="scroll">
       <table class="lijst inschr">
@@ -40,7 +39,7 @@
         <tbody id="rijen"></tbody>
       </table>
     </div>
-    <p class="muted" style="font-size:14px">Klik op een naam voor alle gegevens, ook wat iemand niet op "Wie doen er mee?" laat zien, en om iemand te parkeren. Geparkeerd = even niet op de site en geen toegang tot het Kampvuur, bijvoorbeeld als je iets wilt nagaan; vrijgeven werkt meteen. Verwijderen (en blokkeren) kan pas als iemand geparkeerd is. E-mailadressen zijn alleen voor berichten van het comité. "Nieuw" = ingeschreven in de afgelopen 7 dagen. Klik op een tegel om de lijst daarop te filteren (nog een keer klikken toont iedereen); zoeken en "Nieuw deze week" werken daar bovenop. Kopiëren en de CSV gebruiken de rijen die je ziet, in de volgorde die je ziet. "Al langer dan een week ja" telt vanaf wanneer iemand "ja" koos: handig voor een betaalherinnering.<br>
+    <p class="muted" style="font-size:14px">Klik op een naam voor alle gegevens, ook wat iemand niet op "Wie doen er mee?" laat zien, en om iemand te parkeren. Geparkeerd = even niet op de site en geen toegang tot het Kampvuur, bijvoorbeeld als je iets wilt nagaan; vrijgeven werkt meteen. Verwijderen (en blokkeren) kan pas als iemand geparkeerd is. E-mailadressen zijn alleen voor berichten van het comité. "Nieuw" = ingeschreven in de afgelopen 7 dagen. Klik op een tegel om de lijst daarop te filteren (nog een keer klikken toont iedereen); zoeken en "Nieuw deze week" werken daar bovenop. "Al langer dan een week ja" telt vanaf wanneer iemand "ja" koos: handig voor een betaalherinnering. E-mailadressen kopiëren en de CSV gaan via Iedereen (met dezelfde tegels), zodat het mailen in het logboek komt.<br>
       Een andere keuze bij "Erbij?" en een vinkje bij "Betaald" worden meteen opgeslagen. "Sinds" = wanneer de keuze voor het laatst veranderde. Het betaalvinkje staat alleen bij "ja" (en bij wie al betaald heeft). De deelnemer ziet beide op Mijn inschrijving; anderen zien alleen de aantallen.</p>
   </div>
 
@@ -52,7 +51,7 @@
       <input type="search" id="ied-zoek" placeholder="Zoek op naam of adres" aria-label="Zoek op naam of adres">
       <label class="check"><input type="checkbox" id="ied-recent"> Niet gemaild in de afgelopen 2 weken</label>
       <label class="check">Ook: <select id="ied-ook" aria-label="Ook">
-        <option value="">iedereen</option><option value="foto">op een foto</option><option value="geenfoto">niet op een foto</option><option value="open">doet mee: ja, nog niet betaald</option>
+        <option value="">iedereen</option><option value="foto">op een foto</option><option value="geenfoto">niet op een foto</option>
       </select></label>
     </div>
     <div class="filters">
@@ -370,6 +369,7 @@
       + tegelLijst.filter(t => !gewoon(t)).map(t => knop(t, t[1], aantal(t), 'let-op')).join('');
     const open = lijst.filter(TEGELS[5][2]), langer = open.filter(langerJa).length;
     $('subfilter').hidden = tegel !== 'open';
+    naarIedTekst();
     $('subfilter').innerHTML = `Ja, nog niet betaald: <span class="seg">
       <button type="button" data-langer="0" class="${alleenLanger ? '' : 'on'}">alle ${open.length}</button><button type="button" data-langer="1" class="${alleenLanger ? 'on' : ''}">al langer dan een week ja (${langer})</button></span>`;
   }
@@ -378,6 +378,18 @@
     if (!b) return;
     tegel = tegel === b.dataset.tegel ? 'alle' : b.dataset.tegel;
     tegels(); toon();
+  });
+  // Mailing and lists go through Iedereen (so they end up in the log), with the same selection.
+  const NAAR_IED = { alle: ['mee', 'Doet mee'], ja: ['ja', 'Erbij: ja'], misschien: ['misschien', 'Misschien'], nee: ['helaas', 'Helaas niet'],
+    betaald: ['betaald', 'Betaald'], open: ['open', 'Ja, nog niet betaald'] };
+  function naarIedTekst() {
+    const [, label] = NAAR_IED[tegel] || NAAR_IED.alle;
+    $('naar-ied').innerHTML = `✉️ Mailen of een lijst nodig? Dat gaat via <a href="#iedereen" id="naar-ied-link">Iedereen → ${E(label)}${tegel === 'open' && alleenLanger ? ' (al langer dan een week ja)' : ''}</a>: daar komt het ook in het logboek.`;
+  }
+  $('naar-ied').addEventListener('click', e => {
+    if (e.target.id !== 'naar-ied-link') return;
+    e.preventDefault();
+    window.naarIedereen(null, (NAAR_IED[tegel] || NAAR_IED.alle)[0], tegel === 'open' && alleenLanger);
   });
   $('subfilter').addEventListener('click', e => {
     const b = e.target.closest('[data-langer]');
@@ -414,33 +426,6 @@
     toon();
   });
 
-  // E-mail addresses of the rows shown, ready to paste into the BCC field.
-  $('kopieer').addEventListener('click', async () => {
-    const adressen = gefilterd().map(r => r.email).filter(Boolean);
-    const knop = $('kopieer'), tekst = knop.textContent;
-    if (!adressen.length) { knop.textContent = 'Geen adressen'; }
-    else {
-      try {
-        await navigator.clipboard.writeText(adressen.join(', '));
-        knop.textContent = `${adressen.length} gekopieerd ✓`;
-      } catch { prompt('Kopiëren lukte niet automatisch. Selecteer en kopieer:', adressen.join(', ')); }
-    }
-    setTimeout(() => { knop.textContent = tekst; }, 2500);
-  });
-
-  // Semicolons and a BOM, so Excel with Dutch settings opens it in columns with the right accents.
-  $('csv').addEventListener('click', () => {
-    const cel = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const kop = ['Voornaam', 'Achternaam', 'Bijnaam', 'E-mail', 'Geboortejaar', 'Speltakken', 'Ingeschreven', 'Erbij', 'Erbij sinds', 'Betaald op'];
-    const regels = gefilterd().map(r => [r.voornaam, r.achternaam, r.bijnaam, r.email, r.geboortejaar,
-      r.takken.map(takTekst).join(', '), r.sinds, ERBIJ[r.erbij] || r.erbij, r.erbij_sinds || '', r.betaald || '']);
-    const csv = '﻿' + [kop, ...regels].map(rij => rij.map(cel).join(';')).join('\r\n');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    a.download = `reunie-inschrijvingen-${new Date().toLocaleDateString('sv')}.csv`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  });
 
   // ---- remove (and block) a registration --------------------------------
 
@@ -1009,7 +994,7 @@
     if (naam === 'iedereen') Iedereen.laad();
   }
   // From Speurtocht to someone at Iedereen (key), or to a tile there.
-  window.naarIedereen = async (key, tegel) => { tab('iedereen'); await Iedereen.laad(); Iedereen.toonPersoon(key, tegel); };
+  window.naarIedereen = async (key, tegel, langer) => { tab('iedereen'); await Iedereen.laad(); Iedereen.toonPersoon(key, tegel, langer); };
   $('tabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) tab(b.dataset.tab); });
 
   // Spelbeheerders only get the Speurtocht tab (without contact details and registrations).

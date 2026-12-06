@@ -63,7 +63,8 @@
 
   $('uitloggen').addEventListener('click', async () => { await Data.uitloggen(); location.href = 'index.html'; });
   $('uitschrijven').addEventListener('click', async () => {
-    if (!confirm('Weet je zeker dat je je wilt uitschrijven? Je gegevens worden gewist. Dit kan niet ongedaan worden gemaakt.')) return;
+    if (!confirm('Weet je zeker dat je je wilt uitschrijven? Je gegevens, herinneringen, foto\'s en berichten worden gewist. Dit kan niet ongedaan worden gemaakt.\n\n'
+      + 'Alleen je voor- en achternaam bewaren we, met "heeft zich uitgeschreven", zodat het comité je niet opnieuw benadert. Wil je dat ook niet? Mail reunie@scoutingbrandevoort.nl.')) return;
     await Data.uitschrijven();
     alert('Je bent uitgeschreven en je gegevens zijn gewist.');
     location.href = 'index.html';

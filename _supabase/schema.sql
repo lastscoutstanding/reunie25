@@ -312,10 +312,26 @@ as $$ select coalesce(jsonb_object_agg(erbij, n), '{}') from (select erbij, coun
                     where not exists (select 1 from geparkeerd g where g.deelnemer = d.id) group by erbij) t; $$;
 
 -- Unsubscribe: removes the login itself; the deelnemers row goes with it (on delete cascade).
+-- Since 6 December 2026 the first and last name stay on the Iedereen list (status nee, bron
+-- 'uitgeschreven', one log line), so the comité does not invite them again. Nothing else; the
+-- site says so before unsubscribing, and so does the privacy statement.
 create or replace function public.verwijder_mij()
 returns void
-language sql security definer set search_path = public
-as $$ delete from auth.users where id = auth.uid(); $$;
+language plpgsql security definer set search_path = public
+as $$
+declare
+  d deelnemers;
+  g uuid;
+begin
+  select * into d from deelnemers where id = auth.uid();
+  if d.id is not null and trim(d.voornaam) <> '' then
+    insert into gezochten (voornaam, achternaam, status, bron)
+      values (left(trim(d.voornaam), 60), left(trim(d.achternaam), 80), 'nee', 'uitgeschreven') returning id into g;
+    insert into gebeurtenissen (gezocht, wat) values (g, 'uitgeschreven');
+  end if;
+  delete from auth.users where id = auth.uid();
+end;
+$$;
 
 -- Comité: mark a registration as paid (today) or not paid. Returns the new date or null.
 create or replace function public.zet_betaald(deelnemer uuid, betaald boolean)
@@ -1685,6 +1701,9 @@ create table if not exists public.speur_nee (
 -- a visible photo. geboortejaar: from the mailing list, or filled in by the comité or a spelbeheerder.
 alter table public.gezochten add column if not exists geboortejaar int check (geboortejaar between 1900 and 2030);
 alter table public.gezochten add column if not exists bron text not null default 'speurtocht' check (bron in ('speurtocht', 'mail'));
+-- bron uitgeschreven (6 December 2026): someone who unsubscribed; only the name is kept.
+alter table public.gezochten drop constraint if exists gezochten_bron_check;
+alter table public.gezochten add constraint gezochten_bron_check check (bron in ('speurtocht', 'mail', 'uitgeschreven'));
 -- One person card (6 December 2026): the comité can note that someone outside the site passes the
 -- link on (link_wie, a first name; link_door stays empty). Counts 14 days, like a participant's.
 alter table public.gezochten add column if not exists link_wie text check (char_length(link_wie) <= 60);
@@ -1907,7 +1926,7 @@ begin
         'link_eigen', coalesce(p.status not in ('comite', 'nee') and p.link_op > grens and p.link_door = ik, false)
       ) order by p.voornaam, p.achternaam) from gezochten p
       -- People from the mailing list only once they are named on a visible photo (Iedereen).
-      where p.bron <> 'mail' or exists (select 1 from cirkels c where c.gezocht = p.id and not c.gemeld and dossier_zichtbaar(c.dossier))), '[]'::jsonb),
+      where p.bron not in ('mail', 'uitgeschreven') or exists (select 1 from cirkels c where c.gezocht = p.id and not c.gemeld and dossier_zichtbaar(c.dossier))), '[]'::jsonb),
     'deelnemers', coalesce((select jsonb_agg(jsonb_build_object(
         'id', 'd:' || s.sleutel,
         'voornaam', case when d.toon_voornaam then d.voornaam end,
@@ -2285,7 +2304,9 @@ as $$
 begin
   if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
   if van = naar or not exists (select 1 from gezochten p where p.id = naar) then return; end if;
+  perform set_config('reunie.stil', '1', true);   -- moving names is no new naming (cirkels_gebeurtenis)
   update cirkels k set gezocht = naar where k.gezocht = van;
+  perform set_config('reunie.stil', '', true);
   update voorstellen v set gezocht = naar where v.gezocht = van;
   delete from voorstellen v using cirkels k where v.cirkel = k.id and v.gezocht = k.gezocht;
   insert into gezocht_contact (gezocht, email, telefoon, notitie)
@@ -2298,10 +2319,12 @@ begin
     select naar, a.adres, a.terug_op from gezocht_adressen a where a.gezocht = van on conflict do nothing;
   insert into contactmomenten (gezocht, soort, op, batch, door, via, aangemaakt)
     select naar, m.soort, m.op, m.batch, m.door, m.via, m.aangemaakt from contactmomenten m where m.gezocht = van on conflict do nothing;
+  update gebeurtenissen e set gezocht = naar where e.gezocht = van;
   update gezochten p set
     geboortejaar = coalesce(p.geboortejaar, (select o.geboortejaar from gezochten o where o.id = van)),
     status = case when p.status = 'gezocht' then (select o.status from gezochten o where o.id = van) else p.status end,
-    bron = case when (select o.bron from gezochten o where o.id = van) = 'speurtocht' then 'speurtocht' else p.bron end,
+    bron = case when (select o.bron from gezochten o where o.id = van) = 'speurtocht' and p.bron <> 'uitgeschreven' then 'speurtocht'
+                when (select o.bron from gezochten o where o.id = van) = 'uitgeschreven' then 'uitgeschreven' else p.bron end,
     bijnaam = case when p.bijnaam = '' then (select o.bijnaam from gezochten o where o.id = van) else p.bijnaam end,
     link_door = case when p.link_op is null then (select o.link_door from gezochten o where o.id = van) else p.link_door end,
     link_wie = case when p.link_op is null then (select o.link_wie from gezochten o where o.id = van) else p.link_wie end,
@@ -2323,7 +2346,14 @@ as $$
 begin
   insert into contactmomenten (deelnemer, soort, op, batch, door, via, aangemaakt)
     select deelnemer, m.soort, m.op, m.batch, m.door, m.via, m.aangemaakt from contactmomenten m where m.gezocht = persoon on conflict do nothing;
+  update gebeurtenissen e set gezocht = null, deelnemer = deelnemer where e.gezocht = persoon;
+  perform set_config('reunie.stil', '1', true);   -- moving names is no new naming (cirkels_gebeurtenis)
+  insert into gebeurtenissen (deelnemer, wat, waarde, door)
+    select deelnemer, 'gekoppeld', case p.bron when 'mail' then 'uit het mailbestand' when 'uitgeschreven' then 'had zich eerder uitgeschreven' else 'uit de Speurtocht' end,
+           case when auth.uid() = deelnemer then null else mijn_naam() end
+    from gezochten p where p.id = persoon;
   update cirkels k set gezocht = null, deelnemer = deelnemer where k.gezocht = persoon;
+  perform set_config('reunie.stil', '', true);
   update voorstellen v set gezocht = null, deelnemer = deelnemer where v.gezocht = persoon;
   delete from voorstellen v using cirkels k where v.cirkel = k.id and v.deelnemer = k.deelnemer;
   delete from speur_nee n where n.a = persoon or n.b = persoon;
@@ -2837,7 +2867,11 @@ begin
   return jsonb_build_object('momenten', coalesce((select jsonb_agg(jsonb_build_object(
       'id', m.id, 'wie', case when m.gezocht is not null then 'p:' || m.gezocht else m.deelnemer::text end,
       'soort', m.soort, 'op', m.op, 'batch', m.batch, 'door', m.door, 'via', m.via, 'aangemaakt', m.aangemaakt
-    ) order by m.op, m.aangemaakt) from contactmomenten m), '[]'::jsonb));
+    ) order by m.op, m.aangemaakt) from contactmomenten m), '[]'::jsonb),
+    'gebeurtenissen', coalesce((select jsonb_agg(jsonb_build_object(
+      'wie', case when e.gezocht is not null then 'p:' || e.gezocht else e.deelnemer::text end,
+      'wat', e.wat, 'waarde', e.waarde, 'door', e.door, 'op', e.op
+    ) order by e.op) from gebeurtenissen e), '[]'::jsonb));
 end;
 $$;
 
@@ -2946,6 +2980,114 @@ grant execute on function public.contact_markeer(jsonb, text, date) to authentic
 grant execute on function public.contact_weg(uuid, uuid) to authenticated;
 grant execute on function public.adres_zet(uuid, text, text) to authenticated;
 grant execute on function public.speur_link_comite(uuid, text, date) to authenticated;
+
+-- Automatic log (6 December 2026): what the site sees happen, next to the contact log on the
+-- person card in Iedereen (comité only, through iedereen()). wat: ingeschreven (waarde = first
+-- choice), erbij (waarde = ja/misschien/nee), betaald, niet_betaald, geparkeerd, vrijgegeven,
+-- gekoppeld (to someone on the list), genoemd (on a group photo; waarde = its title), uitgeschreven.
+-- door: who did it (a first name); null = the person themselves. Never counts as mailed.
+-- Added to the list and bounces come from gezochten and gezocht_adressen themselves.
+create table if not exists public.gebeurtenissen (
+  id        uuid primary key default gen_random_uuid(),
+  gezocht   uuid references public.gezochten (id) on delete cascade,
+  deelnemer uuid references public.deelnemers (id) on delete cascade,
+  wat       text not null check (wat in ('ingeschreven', 'erbij', 'betaald', 'niet_betaald', 'geparkeerd', 'vrijgegeven', 'gekoppeld', 'genoemd', 'uitgeschreven')),
+  waarde    text check (char_length(waarde) <= 200),
+  door      text check (char_length(door) <= 200),
+  op        timestamptz not null default clock_timestamp(),
+  check (num_nonnulls(gezocht, deelnemer) = 1)
+);
+create index if not exists gebeurtenissen_wie on public.gebeurtenissen (coalesce(gezocht, deelnemer));
+alter table public.gebeurtenissen enable row level security;
+
+-- Who did it: null when it is the person themselves (or nobody is logged in).
+create or replace function public.gebeurtenis_door(wie uuid)
+returns text
+language sql stable security definer set search_path = public
+as $$ select case when auth.uid() is null or auth.uid() = wie then null else mijn_naam() end; $$;
+
+-- Named "deelnemers_gebeurtenis" so it fires before deelnemers_iedereen (alphabetical): signing up
+-- comes before being linked to the list.
+create or replace function public.deelnemers_gebeurtenis()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if tg_op = 'INSERT' then
+    insert into gebeurtenissen (deelnemer, wat, waarde) values (new.id, 'ingeschreven', new.erbij);
+  else
+    if new.erbij is distinct from old.erbij then
+      insert into gebeurtenissen (deelnemer, wat, waarde, door) values (new.id, 'erbij', new.erbij, gebeurtenis_door(new.id));
+    end if;
+    if new.betaald_op is distinct from old.betaald_op then
+      insert into gebeurtenissen (deelnemer, wat, door) values (new.id, case when new.betaald_op is null then 'niet_betaald' else 'betaald' end, gebeurtenis_door(new.id));
+    end if;
+  end if;
+  return null;
+end;
+$$;
+drop trigger if exists deelnemers_gebeurtenis on public.deelnemers;
+create trigger deelnemers_gebeurtenis after insert or update on public.deelnemers
+  for each row execute function public.deelnemers_gebeurtenis();
+
+-- Parked and released. When the registration itself is deleted, nothing is logged (it is gone).
+create or replace function public.geparkeerd_gebeurtenis()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if tg_op = 'INSERT' then
+    insert into gebeurtenissen (deelnemer, wat, waarde, door) values (new.deelnemer, 'geparkeerd', new.reden, new.door);
+  elsif exists (select 1 from deelnemers d where d.id = old.deelnemer) then
+    insert into gebeurtenissen (deelnemer, wat, door) values (old.deelnemer, 'vrijgegeven', gebeurtenis_door(old.deelnemer));
+  end if;
+  return null;
+end;
+$$;
+drop trigger if exists geparkeerd_gebeurtenis on public.geparkeerd;
+create trigger geparkeerd_gebeurtenis after insert or delete on public.geparkeerd
+  for each row execute function public.geparkeerd_gebeurtenis();
+
+-- Named on a group photo (a new name on a circle). Linking and merging move names around; they set
+-- reunie.stil, so that logs nothing.
+create or replace function public.cirkels_gebeurtenis()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if new.gezocht is null and new.deelnemer is null then return null; end if;
+  if current_setting('reunie.stil', true) = '1' then return null; end if;
+  if tg_op = 'UPDATE' and new.gezocht is not distinct from old.gezocht and new.deelnemer is not distinct from old.deelnemer then return null; end if;
+  insert into gebeurtenissen (gezocht, deelnemer, wat, waarde, door)
+    values (new.gezocht, new.deelnemer, 'genoemd',
+            (select coalesce(nullif(o.titel, ''), 'Groepsfoto') from dossiers o where o.id = new.dossier),
+            coalesce((select nullif(trim(d.voornaam), '') from deelnemers d where d.id = new.genoemd_door), mijn_naam()));
+  return null;
+end;
+$$;
+drop trigger if exists cirkels_gebeurtenis on public.cirkels;
+create trigger cirkels_gebeurtenis after insert or update of gezocht, deelnemer on public.cirkels
+  for each row execute function public.cirkels_gebeurtenis();
+
+-- What happened before 6 December 2026, as far as the site knows (once; no-op afterwards).
+-- The first choice only when it never changed; of later changes only the last one is known.
+insert into public.gebeurtenissen (deelnemer, wat, waarde, op)
+  select d.id, 'ingeschreven', case when d.erbij_sinds = d.sinds then d.erbij end, d.aangemaakt from public.deelnemers d
+  where not exists (select 1 from public.gebeurtenissen e where e.deelnemer = d.id and e.wat = 'ingeschreven');
+insert into public.gebeurtenissen (deelnemer, wat, waarde, op)
+  select d.id, 'erbij', d.erbij, d.erbij_sinds + time '12:00' from public.deelnemers d
+  where d.erbij_sinds > d.sinds and not exists (select 1 from public.gebeurtenissen e where e.deelnemer = d.id and e.wat = 'erbij');
+insert into public.gebeurtenissen (deelnemer, wat, op)
+  select d.id, 'betaald', d.betaald_op + time '12:00' from public.deelnemers d
+  where d.betaald_op is not null and not exists (select 1 from public.gebeurtenissen e where e.deelnemer = d.id and e.wat = 'betaald');
+insert into public.gebeurtenissen (deelnemer, wat, waarde, door, op)
+  select g.deelnemer, 'geparkeerd', g.reden, g.door, g.op + time '12:00' from public.geparkeerd g
+  where not exists (select 1 from public.gebeurtenissen e where e.deelnemer = g.deelnemer and e.wat = 'geparkeerd');
+
+revoke all on function public.gebeurtenis_door(uuid) from public, anon, authenticated;
+revoke all on function public.deelnemers_gebeurtenis() from public, anon, authenticated;
+revoke all on function public.geparkeerd_gebeurtenis() from public, anon, authenticated;
+revoke all on function public.cirkels_gebeurtenis() from public, anon, authenticated;
 
 -- Comité members: hoofdbeheerders add ordinary beheerders on the site (Beheer > Comité).
 -- Hoofdbeheerders are set here only:

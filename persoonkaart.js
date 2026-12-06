@@ -3,7 +3,8 @@
 // for the comité contact details and the contact log; then merge, link and remove.
 // Persoonkaart.html(p, ctx) draws it, Persoonkaart.koppel(container, opties) handles its buttons.
 //   p:   a person from Data.speurBeheer() (id 'p:<id>')
-//   ctx: { comite, fotos (html of the faces), log ([moment]), anderen ([[id, naam]]),
+//   ctx: { comite, fotos (html of the faces), log ([moment]), gebeurt ([event] from iedereen(), the
+//          automatic log; added to the list and bounces are taken from p itself), anderen ([[id, naam]]),
 //          regs ([[registration id, naam]]), nFotos }
 //   opties: { klaar: async () => reload, open: id => keep that card open, sluit: id => close it }
 // Persoonkaart.inschrijving(r, ctx) is the card for someone who signed up (comité, Iedereen).
@@ -26,9 +27,38 @@ const Persoonkaart = (() => {
     if (m.soort === 'link') return `🔗 Link doorgestuurd · door ${E(m.via || 'het comité')}${m.door && m.door !== m.via ? ` <small class="muted">(${E(m.door)})</small>` : ''}`;
     return `${E(SOORT[m.soort] || m.soort)}${m.door ? ` <small class="muted">(${E(m.door)})</small>` : ''}`;
   }
-  function logboek(log, metLink) {
-    const regels = log.slice().reverse().map(m => `<li><span>${datum(m.op)}</span><span>${momentTekst(m)}
-      <button class="linkbtn zacht" type="button" data-pk-moment-weg="${E(m.id)}" title="Weghalen" aria-label="Weghalen">×</button></span></li>`).join('');
+  // The automatic log: what the site saw happen (grey, no ×). door null = the person themselves.
+  const KEUZE = { ja: 'ja', misschien: 'misschien', nee: 'helaas niet' };
+  function gebeurtTekst(e) {
+    const door = e.door ? ` <small>(${E(e.door)})</small>` : '';
+    const t = {
+      ingeschreven: `Ingeschreven${KEUZE[e.waarde] ? ` · ${KEUZE[e.waarde]}` : ''}`,
+      erbij: `Koos: ${KEUZE[e.waarde] || E(e.waarde)}${e.door ? door : ' <small>(zelf)</small>'}`,
+      betaald: 'Betaald', niet_betaald: 'Betaling teruggezet',
+      geparkeerd: `Geparkeerd${e.waarde ? `: ${E(e.waarde)}` : ''}`, vrijgegeven: 'Vrijgegeven',
+      gekoppeld: `Gekoppeld aan de lijst${e.waarde ? ` (${E(e.waarde)})` : ''}`,
+      genoemd: `Genoemd op “${E(e.waarde || 'een groepsfoto')}”`,
+      uitgeschreven: 'Heeft zichzelf uitgeschreven',
+      op_lijst: `Op de lijst gezet${e.waarde ? ` (${E(e.waarde)})` : ''}`,
+      terug: `Mail kwam terug · ${E(e.waarde)}`,
+    }[e.wat] || E(e.wat);
+    return `⚙\uFE0E ${t}${e.wat === 'erbij' ? '' : door}`;
+  }
+  const lokaal = t => new Date(t).toLocaleDateString('sv');
+  // Events of a person that the site does not store: added to the list, and bounces.
+  function afgeleid(p) {
+    if (!p) return [];
+    return [
+      p.bron !== 'uitgeschreven' && { wat: 'op_lijst', waarde: p.bron === 'mail' ? 'mailbestand' : p.door ? `door ${p.door}` : null, op: p.aangemaakt },
+      ...(p.adressen || []).filter(a => a.terug_op).map(a => ({ wat: 'terug', waarde: a.adres, op: a.terug_op + 'T12:00:00' })),
+    ].filter(Boolean);
+  }
+  function logboek(log, metLink, gebeurt = []) {
+    const regels = [
+      ...log.map(m => ({ k: `${m.op}T${(m.aangemaakt || '').slice(11) || '12'}`, html: `<li><span>${datum(m.op)}</span><span>${momentTekst(m)}
+        <button class="linkbtn zacht" type="button" data-pk-moment-weg="${E(m.id)}" title="Weghalen" aria-label="Weghalen">×</button></span></li>` })),
+      ...gebeurt.map(e => ({ k: new Date(e.op).toISOString(), html: `<li class="pk-auto"><span>${datum(lokaal(e.op))}</span><span>${gebeurtTekst(e)}</span></li>` })),
+    ].sort((a, b) => b.k.localeCompare(a.k)).map(r => r.html).join('');
     return `<h4>Logboek <span class="pk-slot">🔒 alleen comité</span></h4>
       <ul class="pk-log">${regels || '<li class="muted">Nog niets.</li>'}</ul>
       <form class="pk-moment"><div class="pk-rij"><select name="soort" aria-label="Soort">${Object.entries(SOORT).filter(([k]) => metLink || k !== 'link')
@@ -64,7 +94,9 @@ const Persoonkaart = (() => {
         ${link || comite ? `<p class="pk-link">${link}${comite ? `${link ? ' · ' : ''}<button class="linkbtn" type="button" data-pk-link>🔗 Link doorgestuurd…</button>` : ''}</p>` : ''}
         <p class="muted pk-uitleg">${comite ? 'De status zet zichzelf na een mail, een teruggekomen mail of een link van het comité; je kunt hem altijd zelf kiezen.'
           : 'Alleen het comité zet de status.'}
-          ${p.bron === 'mail' ? `Uit het mailbestand van het comité (${datum(p.aangemaakt)}).` : `Toegevoegd ${p.door ? `door ${E(p.door)} ` : ''}op ${datum(p.aangemaakt)}.`}</p>
+          ${p.bron === 'mail' ? `Uit het mailbestand van het comité (${datum(p.aangemaakt)}).`
+            : p.bron === 'uitgeschreven' ? `Heeft zich op ${datum(p.aangemaakt)} zelf uitgeschreven; alleen de naam is bewaard, zodat we niet opnieuw uitnodigen.`
+            : `Toegevoegd ${p.door ? `door ${E(p.door)} ` : ''}op ${datum(p.aangemaakt)}.`}</p>
       </div>
       <div>
         <h4>Gegevens</h4>
@@ -82,7 +114,7 @@ const Persoonkaart = (() => {
         <label>Adres toevoegen<input type="email" name="adres" form="${fid}" maxlength="200" placeholder="naam@voorbeeld.nl"></label>
         <label>Telefoon<input name="telefoon" form="${fid}" maxlength="40" value="${E(p.telefoon || '')}"></label>
         <label>Notitie<textarea name="notitie" form="${fid}" class="pk-notitie" maxlength="2000" rows="2" placeholder="bijv. broer van Femke, woont in Eindhoven">${E(p.notitie || '')}</textarea></label>
-        <div style="margin-top:14px">${logboek(ctx.log || [], true)}</div>` : ''}
+        <div style="margin-top:14px">${logboek(ctx.log || [], true, [...(ctx.gebeurt || []), ...afgeleid(p)])}</div>` : ''}
       </div>
       <div class="pk-vol pk-rij pk-opslaan"><button class="btn" type="submit" form="${fid}">Opslaan</button>
         <span class="muted" data-pk-gewijzigd hidden>Nog niet opgeslagen</span></div>
@@ -100,11 +132,10 @@ const Persoonkaart = (() => {
       <div>
         <h4>Doet mee</h4>
         <p style="margin:0">${E(r.email)}</p>
-        <p class="muted pk-uitleg">Ingeschreven op ${datum(r.sinds)}. Gegevens, erbij en betalen: tabblad Inschrijvingen.</p>
         <h4 style="margin-top:14px">Foto's</h4>
         ${ctx.fotos || '<p class="muted" style="margin:0">Op geen foto.</p>'}
       </div>
-      <div>${logboek(ctx.log || [], false)}</div></div>`;
+      <div>${logboek(ctx.log || [], false, ctx.gebeurt || [])}</div></div>`;
   }
 
   const naam = p => Reunie.naam(p);

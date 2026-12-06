@@ -262,6 +262,13 @@ const Persoonkaart = (() => {
         return actie(k, () => bewaar(f, c));
       }
     });
+    // For the list around the cards: are there unsaved edits in the card inside root, and save them
+    // (true = something was saved; throws with the reason when it cannot be saved).
+    const kaartIn = root => { const f = root?.querySelector('form.pk-gegevens'), c = f && kaartVan(f); return c ? { f, c } : null; };
+    return {
+      gewijzigd: root => { const x = kaartIn(root); return !!x && gewijzigd(x.f, x.c); },
+      async bewaar(root) { const x = kaartIn(root); if (!x || !gewijzigd(x.f, x.c)) return false; await bewaar(x.f, x.c); return true; },
+    };
   }
   // After drawing: let the notes fit their text.
   const pas = el => el.querySelectorAll('.pk-notitie').forEach(t => { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, 400) + 'px'; });

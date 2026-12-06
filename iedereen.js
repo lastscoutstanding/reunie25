@@ -32,7 +32,7 @@ const Iedereen = (() => {
       for (const e of log.gebeurtenissen || []) (gebeurt[e.wie] ||= []).push(e);
       bouw(inschr, speur);
       geladen = true;
-      toon();
+      toon(false);
     } catch (e) { $('ied-lijst').innerHTML = `<p class="err">${E(e.message)}</p>`; }
     bezig = false;
   }
@@ -157,7 +157,8 @@ const Iedereen = (() => {
   }
 
   // ---- showing ----
-  function toon() {
+  // behoud: keep a card with unsaved edits as it is; not after loading fresh data (it was saved).
+  function toon(behoud = true) {
     if (!geladen) return;
     $('ied-beslis').innerHTML = beslis.length ? `<h3 style="margin:0 0 8px">Om te beslissen (${beslis.length})</h3>` + beslis.map(({ r, p, naam }) => `
       <div class="ied-beslis" data-p="${E(p.id)}" data-r="${E(r.id)}">
@@ -180,6 +181,8 @@ const Iedereen = (() => {
     $('ied-kopieer').textContent = `Kopieer ${adressen.length} e-mailadres${adressen.length === 1 ? '' : 'sen'}`;
     $('ied-telling').textContent = `${lijst.length} ${lijst.length === 1 ? 'persoon' : 'personen'}, ${adressen.length} ${adressen.length === 1 ? 'adres' : 'adressen'}; adressen waarvan de mail terugkwam tellen niet mee.`;
     toonOngedaan();
+    // A card with unsaved edits stays as it is when a filter, tile or the sort order redraws the list.
+    const oud = $('ied-lijst').querySelector('.ied-rij.open'), houd = behoud && oud && open.has(oud.dataset.key) && kaart.gewijzigd(oud) ? oud : null;
     $('ied-lijst').innerHTML = lijst.map(x => `
       <div class="ied-rij${open.has(x.key) ? ' open' : ''}" data-key="${E(x.key)}">
         <div class="ied-naam"><button class="linkbtn" type="button" data-open aria-expanded="${open.has(x.key)}">${E(Reunie.naam(x))}</button>${isNieuw(x) ? ' <span class="pill nieuw">nieuw</span>' : ''}
@@ -187,6 +190,7 @@ const Iedereen = (() => {
         <div class="ied-labels">${labels(x)}</div>
         ${open.has(x.key) ? details(x) : ''}
       </div>`).join('') || '<p class="muted">Niemand gevonden.</p>';
+    if (houd) $('ied-lijst').querySelector(`.ied-rij[data-key="${CSS.escape(houd.dataset.key)}"]`)?.replaceWith(houd);
     Persoonkaart.pas($('ied-lijst'));
   }
 
@@ -296,19 +300,27 @@ const Iedereen = (() => {
     if ('ander' in b.dataset) return actie(b, () => Data.speurNietDubbel(p, r));
   });
 
-  $('ied-lijst').addEventListener('click', e => {
+  // One card open at a time. Opening another one or closing it saves pending edits first, as the
+  // other actions on the card do; when that fails the card stays open and says why.
+  $('ied-lijst').addEventListener('click', async e => {
     const b = e.target.closest('button[data-open]');
     if (!b) return;
-    const key = b.closest('.ied-rij').dataset.key;
-    open.has(key) ? open.delete(key) : open.add(key);
-    toon();
+    const key = b.closest('.ied-rij').dataset.key, wasOpen = open.has(key);
+    let bewaard = false;
+    b.disabled = true;
+    try { bewaard = await kaart.bewaar($('ied-lijst').querySelector('.ied-rij.open')); }
+    catch (err) { b.disabled = false; return alert('Dat lukte niet: ' + err.message); }
+    open.clear();
+    if (!wasOpen) open.add(key);
+    if (bewaard) await laad(); else toon();
+    if (!wasOpen) document.querySelector(`.ied-rij[data-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'nearest' });
   });
-  Persoonkaart.koppel($('ied-lijst'), { klaar: laad, open: key => open.add(key), sluit: key => open.delete(key) });
+  const kaart = Persoonkaart.koppel($('ied-lijst'), { klaar: laad, open: key => { open.clear(); open.add(key); }, sluit: key => open.delete(key) });
 
   // From Speurtocht: open someone here.
   // From Inschrijvingen: naar = a tile, alleenLanger = "al langer dan een week ja".
   function toonPersoon(key, naar = 'alle', alleenLanger = false) {
-    if (key) open.add(key);
+    if (key) { open.clear(); open.add(key); }
     tegel = TEGELS.some(t => t[0] === naar) ? naar : 'alle'; zoek = ''; ook = ''; nietRecent = false; langer = alleenLanger;
     $('ied-vraag').hidden = true;
     $('ied-zoek').value = ''; $('ied-ook').value = ''; $('ied-recent').checked = false;

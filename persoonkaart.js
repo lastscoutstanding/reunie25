@@ -45,6 +45,8 @@ const Persoonkaart = (() => {
   function html(p, ctx) {
     kaarten.set(p.id, { p, ctx });
     const { comite } = ctx;
+    // One form for name, birth year and (comité) a new address, phone and note: one Opslaan.
+    const fid = 'pk-f-' + p.id.replace(/\W/g, '');
     const status = comite
       ? `<div class="pk-stat" role="group" aria-label="Status">${Object.entries(STATUS).map(([k, t]) =>
           `<button type="button" data-pk-status="${k}" class="${p.status === k ? 'on' : ''}" aria-pressed="${p.status === k}">${t}</button>`).join('')}</div>`
@@ -66,25 +68,24 @@ const Persoonkaart = (() => {
       </div>
       <div>
         <h4>Gegevens</h4>
-        <form class="pk-gegevens"><div class="pk-velden">
+        <form class="pk-gegevens" id="${fid}"><div class="pk-velden">
           <label>Voornaam<input name="voornaam" maxlength="60" value="${E(p.voornaam)}" required></label>
           <label>Achternaam<input name="achternaam" maxlength="80" value="${E(p.achternaam || '')}"></label>
           <label>Bijnaam<input name="bijnaam" maxlength="40" value="${E(p.bijnaam || '')}"></label>
-          <label>Geboortejaar<input name="geboortejaar" inputmode="numeric" maxlength="4" value="${p.geboortejaar || ''}"></label></div>
-          <div class="pk-rij"><button class="btn" type="submit">Opslaan</button></div></form>
+          <label>Geboortejaar<input name="geboortejaar" inputmode="numeric" maxlength="4" value="${p.geboortejaar || ''}"></label></div></form>
         <h4 style="margin-top:14px">Foto's</h4>
         ${ctx.fotos || '<p class="muted" style="margin:0">Op geen foto.</p>'}
       </div>
       <div>${comite ? `
         <h4>Contact <span class="pk-slot">🔒 alleen comité</span></h4>
         <ul class="pk-adressen">${adressen.map(adres).join('') || '<li class="muted">Geen adres.</li>'}</ul>
-        <form class="pk-adres pk-rij"><input type="email" name="adres" maxlength="200" placeholder="nieuw adres" aria-label="Nieuw adres"><button class="btn ghost" type="submit">+ Adres</button></form>
-        <form class="pk-contact">
-          <label>Telefoon<input name="telefoon" maxlength="40" value="${E(p.telefoon || '')}"></label>
-          <label>Notitie<textarea name="notitie" class="pk-notitie" maxlength="2000" rows="2" placeholder="bijv. broer van Femke, woont in Eindhoven">${E(p.notitie || '')}</textarea></label>
-          <div class="pk-rij"><button class="btn ghost" type="submit">Contact opslaan</button></div></form>
+        <label>Adres toevoegen<input type="email" name="adres" form="${fid}" maxlength="200" placeholder="naam@voorbeeld.nl"></label>
+        <label>Telefoon<input name="telefoon" form="${fid}" maxlength="40" value="${E(p.telefoon || '')}"></label>
+        <label>Notitie<textarea name="notitie" form="${fid}" class="pk-notitie" maxlength="2000" rows="2" placeholder="bijv. broer van Femke, woont in Eindhoven">${E(p.notitie || '')}</textarea></label>
         <div style="margin-top:14px">${logboek(ctx.log || [], true)}</div>` : ''}
       </div>
+      <div class="pk-vol pk-rij pk-opslaan"><button class="btn" type="submit" form="${fid}">Opslaan</button>
+        <span class="muted" data-pk-gewijzigd hidden>Nog niet opgeslagen</span></div>
       <div class="pk-vol pk-acties">
         ${ctx.anderen?.length ? `<select data-pk-samen aria-label="Samenvoegen met"><option value="">Samenvoegen met…</option>${ctx.anderen.map(([id, n]) => `<option value="${E(id)}">${E(n)}</option>`).join('')}</select>` : ''}
         ${comite && ctx.regs?.length ? `<select data-pk-koppel aria-label="Koppelen aan inschrijving"><option value="">Koppelen aan inschrijving…</option>${ctx.regs.map(([id, n]) => `<option value="${E(id)}">${E(n)}</option>`).join('')}</select>` : ''}
@@ -110,13 +111,44 @@ const Persoonkaart = (() => {
   function koppel(el, opties) {
     async function actie(knop, fn) {
       knop.disabled = true;
-      try { await fn(); await opties.klaar(); }
+      const c = kaartVan(knop), f = c?.k.querySelector('form.pk-gegevens');
+      try {
+        if (f && f !== knop.form && gewijzigd(f, c.p)) await bewaar(f, c);
+        await fn(); await opties.klaar();
+      }
       catch (err) { alert('Dat lukte niet: ' + err.message); knop.disabled = false; }
     }
     const kaartVan = t => { const k = t.closest('[data-pk]'); return k ? { k, id: k.dataset.pk, ...kaarten.get(k.dataset.pk) } : null; };
     const groei = t => { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, 400) + 'px'; };
 
-    el.addEventListener('input', e => { if (e.target.classList.contains('pk-notitie')) groei(e.target); });
+    // What the form would change, compared with the person as drawn; null = nothing.
+    function wijzigingen(f, p) {
+      const v = n => f.elements[n] ? f.elements[n].value.trim() : null;
+      const jaar = v('geboortejaar');
+      const geg = v('voornaam') !== p.voornaam || v('achternaam') !== (p.achternaam || '') || v('bijnaam') !== (p.bijnaam || '')
+        || jaar !== String(p.geboortejaar || '');
+      const contact = f.elements.notitie && (v('telefoon') !== (p.telefoon || '') || v('notitie') !== (p.notitie || '').trim());
+      const adres = v('adres') || '';
+      return geg || contact || adres ? { geg, contact, adres, jaar } : null;
+    }
+    const gewijzigd = (f, p) => !!wijzigingen(f, p);
+    async function bewaar(f, c) {
+      const w = wijzigingen(f, c.p);
+      if (!w) return;
+      if (!f.voornaam.value.trim()) { f.voornaam.focus(); throw new Error('vul in elk geval een voornaam in.'); }
+      if (w.jaar && !/^(19|20)\d\d$/.test(w.jaar)) { f.geboortejaar.focus(); throw new Error('vul een geboortejaar in, zoals 1985, of laat het leeg.'); }
+      if (w.adres && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(w.adres)) { f.elements.adres.focus(); throw new Error('dit e-mailadres klopt niet helemaal.'); }
+      if (w.geg) await Data.speurBewerkPersoon(c.id, { voornaam: f.voornaam.value, achternaam: f.achternaam.value, bijnaam: f.bijnaam.value,
+        status: null, geboortejaar: w.jaar ? +w.jaar : 0 });
+      if (w.contact) await Data.speurContact(c.id, { email: '', telefoon: f.elements.telefoon.value, notitie: f.elements.notitie.value });
+      if (w.adres) await Data.adresZet(c.id, w.adres, 'toevoegen');
+    }
+
+    el.addEventListener('input', e => {
+      if (e.target.classList.contains('pk-notitie')) groei(e.target);
+      const f = e.target.form, c = f?.classList.contains('pk-gegevens') && kaartVan(f);
+      if (c) c.k.querySelector('[data-pk-gewijzigd]').hidden = !gewijzigd(f, c.p);
+    });
     el.addEventListener('click', e => {
       const b = e.target.closest('button');
       const c = b && kaartVan(b);
@@ -185,17 +217,9 @@ const Persoonkaart = (() => {
         }
         return actie(knop, () => Data.contactMarkeer([id], f.soort.value, f.op.value));
       }
-      if (f.classList.contains('pk-adres')) {
-        if (!f.adres.value.trim()) return;
-        return actie(knop, () => Data.adresZet(id, f.adres.value, 'toevoegen'));
-      }
-      if (f.classList.contains('pk-contact')) return actie(knop, () => Data.speurContact(id, { email: '', telefoon: f.telefoon.value, notitie: f.notitie.value }));
       if (f.classList.contains('pk-gegevens')) {
-        if (!f.voornaam.value.trim()) return alert('Vul in elk geval een voornaam in.');
-        const jaar = f.geboortejaar.value.trim();
-        if (jaar && !/^(19|20)\d\d$/.test(jaar)) return alert('Vul een geboortejaar in, zoals 1985, of laat het leeg.');
-        return actie(knop, () => Data.speurBewerkPersoon(id, { voornaam: f.voornaam.value, achternaam: f.achternaam.value, bijnaam: f.bijnaam.value,
-          status: null, geboortejaar: jaar ? +jaar : 0 }));
+        const k = e.submitter || c.k.querySelector(`button[form="${f.id}"]`);
+        return actie(k, () => bewaar(f, c));
       }
     });
   }

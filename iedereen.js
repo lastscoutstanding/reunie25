@@ -58,12 +58,16 @@ const Iedereen = (() => {
     ];
     // To decide: someone signed up with an address of a person on the list. With the same name the
     // database links them itself at sign-up; these are the rest (often a parent's address).
+    // And (since 6 December 2026, before at Speurtocht > Beslissen) a registration whose name looks
+    // like someone on the list, without a known address.
     const nee = new Set(speur.nee.map(([a, b]) => a + '|' + b));
     const paar = (x, y) => [x, y].sort().join('|');
     beslis = [];
     for (const r of inschr) for (const p of speur.personen) {
       if (nee.has(paar(p.id.slice(2), r.id))) continue;
       if ((p.adressen || []).some(a => norm(a.adres) === norm(r.email))) beslis.push({ r, p, naam: zelfdeNaam(r, p) });
+      else if (p.bron !== 'uitgeschreven' && Speur.lijktOp(p, r, { streng: true })
+               && !(p.geboortejaar && r.geboortejaar && Math.abs(p.geboortejaar - r.geboortejaar) > 1)) beslis.push({ r, p, lijkt: true });
     }
   }
 
@@ -160,11 +164,14 @@ const Iedereen = (() => {
   // behoud: keep a card with unsaved edits as it is; not after loading fresh data (it was saved).
   function toon(behoud = true) {
     if (!geladen) return;
-    $('ied-beslis').innerHTML = beslis.length ? `<h3 style="margin:0 0 8px">Om te beslissen (${beslis.length})</h3>` + beslis.map(({ r, p, naam }) => `
+    const fotoTekst = p => { const n = SpeurBeheer.aantalGezichten(p.id); return n ? `, op ${n === 1 ? 'een foto' : n + " foto's"}` : ''; };
+    $('ied-beslis').innerHTML = beslis.length ? `<h3 style="margin:0 0 8px">Om te beslissen (${beslis.length})</h3>` + beslis.map(({ r, p, naam, lijkt }) => `
       <div class="ied-beslis" data-p="${E(p.id)}" data-r="${E(r.id)}">
-        <p style="margin:0 0 6px"><b>${E(Reunie.naam(r))}</b> schreef zich in met een adres dat bij <b>${E(Reunie.naam(p))}</b>${p.geboortejaar ? ` (${p.geboortejaar})` : ''} op de lijst hoort.
-          ${naam ? 'Dezelfde naam, dus vast dezelfde persoon.' : 'Is dat dezelfde persoon, of bijvoorbeeld een ouder?'}</p>
-        ${naam ? `<button class="btn" type="button" data-koppel>Ja, koppelen</button> <button class="linkbtn" type="button" data-ander>Nee, ander persoon</button>`
+        <p style="margin:0 0 6px">${lijkt
+          ? `<b>${E(Reunie.naam(r))}</b>${r.geboortejaar ? ` (${r.geboortejaar})` : ''} schreef zich in en lijkt op <b>${E(Reunie.naam(p))}</b>${p.geboortejaar ? ` (${p.geboortejaar})` : ''}${fotoTekst(p)} op de lijst. Is dat dezelfde persoon?`
+          : `<b>${E(Reunie.naam(r))}</b> schreef zich in met een adres dat bij <b>${E(Reunie.naam(p))}</b>${p.geboortejaar ? ` (${p.geboortejaar})` : ''} op de lijst hoort.
+          ${naam ? 'Dezelfde naam, dus vast dezelfde persoon.' : 'Is dat dezelfde persoon, of bijvoorbeeld een ouder?'}`}</p>
+        ${naam || lijkt ? `<button class="btn" type="button" data-koppel>Ja, koppelen</button> <button class="linkbtn" type="button" data-ander>Nee, ander persoon</button>`
                : `<button class="btn" type="button" data-ander>Nee, ander persoon</button> <button class="linkbtn" type="button" data-koppel>Ja, koppelen</button>`}
       </div>`).join('') : '';
     const tel = Object.fromEntries(TEGELS.map(([k, , f]) => [k, rijen.filter(f).length]));

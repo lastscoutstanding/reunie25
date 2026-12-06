@@ -12,7 +12,7 @@
 <main>
   <h1>Beheer</h1>
   <div class="seg tabs" id="tabs" hidden>
-    <button type="button" data-tab="inschrijvingen" class="on">Inschrijvingen</button><button type="button" data-tab="iedereen">Iedereen</button><button type="button" data-tab="beoordelen">Te beoordelen<span id="aantal-beoordelen"></span></button><button type="button" data-tab="overleg">Overleg<span id="aantal-overleg"></span></button><button type="button" data-tab="speurtocht">Speurtocht<span id="aantal-speurtocht"></span></button><button type="button" data-tab="comite">Comité</button><a href="poster.html" target="_blank" rel="noopener" title="Posters om te printen (A4 of A3), opent in een nieuw tabblad">Posters ↗</a>
+    <button type="button" data-tab="inschrijvingen" class="on">Inschrijvingen</button><button type="button" data-tab="iedereen">Iedereen</button><button type="button" data-tab="beoordelen">Te beoordelen<span id="aantal-beoordelen"></span></button><button type="button" data-tab="overleg">Overleg<span id="aantal-overleg"></span></button><button type="button" data-tab="speurtocht" hidden>Speurtocht<span id="aantal-speurtocht"></span></button><button type="button" data-tab="comite">Comité</button><a href="poster.html" target="_blank" rel="noopener" title="Posters om te printen (A4 of A3), opent in een nieuw tabblad">Posters ↗</a>
   </div>
   <p class="muted" id="laden">Laden…</p>
   <div class="card narrow" id="geen" hidden>
@@ -97,12 +97,12 @@
 
   <div id="tab-speurtocht" hidden>
     <p style="margin-top:0">Groepsfoto's waarop deelnemers namen bij de gezichten zetten, zodat we weten wie we nog moeten uitnodigen. Een nieuw dossier is eerst een concept: zet de cirkels en maak het dan zichtbaar bij het Kampvuur. Deelnemers vullen nooit contactgegevens in, alleen namen, en kunnen zeggen dat ze de link doorsturen.</p>
-    <p class="note" id="sp-spel" hidden>Je bent spelbeheerder: je helpt het comité met de Speurtocht. Je kunt dossiers uploaden, cirkels zetten, namen aanpassen en samenvoegen, en beslissen over meldingen, twijfel en dubbelen. Contactgegevens en inschrijvingen ziet alleen het comité.</p>
+    <p class="note" id="sp-spel" hidden>Je bent spelbeheerder: samen met de andere spelbeheerders doe je de Speurtocht. Je kunt dossiers uploaden, cirkels zetten, namen aanpassen en samenvoegen, beslissen over meldingen, twijfel en dubbelen, en spelbeheerders toevoegen (onderaan). Contactgegevens en inschrijvingen ziet alleen het comité.</p>
     <h2 style="margin:18px 0 6px">Dossiers</h2>
     <div class="sp-dossiers" id="sp-dossiers"><p class="muted">Laden…</p></div>
     <section class="card sp-editor" id="sp-editor" hidden></section>
     <h2 style="margin:26px 0 6px">Beslissen <span class="muted" style="font-size:16px;font-weight:400" id="sp-beslis-aantal"></span></h2>
-    <p class="muted" style="margin:0 0 8px;font-size:14px">Meldingen, twee verschillende namen bij één gezicht, nieuwe inschrijvingen die op iemand uit de Speurtocht lijken, en namen die dubbel lijken.</p>
+    <p class="muted" style="margin:0 0 8px;font-size:14px">Meldingen, twee verschillende namen bij één gezicht, voorgestelde groepsfoto's en namen die dubbel lijken. Een nieuwe inschrijving die op iemand van de lijst lijkt, koppelt het comité bij Iedereen.</p>
     <div id="sp-beslissen"></div>
     <h2 style="margin:26px 0 6px">Personen</h2>
     <p id="sp-personen-comite" hidden>👥 De mensen op de foto's staan bij <a href="#iedereen" id="sp-naar-iedereen">Iedereen</a> (tegel "Staat op een foto"): daar staat alles van een persoon op één kaart. Iemand die nog op geen foto staat: <button class="linkbtn" type="button" data-toevoegen>+ Persoon toevoegen</button></p>
@@ -128,8 +128,17 @@
     </form>
     <div id="sp-personen-tabel">
     <div class="scroll"><table class="lijst sp-lijst"><thead><tr><th>Naam</th><th>Status</th><th>Op de foto's</th></tr></thead><tbody id="sp-personen"></tbody></table></div>
-    <p class="muted" style="font-size:14px">"+ Persoon toevoegen" zet iemand op de lijst die (nog) op geen foto staat; daarna kun je hem of haar bij een gezicht kiezen. Klik op een naam voor de kaart van die persoon: naam en geboortejaar aanpassen, samenvoegen of weghalen. De status zet het comité. "Link onderweg" = iemand stuurt de link door; na 14 dagen telt dat niet meer en staat iemand weer op "gezocht". Wie zich inschrijft, verschijnt bij Beslissen: na "Ja, koppelen" staat bij de foto's "doet mee".</p>
+    <p class="muted" style="font-size:14px">"+ Persoon toevoegen" zet iemand op de lijst die (nog) op geen foto staat; daarna kun je hem of haar bij een gezicht kiezen. Klik op een naam voor de kaart van die persoon: naam en geboortejaar aanpassen, samenvoegen of weghalen. De status zet het comité. "Link onderweg" = iemand stuurt de link door; na 14 dagen telt dat niet meer en staat iemand weer op "gezocht". Wie zich inschrijft, koppelt het comité aan de inschrijving; daarna staat bij de foto's "doet mee".</p>
     </div>
+    <section id="sp-spelers-blok" hidden>
+      <h2 style="margin:26px 0 6px">Spelbeheerders</h2>
+      <p class="muted" style="margin:0 0 8px;font-size:14px">Alleen spelbeheerders en de hoofdbeheerder werken aan de dossiers en beslissen. Wil iemand helpen, voeg hem of haar hier toe; diegene moet zelf meedoen en ziet daarna "Beheer" in het menu. Elke spelbeheerder kan spelbeheerders toevoegen en weghalen, ook zichzelf.</p>
+      <ul class="sp-spelers" id="sp-spelers"></ul>
+      <form class="filters" id="sp-spel-form" novalidate>
+        <select id="sp-spel-kies" aria-label="Kies wie spelbeheerder wordt"></select>
+        <button class="btn" type="submit">Maak spelbeheerder</button>
+      </form>
+    </section>
   </div>
 
   <div id="tab-overleg" hidden>
@@ -166,14 +175,14 @@
     </form>
 
     <h2 style="margin-top:28px">Spelbeheerders</h2>
-    <p class="muted" style="font-size:14px;margin-top:-6px">Deelnemers die het comité helpen met de Speurtocht: dossiers uploaden, cirkels zetten, namen aanpassen en samenvoegen, beslissen over meldingen, twijfel en dubbelen. Ze zien geen contactgegevens en geen inschrijvingen. Ze moeten zelf ingeschreven zijn; ze zien dan "Beheer" in het menu, met alleen het tabblad Speurtocht. Elke beheerder kan ze toevoegen en weghalen.</p>
+    <p class="muted" style="font-size:14px;margin-top:-6px">Deelnemers die het comité helpen met de Speurtocht: dossiers uploaden, cirkels zetten, namen aanpassen en samenvoegen, beslissen over meldingen, twijfel en dubbelen. Ze zien geen contactgegevens en geen inschrijvingen. Ze moeten zelf ingeschreven zijn; ze zien dan "Beheer" in het menu, met alleen het tabblad Speurtocht. Toevoegen en weghalen doen de hoofdbeheerder en de spelbeheerders zelf (die kiezen bij Speurtocht uit wie meedoet). Een comitélid dat aan de dossiers wil werken, zet je hier ook op: alleen spelbeheerders en de hoofdbeheerder werken aan de dossiers.</p>
     <div class="scroll">
       <table class="lijst">
         <thead><tr><th>E-mail</th><th>Toegevoegd</th><th></th></tr></thead>
         <tbody id="spel-rijen"></tbody>
       </table>
     </div>
-    <form class="card" id="spel-form" style="margin-top:14px" novalidate>
+    <form class="card" id="spel-form" style="margin-top:14px" novalidate hidden>
       <div class="toevoegen" style="margin-top:0">
         <label>E-mailadres van een deelnemer<input type="email" id="spel-email" placeholder="naam@voorbeeld.nl" autocomplete="off" required></label>
         <button class="btn" type="submit">Toevoegen als spelbeheerder</button>
@@ -207,7 +216,9 @@
           <tr><td>Profielfoto's weghalen of na een melding weer tonen</td><td class="nee">–</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
           <tr><td>Herinneringen plaatsen, afwijzen, aanpassen of verwijderen; één foto afwijzen (met toelichting)</td><td class="nee">–</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
           <tr><td>Speurtocht: namen bij gezichten zetten, "Ik stuur de link door", een naam melden</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td></tr>
-          <tr><td>Speurtocht: dossiers en cirkels, namen aanpassen, samenvoegen, beslissen</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td></tr>
+          <tr><td>Speurtocht: dossiers en cirkels, gezichten verbergen, beslissen over meldingen, voorstellen en groepsfoto's</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="nee">–</td><td class="ja">✓</td></tr>
+          <tr><td>Speurtocht: personen aanpassen, samenvoegen en toevoegen</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td><td class="ja">✓</td></tr>
+          <tr><td>Spelbeheerders toevoegen en weghalen</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="nee">–</td><td class="ja">✓</td></tr>
           <tr><td>Speurtocht: contactgegevens en notities, koppelen aan een inschrijving</td><td class="nee">–</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
           <tr><td>Overleg binnen het comité</td><td class="nee">–</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
           <tr><td>Betalingen afvinken</td><td class="nee">–</td><td class="nee">–</td><td class="nee">–</td><td class="ja">✓</td><td class="ja">✓</td></tr>
@@ -215,6 +226,7 @@
         </tbody>
       </table>
     </div>
+    <p class="muted" style="font-size:14px">Een beheerder die ook spelbeheerder is, mag allebei.</p>
     <p class="muted" style="font-size:14px" id="comite-hoofd"></p>
   </div>
 </main>
@@ -551,7 +563,7 @@
     $('spel-rijen').innerHTML = spelers.map(s => `<tr>
         <td>${E(s.email)}<br><small class="muted">${s.naam ? E(s.naam) : ''}${ingeschreven(s.email) ? '' : `${s.naam ? ' · ' : ''}<span style="color:var(--red)">niet ingeschreven (of geparkeerd): kan nog niet bij de Speurtocht</span>`}</small></td>
         <td>${datum(s.toegevoegd_op)}${s.toegevoegd_door ? `<br><small class="muted">door ${E(s.toegevoegd_door)}</small>` : ''}</td>
-        <td><button class="linkbtn" type="button" data-spel-weg="${E(s.email)}">Weghalen</button></td>
+        <td>${hoofd() ? `<button class="linkbtn" type="button" data-spel-weg="${E(s.email)}">Weghalen</button>` : ''}</td>
       </tr>`).join('') || '<tr><td colspan="3" class="muted">Nog geen spelbeheerders.</td></tr>';
   }
   $('spel-form').addEventListener('submit', async e => {
@@ -570,6 +582,38 @@
     e.target.disabled = true;
     try { await Data.spelWeghalen(adres); spelers = await Data.spelbeheerders(); toonSpelers(); }
     catch (err) { alert('Weghalen lukte niet: ' + err.message); e.target.disabled = false; }
+  });
+
+  // Spelbeheerders on the Speurtocht tab: for head administrators and spelbeheerders, who see no
+  // addresses (a ref to remove someone by, participants by name to choose from).
+  async function laadSpelbeheer() {
+    let sb;
+    try { sb = await Data.spelbeheer(); } catch { $('sp-spelers-blok').hidden = true; return; }
+    $('sp-spelers-blok').hidden = false;
+    $('sp-spelers').innerHTML = sb.spelers.map(s => `<li><span><b>${E(s.naam || (s.email ? s.email : 'iemand zonder inschrijving'))}</b>${s.ik ? ' <span class="pill jij">jij</span>' : ''}
+        ${s.ingeschreven ? '' : '<small style="color:var(--red)"> · doet niet (meer) mee: kan niet bij de Speurtocht</small>'}
+        <small class="muted"> · sinds ${datum(s.toegevoegd_op)}${s.toegevoegd_door ? `, door ${E(s.toegevoegd_door)}` : ''}</small></span>
+        <button class="linkbtn" type="button" data-ref="${E(s.ref)}" data-naam="${E(s.naam || 'deze spelbeheerder')}" data-ik="${s.ik ? 1 : ''}">Weghalen</button></li>`).join('')
+      || '<li class="muted">Nog geen spelbeheerders.</li>';
+    $('sp-spel-kies').innerHTML = '<option value="">Kies iemand die meedoet…</option>' + sb.kandidaten.map(k => `<option value="${E(k.wie)}">${E(k.naam)}</option>`).join('');
+  }
+  $('sp-spel-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const wie = $('sp-spel-kies').value, knop = e.target.querySelector('button');
+    if (!wie) return $('sp-spel-kies').focus();
+    knop.disabled = true;
+    try { await Data.spelKies(wie); await laadSpelbeheer(); spelers = null; }
+    catch (err) { alert('Dat lukte niet: ' + err.message); }
+    knop.disabled = false;
+  });
+  $('sp-spelers').addEventListener('click', async e => {
+    const b = e.target.closest('button[data-ref]');
+    if (!b) return;
+    const ik = !!b.dataset.ik;
+    if (!confirm(ik ? 'Jezelf weghalen? Je kunt dan niet meer bij de Speurtocht, tot iemand je weer toevoegt.' : `${b.dataset.naam} is dan geen spelbeheerder meer. Doorgaan?`)) return;
+    b.disabled = true;
+    try { await Data.spelWeg(b.dataset.ref); spelers = null; if (ik && !rol) return location.reload(); await laadSpelbeheer(); }
+    catch (err) { alert('Dat lukte niet: ' + err.message); b.disabled = false; }
   });
 
   $('blok-rijen').addEventListener('click', async e => {
@@ -986,7 +1030,7 @@
     document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === naam));
     history.replaceState(null, '', naam === 'inschrijvingen' ? location.pathname
       : naam === 'overleg' && gekozen ? '#overleg-' + gekozen : '#' + naam);
-    if (naam === 'comite' && (!comite || !blokkades)) laadComite();
+    if (naam === 'comite' && (!comite || !blokkades || !spelers)) laadComite();
     if (naam === 'beoordelen') {
       laadBeoordelen();
       if (!beoordelenGezien) {
@@ -996,7 +1040,7 @@
       }
     }
     if (naam === 'overleg') laadOverleg();
-    if (naam === 'speurtocht') SpeurBeheer.laad();
+    if (naam === 'speurtocht') { SpeurBeheer.laad(); laadSpelbeheer(); }
     if (naam === 'iedereen') Iedereen.laad();
   }
   // From Speurtocht to someone at Iedereen (key), or to a tile there.
@@ -1016,6 +1060,10 @@
     rol = await Data.rol();
     if (!rol && await Data.spelbeheerder().catch(() => false)) return spelModus();
     if (!rol) { $('laden').hidden = true; $('geen').hidden = false; return; }
+    // The dossiers: head administrators, and comité members who are spelbeheerder too.
+    const dossiers = await Data.magDossiers().catch(() => false);
+    document.querySelector('#tabs [data-tab="speurtocht"]').hidden = !dossiers;
+    $('spel-form').hidden = !hoofd();
     $('tabs').hidden = false;
     [gezien, nieuw] = await Promise.all([Data.gezien().catch(() => ({})), Data.nieuwVoorMij()]);
     await bewaarOudGezien();
@@ -1023,9 +1071,9 @@
     Overleg.klaar.then(() => { overlegKlaar = true; toonVlaggen(); if (lijst) toon(); });   // buttons in the details
     const m = location.hash.match(/^#overleg-([\w-]+)$/);
     if (m) { gekozen = m[1]; tab('overleg'); }
-    else if (['#beoordelen', '#comite', '#overleg', '#speurtocht', '#iedereen'].includes(location.hash)) tab(location.hash.slice(1));
+    else if (['#beoordelen', '#comite', '#overleg', '#iedereen', ...(dossiers ? ['#speurtocht'] : [])].includes(location.hash)) tab(location.hash.slice(1));
     if (huidig !== 'beoordelen') laadBeoordelen();          // for the count on the tab
-    if (huidig !== 'speurtocht') SpeurBeheer.laad();         // idem
+    if (dossiers && huidig !== 'speurtocht') SpeurBeheer.laad();   // idem
     betalen = await Reunie.laadBetalen();
     try { lijst = await Data.inschrijvingen(); }
     catch (e) { $('laden').textContent = e.message; return; }

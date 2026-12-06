@@ -524,7 +524,6 @@ const SpeurBeheer = (() => {
   };
   const isNee = (a, b) => data.nee.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
   const regNaam = r => Reunie.naam({ voornaam: r.voornaam, bijnaam: r.bijnaam, achternaam: r.achternaam });
-  const takTekst = t => `${t.naam && t.naam !== t.speltak ? t.naam : t.speltak} ${Reunie.periode(t.van, t.tot)}`;
 
   // ---- Beslissen: reports, voorstellen, registrations and duplicates ------------------
 
@@ -532,9 +531,7 @@ const SpeurBeheer = (() => {
     const uit = (data.fotovoorstellen || []).map(f => ({ soort: 'foto', f }));
     for (const d of data.dossiers) for (const c of d.cirkels) if (c.gemeld) uit.push({ soort: 'melding', d, c });
     for (const v of data.voorstellen) { const { d, c } = cirkelVan(v.cirkel); if (c) uit.push({ soort: 'voorstel', v, d, c }); }
-    if (comite) for (const p of data.personen) for (const r of inschrijvingen) {
-      if (Speur.lijktOp(p, r, { streng: true }) && !isNee(kaal(p.id), r.id)) uit.push({ soort: 'koppel', p, r });
-    }
+    // A registration that looks like someone on the list: the comité decides that at Iedereen.
     const pers = data.personen;
     for (let i = 0; i < pers.length; i++) for (let j = i + 1; j < pers.length; j++) {
       if (Speur.lijktOp(pers[i], pers[j]) && !isNee(kaal(pers[i].id), kaal(pers[j].id))) uit.push({ soort: 'dubbel', a: pers[i], b: pers[j] });
@@ -561,14 +558,6 @@ const SpeurBeheer = (() => {
           <p>Nu: <b>${E(naamVanWie(x.c.wie))}</b>${x.c.genoemd_door ? ` <span class="muted">(${E(x.c.genoemd_door)})</span>` : ''}<br>
              Voorstel: <b>${E(naamVanWie(x.v.wie))}</b> <span class="muted">(${E(x.v.door || 'iemand')}, ${datum(x.v.aangemaakt)})</span></p>
           <div class="acties"><button class="btn ghost" type="button" data-kies="nu">${E(naamVanWie(x.c.wie))} klopt</button><button class="btn ghost" type="button" data-kies="voorstel">${E(naamVanWie(x.v.wie))} klopt</button></div></div></div>`;
-      if (x.soort === 'koppel') {
-        const plekken = waar(x.p.id);
-        return `<div class="card sp-beslis" data-koppel="${E(x.p.id)}|${E(x.r.id)}">${plekken[0] ? gezicht(plekken[0].d, plekken[0].c) : ''}<div>
-          <small class="muted">🔗 Nieuwe inschrijving?</small>
-          <p>Is <b>${E(regNaam(x.r))}</b> (ingeschreven ${datum(x.r.sinds)}${x.r.takken?.length ? ', ' + E(x.r.takken.slice(0, 2).map(takTekst).join(', ')) : ''})
-            dezelfde als <b>${E(Reunie.naam(x.p))}</b> uit de Speurtocht${plekken.length ? ` (${plekken.map(plek).join(', ')})` : ''}?</p>
-          <div class="acties"><button class="btn" type="button" data-koppel-ja>Ja, koppelen</button><button class="btn ghost" type="button" data-nee="${E(kaal(x.p.id))}|${E(x.r.id)}">Nee, iemand anders</button></div></div></div>`;
-      }
       const pa = waar(x.a.id), pb = waar(x.b.id);
       // Merge into the one with the most to go on (last name, then most faces).
       const [naar, van] = (x.b.achternaam && !x.a.achternaam) || (!!x.b.achternaam === !!x.a.achternaam && pb.length > pa.length) ? [x.b, x.a] : [x.a, x.b];
@@ -606,7 +595,6 @@ const SpeurBeheer = (() => {
       return verbergVenster();
     }
     if (b.dataset.kies) return actie(b, () => Data.speurVoorstel(kaart.dataset.voorstel, b.dataset.kies === 'voorstel'));
-    if ('koppelJa' in b.dataset) { const [p, r] = kaart.dataset.koppel.split('|'); return actie(b, () => Data.speurKoppel(p, r)); }
     if (b.dataset.nee) { const [a, c] = b.dataset.nee.split('|'); return actie(b, () => Data.speurNietDubbel(a, c)); }
     if ('samen' in b.dataset) { const [van, naar] = kaart.dataset.dubbel.split('|'); return actie(b, () => Data.speurSamenvoegen(van, naar)); }
   });

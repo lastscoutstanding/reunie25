@@ -1802,6 +1802,15 @@ returns boolean
 language sql stable security definer set search_path = public
 as $$ select public.is_beheerder() or public.is_spelbeheerder(); $$;
 
+-- Who may work on the dossiers themselves (upload, circles, replace, decide on reports and name
+-- proposals): spelbeheerders and head administrators (since 6 December 2026; before, the whole
+-- comité). A comité member who wants to help is added as spelbeheerder. Persons (names, merging,
+-- adding) stay with mag_speur_beheren(): the comité uses them at Beheer > Iedereen.
+create or replace function public.mag_dossiers()
+returns boolean
+language sql stable security definer set search_path = public
+as $$ select public.is_hoofdbeheerder() or public.is_spelbeheerder(); $$;
+
 -- Comité: the spelbeheerders, with their name if they registered.
 create or replace function public.spelbeheerders()
 returns table (email text, naam text, toegevoegd_door text, toegevoegd_op date)
@@ -1823,7 +1832,7 @@ as $$
 declare
   a text := lower(trim(adres));
 begin
-  if not is_beheerder() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  if not is_hoofdbeheerder() then raise exception 'alleen voor hoofdbeheerders' using errcode = '42501'; end if;
   if a !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then raise exception 'adres' using errcode = '22023'; end if;
   insert into spelbeheerders (email, toegevoegd_door) values (a, mijn_naam()) on conflict do nothing;
 end;
@@ -1834,8 +1843,73 @@ returns void
 language plpgsql security definer set search_path = public
 as $$
 begin
-  if not is_beheerder() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  if not mag_spelbeheer() then raise exception 'alleen voor spelbeheerders' using errcode = '42501'; end if;
   delete from spelbeheerders where email = lower(trim(adres));
+end;
+$$;
+
+-- Who may add and remove spelbeheerders: head administrators and the spelbeheerders themselves
+-- (since 6 December 2026; before, every comité member).
+create or replace function public.mag_spelbeheer()
+returns boolean
+language sql stable security definer set search_path = public
+as $$ select public.is_hoofdbeheerder() or public.is_spelbeheerder(); $$;
+
+-- For the block Spelbeheerders on Beheer > Speurtocht. Spelbeheerders see no addresses: each
+-- spelbeheerder has a ref (md5 of the address) to remove them by, and new ones are chosen from the
+-- participants (wie = 'd:<sleutel>'), with names as on "Wie doen er mee?" (the comité: full names).
+create or replace function public.spelbeheer()
+returns jsonb
+language plpgsql stable security definer set search_path = public
+as $$
+declare comite boolean := is_beheerder();
+begin
+  if not mag_spelbeheer() then raise exception 'alleen voor spelbeheerders' using errcode = '42501'; end if;
+  insert into speur_sleutels (deelnemer) select d.id from deelnemers d on conflict do nothing;
+  return jsonb_build_object(
+    'spelers', coalesce((select jsonb_agg(jsonb_build_object(
+        'ref', md5(s.email), 'email', case when comite then s.email end,
+        'naam', (select nullif(trim(concat_ws(' ', case when comite or d.toon_voornaam then d.voornaam end,
+                                                   case when comite or d.toon_achternaam then d.achternaam end)), '')
+                 from deelnemers d where lower(d.email) = s.email limit 1),
+        'ingeschreven', exists (select 1 from deelnemers d where lower(d.email) = s.email
+                                and not exists (select 1 from geparkeerd g where g.deelnemer = d.id)),
+        'ik', s.email = lower(auth.jwt() ->> 'email'),
+        'toegevoegd_door', s.toegevoegd_door, 'toegevoegd_op', s.toegevoegd_op
+      ) order by s.toegevoegd_op, s.email) from spelbeheerders s), '[]'::jsonb),
+    'kandidaten', coalesce((select jsonb_agg(jsonb_build_object('wie', 'd:' || k.sleutel, 'naam', k.naam) order by k.naam) from (
+        select sl.sleutel, nullif(trim(concat_ws(' ', case when comite or d.toon_voornaam then d.voornaam end,
+                                                     case when comite or d.toon_achternaam then d.achternaam end)), '') as naam
+        from deelnemers d join speur_sleutels sl on sl.deelnemer = d.id
+        where not exists (select 1 from geparkeerd g where g.deelnemer = d.id)
+          and not exists (select 1 from spelbeheerders s where s.email = lower(d.email))) k
+      where k.naam is not null), '[]'::jsonb));
+end;
+$$;
+
+-- Add a participant as spelbeheerder (wie = 'd:<sleutel>' from spelbeheer()).
+create or replace function public.spel_kies(wie text)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+declare a text;
+begin
+  if not mag_spelbeheer() then raise exception 'alleen voor spelbeheerders' using errcode = '42501'; end if;
+  select lower(d.email) into a from deelnemers d where d.id = (select w.d_id from speur_wie(wie) w)
+    and not exists (select 1 from geparkeerd g where g.deelnemer = d.id);
+  if a is null then raise exception 'onbekend' using errcode = '22023'; end if;
+  insert into spelbeheerders (email, toegevoegd_door) values (a, mijn_naam()) on conflict do nothing;
+end;
+$$;
+
+-- Remove a spelbeheerder by ref (from spelbeheer()); yourself too.
+create or replace function public.spel_weg(ref text)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if not mag_spelbeheer() then raise exception 'alleen voor spelbeheerders' using errcode = '42501'; end if;
+  delete from spelbeheerders s where md5(s.email) = ref;
 end;
 $$;
 
@@ -1861,12 +1935,12 @@ as $$
               when d is not null then 'd:' || (select s.sleutel from speur_sleutels s where s.deelnemer = d) end;
 $$;
 
--- Files of a dossier may be uploaded (row first) and removed by whoever manages the Speurtocht.
+-- Files of a dossier may be uploaded (row first) and removed by whoever works on the dossiers.
 create or replace function public.speur_bestand(naam text)
 returns boolean
 language sql stable security definer set search_path = public
 as $$
-  select public.mag_speur_beheren() and exists (select 1 from dossiers o
+  select public.mag_dossiers() and exists (select 1 from dossiers o
     where naam in (o.pad || '.jpg', o.pad || '-klein.jpg', coalesce(o.beeld, o.pad) || '.jpg', o.beeld || '-klein.jpg'));
 $$;
 
@@ -1877,7 +1951,7 @@ create policy "speurtocht uploaden" on storage.objects
 drop policy if exists "speurtocht verwijderen" on storage.objects;
 create policy "speurtocht verwijderen" on storage.objects
   for delete to authenticated
-  using (bucket_id = 'fotos' and (storage.foldername(name))[1] = 'speurtocht' and public.mag_speur_beheren());
+  using (bucket_id = 'fotos' and (storage.foldername(name))[1] = 'speurtocht' and public.mag_dossiers());
 
 -- Everyone: how many dossiers are visible, how many people are named on them, how many faces
 -- still have no name (open) and on how many dossiers (open_dossiers) (tile, teaser).
@@ -2159,7 +2233,7 @@ as $$
 declare
   i uuid := gen_random_uuid();
 begin
-  if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  if not mag_dossiers() then raise exception 'alleen voor spelbeheerders' using errcode = '42501'; end if;
   insert into dossiers (id, pad, titel, speltak, jaar, breedte, hoogte, door)
     values (i, 'speurtocht/' || i, left(trim(coalesce(titel, '')), 80), nullif(trim(speltak), ''), jaar, breedte, hoogte, mijn_naam());
   return 'speurtocht/' || i;
@@ -2172,7 +2246,7 @@ language plpgsql security definer set search_path = public
 as $$
 #variable_conflict use_variable
 begin
-  if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  if not mag_dossiers() then raise exception 'alleen voor spelbeheerders' using errcode = '42501'; end if;
   update dossiers o set titel = left(trim(coalesce(titel, '')), 80), speltak = nullif(trim(speltak), ''), jaar = jaar,
                         status = coalesce(status, o.status)
     where o.id = dossier;
@@ -2188,7 +2262,7 @@ as $$
 declare
   weg text;
 begin
-  if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  if not mag_dossiers() then raise exception 'alleen voor spelbeheerders' using errcode = '42501'; end if;
   -- Made from a photo: the files belong to that photo and stay; it may be proposed again.
   update fotos f set speur = null where f.id = (select o.foto from dossiers o where o.id = dossier);
   delete from fotos f where f.id = (select o.album from dossiers o where o.id = dossier);
@@ -2208,7 +2282,7 @@ declare
   e jsonb;
   n int;
 begin
-  if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  if not mag_dossiers() then raise exception 'alleen voor spelbeheerders' using errcode = '42501'; end if;
   if jsonb_typeof(lijst) <> 'array' or jsonb_array_length(lijst) > 300 then raise exception 'lijst' using errcode = '22023'; end if;
   delete from cirkels k where k.dossier = dossier
     and k.id::text not in (select t.el ->> 'id' from jsonb_array_elements(lijst) t(el) where t.el ->> 'id' is not null);
@@ -2400,7 +2474,7 @@ as $$
 declare
   v voorstellen;
 begin
-  if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  if not mag_dossiers() then raise exception 'alleen voor spelbeheerders' using errcode = '42501'; end if;
   select * into v from voorstellen where id = voorstel;
   if v.id is null then return; end if;
   if aannemen then
@@ -2419,7 +2493,7 @@ language plpgsql security definer set search_path = public
 as $$
 #variable_conflict use_variable
 begin
-  if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  if not mag_dossiers() then raise exception 'alleen voor spelbeheerders' using errcode = '42501'; end if;
   if actie = 'tonen' then
     update cirkels k set gemeld = false, melding = null, gemeld_door = null, gemeld_op = null where k.id = cirkel;
   elsif actie = 'wissen' then
@@ -2456,7 +2530,7 @@ declare
   f fotos;
   i uuid := gen_random_uuid();
 begin
-  if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  if not mag_dossiers() then raise exception 'alleen voor spelbeheerders' using errcode = '42501'; end if;
   select * into f from fotos where id = speur_van_foto.foto and status = 'geplaatst';
   if f.id is null then raise exception 'weg' using errcode = 'P0002'; end if;
   if exists (select 1 from dossiers o where o.foto = f.id) then return (select o.id from dossiers o where o.foto = f.id); end if;
@@ -2475,7 +2549,7 @@ returns void
 language plpgsql security definer set search_path = public
 as $$
 begin
-  if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  if not mag_dossiers() then raise exception 'alleen voor spelbeheerders' using errcode = '42501'; end if;
   update fotos f set speur = 'nee' where f.id = speur_foto_nee.foto and f.speur = 'voorgesteld';
 end;
 $$;
@@ -2491,7 +2565,7 @@ declare
   o dossiers;
   i uuid := gen_random_uuid();
 begin
-  if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  if not mag_dossiers() then raise exception 'alleen voor spelbeheerders' using errcode = '42501'; end if;
   select * into o from dossiers d where d.id = dossier;
   if o.id is null or o.foto is not null then return; end if;
   if aan and o.album is null then
@@ -2519,7 +2593,7 @@ as $$
 #variable_conflict use_variable
 declare o dossiers;
 begin
-  if not mag_speur_beheren() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  if not mag_dossiers() then raise exception 'alleen voor spelbeheerders' using errcode = '42501'; end if;
   select * into o from dossiers d where d.id = dossier;
   if beeld = o.pad then beeld := null; end if;
   if beeld is not null and beeld not like 'speurtocht/' || dossier || '-%'
@@ -2583,6 +2657,16 @@ grant execute on function public.is_spelbeheerder() to authenticated;
 grant execute on function public.spelbeheerders() to authenticated;
 grant execute on function public.spel_toevoegen(text) to authenticated;
 grant execute on function public.spel_weghalen(text) to authenticated;
+revoke all on function public.mag_spelbeheer() from public, anon, authenticated;
+revoke all on function public.spelbeheer() from public, anon, authenticated;
+revoke all on function public.spel_kies(text) from public, anon, authenticated;
+revoke all on function public.spel_weg(text) from public, anon, authenticated;
+revoke all on function public.mag_dossiers() from public, anon, authenticated;
+grant execute on function public.mag_spelbeheer() to authenticated;
+grant execute on function public.spelbeheer() to authenticated;
+grant execute on function public.spel_kies(text) to authenticated;
+grant execute on function public.spel_weg(text) to authenticated;
+grant execute on function public.mag_dossiers() to authenticated;
 revoke all on function public.mag_speur_beheren() from public, anon, authenticated;
 revoke all on function public.speur_wie(text) from public, anon, authenticated;
 revoke all on function public.speur_sleutel(uuid, uuid) from public, anon, authenticated;

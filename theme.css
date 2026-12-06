@@ -652,6 +652,8 @@ svg.sp-gezicht { border-radius: 50%; background: var(--chip); flex: none; displa
 .sp-beslis { display: flex; gap: 14px; align-items: flex-start; padding: 12px 14px; margin-bottom: 10px; }
 .sp-beslis p { margin: 4px 0 0; }
 .sp-beslis .acties { justify-content: flex-start; margin-top: 8px; }
+.sp-spelers { list-style: none; padding: 0; margin: 0 0 10px; }
+.sp-spelers li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .sp-twee { display: flex; flex-direction: column; gap: 4px; }
 .sp-lijst td.sp-plekken { color: var(--muted); font-size: 13px; }
 .sp-gezichten { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }

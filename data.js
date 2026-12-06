@@ -394,8 +394,13 @@ const Data = (() => {
   // record id ('voorbeeld-N', or the e-mail for your own). The group photos are drawn.
   const DEMO_SPEUR = 'reunie25.demo.speurtocht';
   const DEMO_SPEL = 'reunie25.demo.spel';              // spelbeheerders: [{ email, toegevoegd_door, toegevoegd_op }]
-  // Trying the spelbeheerder view in DEMO: localStorage 'reunie25.demo.rol' = '"spelbeheerder"'.
+  // Trying other views in DEMO: localStorage 'reunie25.demo.rol' = '"spelbeheerder"' (only the
+  // Speurtocht tab) or '"beheerder"' (comité, no dossiers unless on the spelbeheerders list).
   const demoSpel = () => !!lees(DEMO_SESSIE, null) && lees('reunie25.demo.rol', null) === 'spelbeheerder';
+  const demoGewoon = () => lees('reunie25.demo.rol', null) === 'beheerder';
+  const DEMO_SPEL_START = [{ email: 'merel.coolen@voorbeeld.nl', toegevoegd_door: 'Mark', toegevoegd_op: '2026-11-30' }];
+  // A stand-in for md5(email) in the schema: spelbeheerders see no addresses.
+  const spelRef = e => 'r' + [...e].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7).toString(36);
   const LINK_DAGEN = 14;
   // Faces of a drawn group photo, as fractions: back row and front row.
   function speurGezichten(n) {
@@ -548,13 +553,46 @@ const Data = (() => {
     speurBewaar(st);
   }
   // Unsubscribed or removed: the address leaves the spelbeheerders too (like the schema).
-  const spelVergeet = email => schrijf(DEMO_SPEL, lees(DEMO_SPEL, [{ email: 'merel.coolen@voorbeeld.nl', toegevoegd_door: 'Mark', toegevoegd_op: '2026-11-30' }])
-    .filter(s => s.email !== norm(email)));
+  const spelVergeet = email => schrijf(DEMO_SPEL, lees(DEMO_SPEL, DEMO_SPEL_START).filter(s => s.email !== norm(email)));
   const demoSpeur = {
-    async spelbeheerder() { return demoSpel(); },
+    // The spelbeheerder view, or a comité member who is on the list too.
+    async spelbeheerder() {
+      const ik = lees(DEMO_SESSIE, null);
+      return demoSpel() || (!!ik && demoGewoon() && lees(DEMO_SPEL, DEMO_SPEL_START).some(s => s.email === norm(ik)));
+    },
+    async magDossiers() { return !!lees(DEMO_SESSIE, null) && (!demoGewoon() || await this.spelbeheerder()); },
     async spelbeheerders() {
-      return lees(DEMO_SPEL, [{ email: 'merel.coolen@voorbeeld.nl', toegevoegd_door: 'Mark', toegevoegd_op: '2026-11-30' }])
-        .map(s => ({ ...s, naam: demoNaam(s.email) }));
+      return lees(DEMO_SPEL, DEMO_SPEL_START).map(s => ({ ...s, naam: demoNaam(s.email) }));
+    },
+    // Like spelbeheer() in the schema: spelers with a ref (addresses for the comité only), and
+    // participants to choose from (name as shown, full for the comité).
+    async spelbeheer() {
+      if (!await this.magDossiers() && !demoSpel()) throw fout('recht', MELD.recht);
+      const comite = !demoSpel(), recs = speurRecords(), ik = norm(lees(DEMO_SESSIE, null) || '');
+      const naamVan = r => (comite ? `${r.voornaam} ${r.achternaam}` : [r.toon?.voornaam !== false && r.voornaam, r.toon?.achternaam !== false && r.achternaam].filter(Boolean).join(' ')).trim() || null;
+      const lijst = lees(DEMO_SPEL, DEMO_SPEL_START);
+      return {
+        spelers: lijst.map(s => {
+          const r = [...recs.values()].find(x => norm(x.email) === s.email);
+          return { ref: spelRef(s.email), email: comite ? s.email : null, naam: r ? naamVan(r) : null, ingeschreven: !!r && !r.geparkeerd,
+            ik: s.email === ik, toegevoegd_door: s.toegevoegd_door, toegevoegd_op: s.toegevoegd_op };
+        }),
+        kandidaten: [...recs.entries()].filter(([, r]) => !r.geparkeerd && !lijst.some(s => s.email === norm(r.email)))
+          .map(([id, r]) => ({ wie: 'd:' + id, naam: naamVan(r) })).filter(k => k.naam).sort((a, b) => a.naam.localeCompare(b.naam, 'nl')),
+      };
+    },
+    async spelKies(wie) {
+      const r = speurRecords().get(String(wie).replace(/^d:/, ''));
+      if (!r || r.geparkeerd) throw fout('onbekend', 'Die deelnemer is niet gevonden.');
+      const lijst = lees(DEMO_SPEL, DEMO_SPEL_START), a = norm(r.email);
+      if (lijst.some(s => s.email === a)) return;
+      lijst.push({ email: a, toegevoegd_door: (await demo.ik())?.voornaam || lees(DEMO_SESSIE, null), toegevoegd_op: new Date().toLocaleDateString('sv') });
+      schrijf(DEMO_SPEL, lijst);
+      rolGebeurtenis(a, 'spel');
+    },
+    async spelWeg(ref) {
+      const s = lees(DEMO_SPEL, DEMO_SPEL_START).find(x => spelRef(x.email) === ref);
+      if (s) await this.spelWeghalen(s.email);
     },
     async spelToevoegen(email) {
       const a = norm(email);
@@ -1022,7 +1060,7 @@ const Data = (() => {
     async uitloggen() { schrijf(DEMO_SESSIE, null); },
     // In DEMO everyone who is logged in is a comité member, so the page can be tried out.
     async beheerder() { return !!lees(DEMO_SESSIE, null) && !demoSpel(); },
-    async rol() { return lees(DEMO_SESSIE, null) && !demoSpel() ? 'hoofdbeheerder' : null; },
+    async rol() { return lees(DEMO_SESSIE, null) && !demoSpel() ? (demoGewoon() ? 'beheerder' : 'hoofdbeheerder') : null; },
     async comite() {
       const ik = lees(DEMO_SESSIE, null);
       if (!ik) throw fout('sessie', MELD.sessie);
@@ -1999,6 +2037,16 @@ const Data = (() => {
       await rpc('spel_toevoegen', { adres: norm(email) }).catch(e => { throw e.message === 'adres' ? fout('adres', MELD.adres) : e; });
     },
     async spelWeghalen(email) { await rpc('spel_weghalen', { adres: norm(email) }); },
+    // Dossiers: head administrators and spelbeheerders (also when on the comité).
+    async magDossiers() {
+      if (!await token()) return false;
+      return !!(await rpc('mag_dossiers').catch(() => false));
+    },
+    async spelbeheer() { return await rpc('spelbeheer'); },
+    async spelKies(wie) {
+      await rpc('spel_kies', { wie }).catch(e => { throw e.message === 'onbekend' ? fout('onbekend', 'Die deelnemer is niet gevonden.') : e; });
+    },
+    async spelWeg(ref) { await rpc('spel_weg', { ref }); },
     async speurAantal() { return await rpc('speur_aantal', {}, { anoniem: true }); },
     async speurtocht() { return await rpc('speurtocht'); },
     async speurNoem(cirkel, { wie = null, nieuw = null } = {}) {

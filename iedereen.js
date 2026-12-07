@@ -285,10 +285,10 @@ const Iedereen = (() => {
     const lijst = gefilterd();
     const cel = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const kop = ['Voornaam', 'Achternaam', 'Bijnaam', 'Geboortejaar', 'Doet mee', 'Speltakken', 'Ingeschreven', 'Erbij', 'Erbij sinds', 'Betaald op',
-      'E-mail', 'Mail kwam terug', "Foto's", 'Laatst gemaild', 'Logboek', 'Status', 'Notitie'];
+      'E-mail', "Foto's", 'Laatst gemaild', 'Logboek', 'Status', 'Notitie'];
     const r = x => x.soort === 'd' ? x.r : {};
     const regels = lijst.map(x => [x.voornaam, x.achternaam, x.bijnaam, x.jaar, x.soort === 'd' ? 'ja' : 'nee', (r(x).takken || []).map(takTekst).join(', '),
-      r(x).sinds || '', ERBIJ[r(x).erbij] || '', r(x).erbij_sinds || '', r(x).betaald || '', x.adressen.join(', '), x.terug.join(', '), x.fotos || '', laatst(x) || '',
+      r(x).sinds || '', ERBIJ[r(x).erbij] || '', r(x).erbij_sinds || '', r(x).betaald || '', x.adressen.join(', '), x.fotos || '', laatst(x) || '',
       x.log.map(m => `${m.op} ${SOORT[m.soort] || m.soort}`).join(', '), x.soort === 'p' ? x.p.status : '', x.notitie]);
     const csv = '﻿' + [kop, ...regels].map(rij => rij.map(cel).join(';')).join('\r\n');
     const a = document.createElement('a');

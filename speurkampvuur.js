@@ -191,7 +191,9 @@ const SpeurKampvuur = (() => {
     const el = $('sk-naam'), c = dossier.cirkels.find(x => x.id === sel);
     if (!c) { el.innerHTML = '<p class="muted">Op deze foto staan nog geen nummers.</p>'; return; }
     const { x, y, r } = Speur.px(c, dossier);
-    $('sk-loep').setAttribute('viewBox', `${x - r * 1.5} ${y - r * 1.5} ${r * 3} ${r * 3}`);
+    // Magnifier follows the circle closely: a small margin so hair and chin stay in view
+    const m = r * 1.1;
+    $('sk-loep').setAttribute('viewBox', `${x - m} ${y - m} ${m * 2} ${m * 2}`);
     const kop = `<div class="sk-nrkop"><span class="vlag" style="margin:0">${c.nr}</span> <small class="muted">van ${dossier.cirkels.length}</small></div>`;
     const bericht = melding ? `<p class="note ok" style="margin:8px 0 0">${melding}</p>` : '';
     if (c.gemeld) { el.innerHTML = kop + '<p style="margin:6px 0 0">Bij dit gezicht is iets gemeld. Het comité kijkt ernaar.</p>' + bericht; return; }

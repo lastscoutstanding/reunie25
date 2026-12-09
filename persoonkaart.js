@@ -273,5 +273,5 @@ const Persoonkaart = (() => {
   // After drawing: let the notes fit their text.
   const pas = el => el.querySelectorAll('.pk-notitie').forEach(t => { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, 400) + 'px'; });
 
-  return { html, inschrijving, koppel, pas, STATUS, SOORT, linkOnderweg };
+  return { html, inschrijving, koppel, pas, STATUS, SOORT, linkOnderweg, momentTekst, gebeurtTekst };
 })();

@@ -12,7 +12,7 @@
 <main>
   <h1>Beheer</h1>
   <div class="seg tabs" id="tabs" hidden>
-    <button type="button" data-tab="inschrijvingen" class="on">Inschrijvingen</button><button type="button" data-tab="iedereen">Iedereen</button><button type="button" data-tab="beoordelen">Te beoordelen<span id="aantal-beoordelen"></span></button><button type="button" data-tab="overleg">Overleg<span id="aantal-overleg"></span></button><button type="button" data-tab="speurtocht" hidden>Speurtocht<span id="aantal-speurtocht"></span></button><button type="button" data-tab="comite">Comité</button><a href="poster.html" target="_blank" rel="noopener" title="Posters om te printen (A4 of A3), opent in een nieuw tabblad">Posters ↗</a>
+    <button type="button" data-tab="inschrijvingen" class="on">Inschrijvingen</button><button type="button" data-tab="iedereen">Iedereen</button><button type="button" data-tab="beoordelen">Te beoordelen<span id="aantal-beoordelen"></span></button><button type="button" data-tab="overleg">Overleg<span id="aantal-overleg"></span></button><button type="button" data-tab="speurtocht" hidden>Speurtocht<span id="aantal-speurtocht"></span></button><button type="button" data-tab="comite">Comité</button><a href="poster.html" target="_blank" rel="noopener" title="Posters om te printen (A4 of A3), opent in een nieuw tabblad">Posters ↗</a><a id="rapport-link" href="rapport.html" target="_blank" rel="noopener" title="Rapport of reünieboek: kies wat erin moet en druk af of bewaar als PDF (alleen comité), opent in een nieuw tabblad">Rapport ↗</a>
   </div>
   <p class="muted" id="laden">Laden…</p>
   <div class="card narrow" id="geen" hidden>
@@ -1051,6 +1051,7 @@
   function spelModus() {
     $('laden').hidden = true; $('tabs').hidden = false;
     document.querySelectorAll('#tabs button').forEach(b => { b.hidden = b.dataset.tab !== 'speurtocht'; });
+    $('rapport-link').hidden = true;
     $('sp-spel').hidden = false;
     tab('speurtocht');
   }

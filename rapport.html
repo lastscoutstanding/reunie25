@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Rapport · Reünie 25 jaar Scouting Brandevoort</title>
+<link rel="icon" href="logo-wit.svg">
+<style>
+  /* Report and reunion book for the comité: checkboxes on the left, the report on the right,
+     printed to A4 (or saved as PDF) through the browser's print dialog. */
+  @page { size: A4 portrait; margin: 14mm 14mm 16mm; @bottom-right { content: counter(page); font: 9pt system-ui, sans-serif; color: #888; } }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; }
+  body { background: #e7ecf7; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #1d2433;
+         -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .wrap { display: grid; grid-template-columns: 300px 1fr; gap: 24px; align-items: start; max-width: 1180px; margin: 0 auto; padding: 18px 16px; }
+  @media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } }
+
+  /* the panel */
+  .paneel { background: #fff; border-radius: 12px; padding: 14px 16px; font-size: 14px; line-height: 1.4; position: sticky; top: 12px;
+            max-height: calc(100vh - 24px); overflow: auto; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  @media (max-width: 860px) { .paneel { position: static; max-height: none; } }
+  .paneel h1 { font-size: 18px; margin: 0 0 4px; color: #2c4696; }
+  .paneel h2 { font-size: 14px; margin: 14px 0 4px; color: #2c4696; }
+  .paneel p { margin: 0 0 8px; color: #5f6b80; font-size: 13px; }
+  .paneel label { display: flex; gap: 8px; align-items: flex-start; margin: 3px 0; cursor: pointer; }
+  .paneel label input[type=checkbox] { margin: 2px 0 0; flex: none; }
+  .paneel .sub { margin-left: 22px; color: #5f6b80; }
+  .paneel .slot { font-size: 11px; background: #eef1f8; border-radius: 999px; padding: 1px 7px; margin-left: auto; white-space: nowrap; color: #5f6b80; }
+  .paneel select, .paneel input[type=number] { font: inherit; font-size: 13px; padding: 3px 6px; border: 1px solid #dde3ef; border-radius: 6px; }
+  .paneel input[type=number] { width: 70px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; }
+  .presets button { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 999px; border: 1px solid #dde3ef; background: #fff; cursor: pointer; }
+  .presets button:hover { border-color: #2c4696; }
+  .print { width: 100%; font: inherit; font-weight: 600; margin-top: 14px; padding: 9px 12px; border: 0; border-radius: 8px; background: #2c4696; color: #fff; cursor: pointer; }
+  .print:disabled { opacity: .6; cursor: default; }
+  #status { margin-top: 8px; font-size: 12px; color: #5f6b80; }
+  .melding { max-width: 600px; margin: 60px auto; background: #fff; border-radius: 12px; padding: 20px 24px; }
+
+  /* the report: A4 width on screen, flowing pages when printed */
+  #boek { background: #fff; width: 210mm; max-width: 100%; padding: 14mm; box-shadow: 0 2px 10px rgba(0,0,0,.12); font-size: 10.5pt; line-height: 1.45; }
+  #boek:empty::before { content: "Kies links wat erin moet."; color: #888; }
+  #boek h2 { color: #2c4696; font-size: 20pt; margin: 0 0 4mm; padding-bottom: 2mm; border-bottom: 2px solid #ffe400; }
+  #boek h3 { color: #2c4696; font-size: 13pt; margin: 0 0 1mm; }
+  #boek .deel { break-before: page; margin-top: 14mm; }
+  #boek .deel:first-child { break-before: auto; margin-top: 0; }
+  #boek .meta { color: #6b7385; font-size: 9pt; }
+  #boek .leeg { color: #888; font-style: italic; }
+  #boek p { margin: 0 0 2.5mm; }
+
+  .voorblad { background: #2c4696; color: #fff; text-align: center; padding: 30mm 12mm; border-radius: 4mm; min-height: 250mm;
+              display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4mm; }
+  .voorblad img { width: 70mm; }
+  .voorblad .jaren { color: #ffe400; font-weight: 700; letter-spacing: .08em; }
+  .voorblad .titel { font-size: 30pt; font-weight: 800; line-height: 1.1; color: #ffe400; }
+  .voorblad .ondertitel { font-size: 13pt; }
+  .voorblad .klein { font-size: 10pt; opacity: .85; margin-top: 10mm; }
+
+  table.cijfers { border-collapse: collapse; width: 100%; margin: 2mm 0 6mm; font-size: 10pt; }
+  table.cijfers th, table.cijfers td { text-align: left; padding: 1.2mm 3mm 1.2mm 0; border-bottom: 1px solid #e3e7f0; vertical-align: top; }
+  table.cijfers td.n, table.cijfers th.n { text-align: right; }
+  .kerngetallen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; margin-bottom: 6mm; }
+  .kerngetallen div { background: #f2f4fa; border-radius: 3mm; padding: 3mm; }
+  .kerngetallen b { display: block; font-size: 18pt; color: #2c4696; }
+  .balkje { display: inline-block; height: 2.6mm; background: #2c4696; border-radius: 1mm; vertical-align: middle; }
+
+  .kaartjes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; }
+  .kaartje { border: 1px solid #e3e7f0; border-radius: 2.5mm; padding: 2.5mm; break-inside: avoid; font-size: 9pt; text-align: center; }
+  .kaartje .rond { display: flex; justify-content: center; gap: 2mm; margin-bottom: 1.5mm; }
+  .kaartje .rond figure { margin: 0; font-size: 7pt; color: #888; }
+  .kaartje .rond img { width: 14mm; height: 14mm; border-radius: 50%; object-fit: cover; display: block; background: #eef1f8; }
+  .kaartje b { display: block; font-size: 10pt; }
+  .kaartje .tak { color: #444; }
+
+  .herinnering { margin: 0 0 9mm; }
+  .herinnering > .kop { break-after: avoid; margin-bottom: 2mm; }
+  .fotos { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; margin: 2mm 0 3mm; }
+  .fotos figure { margin: 0; break-inside: avoid; }
+  .fotos figure.breed { grid-column: 1 / -1; }
+  .fotos img { width: 100%; max-height: 120mm; object-fit: contain; background: #f2f4fa; border-radius: 1.5mm; display: block; }
+  .fotos figure:not(.breed) img { max-height: 70mm; }
+  .fotos figcaption { font-size: 9pt; color: #444; margin-top: 1mm; }
+  .fotos figcaption .op { color: #2c4696; }
+  .tekst { white-space: pre-wrap; }
+  .hart { color: #c0392b; }
+  .reacties { margin-top: 2mm; }
+  .reactie { border-left: 2.5px solid #ffe400; padding: .5mm 0 .5mm 3mm; margin: 1.5mm 0; break-inside: avoid; font-size: 9.5pt; }
+  .reactie b { color: #2c4696; }
+  .reactie .meta { margin-left: 1.5mm; }
+  .reactie.antw { margin-left: 7mm; }
+  .draad { margin-bottom: 5mm; }
+
+  .dossier { margin: 0 0 9mm; break-inside: avoid; }
+  .groep { position: relative; margin: 2mm 0; }
+  .groep img { width: 100%; display: block; border-radius: 1.5mm; }
+  .nr { position: absolute; transform: translate(-50%, -100%); min-width: 4.4mm; height: 4.4mm; padding: 0 1mm; border-radius: 999px;
+        background: #ffe400; color: #1d2433; font-size: 7pt; font-weight: 700; display: flex; align-items: center; justify-content: center;
+        box-shadow: 0 0 0 .3mm rgba(0,0,0,.35); }
+  .namen { columns: 3; column-gap: 6mm; font-size: 9.5pt; }
+  .namen div { break-inside: avoid; }
+  .namen .n { display: inline-block; min-width: 6mm; font-weight: 700; color: #2c4696; }
+
+  table.lijst { border-collapse: collapse; width: 100%; font-size: 8.5pt; }
+  table.lijst th, table.lijst td { text-align: left; padding: 1mm 2mm 1mm 0; border-bottom: 1px solid #e3e7f0; vertical-align: top; }
+  table.lijst th { font-size: 8pt; color: #6b7385; }
+  table.lijst tr { break-inside: avoid; }
+  table.lijst small { color: #6b7385; }
+  .log { font-size: 8pt; color: #555; }
+
+  .gesprek { margin: 0 0 6mm; break-inside: avoid-page; }
+  .gesprek .reactie.systeem { color: #888; font-style: italic; border-left-color: #ddd; }
+
+  @media print {
+    body { background: #fff; }
+    .paneel, .melding { display: none !important; }
+    .wrap { display: block; padding: 0; max-width: none; }
+    #boek { width: auto; padding: 0; box-shadow: none; }
+    #boek .deel { margin-top: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="melding" id="laden">Laden…</div>
+<div class="melding" id="geen" hidden>
+  <p>Het rapport is alleen voor het comité. <a href="inloggen.html">Inloggen</a> · <a href="index.html">Naar de site</a></p>
+</div>
+
+<div class="wrap" id="wrap" hidden>
+  <aside class="paneel" id="paneel">
+    <h1>Rapport</h1>
+    <p>Kies wat erin moet; rechts zie je het resultaat. "Afdrukken" maakt er A4-pagina's van, of een PDF via "Bewaar als PDF". <a href="beheer.html">← Beheer</a></p>
+
+    <h2>Snel kiezen</h2>
+    <div class="presets">
+      <button type="button" data-preset="boek">📖 Reünieboek</button>
+      <button type="button" data-preset="alles">📋 Alles</button>
+      <button type="button" data-preset="cijfers">📊 Alleen cijfers</button>
+    </div>
+
+    <form id="keuzes">
+      <h2>Voorblad en cijfers</h2>
+      <label><input type="checkbox" name="voorblad"> Voorblad</label>
+      <label><input type="checkbox" name="cijfers"> Cijfers (aantallen, per speltak, per jaar)</label>
+
+      <h2>Wie doen er mee?</h2>
+      <label><input type="checkbox" name="deeln"> Kaartjes met naam en speltakken</label>
+      <label class="sub"><input type="checkbox" name="deeln_foto"> met profielfoto's toen en nu</label>
+      <label><input type="checkbox" name="inschr"> Tabel inschrijvingen: erbij, betaald, ingeschreven <span class="slot">🔒 comité</span></label>
+      <label class="sub"><input type="checkbox" name="inschr_email"> met e-mailadressen <span class="slot">🔒</span></label>
+
+      <h2>Herinneringen</h2>
+      <label><input type="checkbox" name="verhalen"> Verhalen (tekst)</label>
+      <label><input type="checkbox" name="fotos"> Foto's</label>
+      <label class="sub"><input type="checkbox" name="fotos_meta"> met titel, onderschrift, speltak, jaar, gedeeld door</label>
+      <label class="sub"><input type="checkbox" name="fotos_namen"> met namen van wie erop staat (Speurtocht)</label>
+      <label><input type="checkbox" name="reacties"> Reacties erbij</label>
+      <label><input type="checkbox" name="hartjes"> Aantal hartjes</label>
+
+      <h2>Speurtocht</h2>
+      <label><input type="checkbox" name="speur"> Groepsfoto's met nummers en namenlijst</label>
+      <label class="sub"><input type="checkbox" name="speur_onbekend"> ook "nog onbekend" noemen</label>
+
+      <h2>Kletsen</h2>
+      <label><input type="checkbox" name="kletsen"> Losse berichten met antwoorden</label>
+
+      <h2>Comité</h2>
+      <label><input type="checkbox" name="lijst"> Iedereen op de lijst, nog niet ingeschreven, met status <span class="slot">🔒 comité</span></label>
+      <label class="sub"><input type="checkbox" name="lijst_adres"> met adressen en telefoon <span class="slot">🔒</span></label>
+      <label><input type="checkbox" name="notities"> Notities (bij inschrijvingen en de lijst) <span class="slot">🔒 comité</span></label>
+      <label><input type="checkbox" name="logboek"> Logboek (bij inschrijvingen en de lijst) <span class="slot">🔒 comité</span></label>
+      <label><input type="checkbox" name="overleg"> Overleg <span class="slot">🔒 comité</span></label>
+
+      <h2>Beperken tot</h2>
+      <label>Speltak <select name="speltak" id="speltak"><option value="">Alle speltakken</option></select></label>
+      <label>Jaren <input type="number" name="van" min="1930" max="2100" placeholder="van"> – <input type="number" name="tot" min="1930" max="2100" placeholder="tot"></label>
+      <p>Geldt voor kaartjes, herinneringen en groepsfoto's. Zonder speltak of jaar valt iets dan weg.</p>
+
+      <h2>Foto's</h2>
+      <label><input type="checkbox" name="groot"> Hoge kwaliteit (groter bestand, langzamer)</label>
+    </form>
+
+    <button class="print" type="button" id="print">🖨️ Afdrukken / Bewaar als PDF</button>
+    <div id="status"></div>
+    <p style="margin-top:10px">Alleen wat deelnemers ook zien: geplaatste herinneringen, zichtbare berichten, namen zoals op "Wie doen er mee?". Met 🔒 = alleen voor het comité, niet voor een boek. De foto-links zijn een uur geldig: daarna de pagina opnieuw laden.</p>
+  </aside>
+
+  <main id="boek"></main>
+</div>
+
+<script src="reunie.js"></script>
+<script src="data.js"></script>
+<script src="persoonkaart.js"></script>
+<script>
+(() => {
+  const E = Reunie.esc;
+  const OPSLAG = 'reunie25.rapport';
+  const VINKJES = ['voorblad', 'cijfers', 'deeln', 'deeln_foto', 'inschr', 'inschr_email', 'verhalen', 'fotos', 'fotos_meta', 'fotos_namen',
+    'reacties', 'hartjes', 'speur', 'speur_onbekend', 'kletsen', 'lijst', 'lijst_adres', 'notities', 'logboek', 'overleg', 'groot'];
+  const PRESETS = {
+    boek: ['voorblad', 'deeln', 'deeln_foto', 'verhalen', 'fotos', 'fotos_meta', 'fotos_namen', 'reacties', 'speur', 'kletsen', 'groot'],
+    alles: VINKJES,
+    cijfers: ['voorblad', 'cijfers'],
+  };
+  const form = $('keuzes');
+  let d = {};            // everything loaded once
+  let urls = {};         // signed photo URLs by path
+  let tekenNr = 0;
+
+  const datum = t => t ? new Date(String(t).length === 10 ? t + 'T12:00' : t).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const KEUZE = { ja: 'Ja', misschien: 'Misschien', nee: 'Helaas niet' };
+
+  // ---- choices ----
+  function keuzes() {
+    const k = Object.fromEntries(VINKJES.map(n => [n, form.elements[n].checked]));
+    k.speltak = form.elements.speltak.value;
+    k.van = +form.elements.van.value || null;
+    k.tot = +form.elements.tot.value || null;
+    return k;
+  }
+  function zetKeuzes(k) {
+    for (const n of VINKJES) form.elements[n].checked = !!k[n];
+    form.elements.speltak.value = k.speltak || '';
+    form.elements.van.value = k.van || '';
+    form.elements.tot.value = k.tot || '';
+  }
+  // Sub-options only mean something with their main option.
+  function subs() {
+    const k = keuzes();
+    const hangt = { deeln_foto: k.deeln, inschr_email: k.inschr, fotos_meta: k.fotos || k.verhalen, fotos_namen: k.fotos,
+      speur_onbekend: k.speur, lijst_adres: k.lijst, notities: k.inschr || k.lijst, logboek: k.inschr || k.lijst };
+    for (const [n, aan] of Object.entries(hangt)) form.elements[n].disabled = !aan;
+  }
+
+  // ---- filters (speltak and years) ----
+  function itemPast(k, speltak, jaar) {
+    if (k.speltak && speltak !== k.speltak) return false;
+    if ((k.van || k.tot) && !jaar) return false;
+    if (k.van && jaar < k.van) return false;
+    if (k.tot && jaar > k.tot) return false;
+    return true;
+  }
+  function persoonPast(k, p) {
+    if (!k.speltak && !k.van && !k.tot) return true;
+    return (p.takken || []).some(Reunie.matcher(k.speltak || null, k.van, k.tot, true));
+  }
+
+  // ---- photos: paths asked for while drawing; missing ones are fetched, then drawn again ----
+  let nodig;
+  const foto = pad => { nodig.add(pad); return urls[pad] || ''; };
+  const img = (pad, alt = '') => `<img src="${E(foto(pad))}" alt="${E(alt)}" loading="eager">`;
+  const fotoPad = (f, k) => f.pad + (k.groot ? '.jpg' : '-klein.jpg');
+
+  // ---- names ----
+  const wieVan = wie => !wie ? null : wie.startsWith('p:') ? d.speur?.personen.find(p => p.id === wie) : d.speur?.deelnemers.find(p => p.id === wie);
+  const naamWie = wie => { const p = wieVan(wie); return p ? Reunie.naam(p) : null; };
+  const door = h => h.comite ? 'het comité' : (Reunie.naam(h) || 'iemand van de club');
+  const wieR = (r, h) => Reunie.naam(r) || (r.schrijver ? (h && !h.tekst.trim() ? 'wie de foto\'s deelde' : 'de schrijver') : 'iemand van de club');
+  const takTekst = t => (t.rol === 'leiding' && !Reunie.isRol(t.speltak) ? 'Leiding ' : '') + Reunie.takNaam(t) + ' ' + Reunie.periode(t.van, t.tot);
+  const takken = p => p.takken ? [...p.takken.filter(r => r.rol === 'lid'), ...p.takken.filter(r => r.rol !== 'lid')] : [];
+
+  // ---- sections ----
+  function voorblad() {
+    const n = d.deelnemers?.totaal;
+    return `<section class="deel"><div class="voorblad">
+      <img src="logo-wit.svg" alt="">
+      <div class="jaren">2001 – 2026</div>
+      <div class="titel">25 jaar Scouting Brandevoort</div>
+      <div class="ondertitel">Herinneringen van scouts van nu en toen</div>
+      <div class="klein">Reünie · zondag 23 mei 2027 · blokhut de Brandnetel, Helmond${n ? `<br>${n} scouts van nu en toen deden mee` : ''}<br>Stand van ${datum(new Date().toISOString())}</div>
+    </div></section>`;
+  }
+
+  function cijfers() {
+    const inschr = d.inschr || [], dn = d.deelnemers || { totaal: 0, erbij: {} };
+    const geplaatst = zichtbareHerinneringen();
+    const nFotos = geplaatst.reduce((s, h) => s + h.fotos.length, 0);
+    const klets = (d.reacties || []).filter(r => r.soort === 'los' || r.soort === 'antwoord').length;
+    const reacties = (d.reacties || []).length - klets;
+    const dos = d.speur?.dossiers || [], cirkels = dos.flatMap(x => x.cirkels);
+    const metNaam = cirkels.filter(c => c.wie).length;
+    const blok = (n, t) => `<div><b>${n}</b>${t}</div>`;
+    let html = `<section class="deel"><h2>Cijfers</h2><div class="kerngetallen">
+      ${blok(dn.totaal, 'scouts doen mee')}
+      ${blok(dn.erbij.ja || 0, 'komen naar de reünie')}
+      ${blok(dn.erbij.misschien || 0, 'weten het nog niet')}
+      ${blok(geplaatst.length, 'herinneringen')}
+      ${blok(nFotos, "foto's bij herinneringen")}
+      ${blok(klets, 'berichten bij Kletsen')}
+      ${blok(reacties, 'reacties bij herinneringen')}
+      ${blok(dos.length, "groepsfoto's in de Speurtocht")}
+      ${blok(`${metNaam}<small style="font-size:10pt;color:#6b7385"> / ${cirkels.length}</small>`, 'gezichten met een naam')}
+    </div>`;
+    if (inschr.length) {
+      const rijen = Reunie.takken().map(t => {
+        const wie = inschr.filter(r => (r.takken || []).some(x => x.speltak === t.naam));
+        const lid = wie.filter(r => r.takken.some(x => x.speltak === t.naam && x.rol === 'lid')).length;
+        const ld = wie.filter(r => r.takken.some(x => x.speltak === t.naam && x.rol !== 'lid')).length;
+        return wie.length ? `<tr><td>${E(t.naam)}</td><td class="n">${lid || ''}</td><td class="n">${ld || ''}</td><td class="n">${wie.filter(r => r.erbij === 'ja').length}</td></tr>` : '';
+      }).join('');
+      html += `<h3>Per speltak</h3><p class="meta">Iemand die in meer speltakken zat, telt bij elk mee.</p>
+        <table class="cijfers"><tr><th>Speltak</th><th class="n">Als lid</th><th class="n">Als leiding e.d.</th><th class="n">Komen</th></tr>${rijen}</table>`;
+      const jaren = [];
+      for (let j = Reunie.opgericht(); j <= Reunie.NU; j++) jaren.push([j, inschr.filter(r => (r.takken || []).some(x => x.van <= j && (x.tot ?? Reunie.NU) >= j)).length]);
+      const max = Math.max(1, ...jaren.map(x => x[1]));
+      html += `<h3>Per jaar</h3><p class="meta">Hoeveel van wie meedoen er dat jaar bij de club zaten.</p>
+        <table class="cijfers">${jaren.map(([j, n]) => `<tr><td style="width:14mm">${j}</td><td class="n" style="width:10mm">${n}</td><td><span class="balkje" style="width:${n / max * 100}%"></span></td></tr>`).join('')}</table>`;
+    }
+    return html + '</section>';
+  }
+
+  function deelnemersDeel(k) {
+    const lijst = (d.deelnemers?.personen || []).filter(p => persoonPast(k, p))
+      .slice().sort((a, b) => (Reunie.naam(a) || '~').localeCompare(Reunie.naam(b) || '~', 'nl'));
+    const kaart = p => {
+      const rond = k.deeln_foto ? ['toen', 'nu'].filter(s => p['foto_' + s])
+        .map(s => `<figure>${img(p['foto_' + s] + '.jpg')}<figcaption>${s}</figcaption></figure>`).join('') : '';
+      return `<div class="kaartje">${rond ? `<div class="rond">${rond}</div>` : ''}<b>${E(Reunie.naam(p) || 'Anoniem')}</b>
+        ${takken(p).map(t => `<div class="tak">${E(takTekst(t))}</div>`).join('')}</div>`;
+    };
+    return `<section class="deel"><h2>Wie doen er mee?</h2>
+      <p class="meta">${lijst.length} scouts van nu en toen${k.speltak || k.van || k.tot ? ' (met het gekozen filter)' : ''}</p>
+      <div class="kaartjes">${lijst.map(kaart).join('') || '<p class="leeg">Niemand.</p>'}</div></section>`;
+  }
+
+  // Log lines for a registration id or 'p:<id>'.
+  function logVan(wie) {
+    if (!d.ied) return '';
+    const m = d.ied.momenten.filter(x => x.wie === wie).map(x => ({ op: x.op, t: Persoonkaart.momentTekst(x) }));
+    const g = d.ied.gebeurtenissen.filter(x => x.wie === wie).map(x => ({ op: x.op, t: Persoonkaart.gebeurtTekst(x) }));
+    const regels = [...m, ...g].sort((a, b) => String(a.op).localeCompare(String(b.op)));
+    return regels.length ? `<div class="log">${regels.map(r => `${datum(r.op)}: ${r.t}`).join('<br>')}</div>` : '';
+  }
+
+  function inschrijvingenDeel(k) {
+    const lijst = (d.inschr || []).slice().sort((a, b) => (a.voornaam || '').localeCompare(b.voornaam || '', 'nl'));
+    const rij = r => `<tr>
+      <td><b>${E(Reunie.naam(r))}</b>${k.inschr_email ? `<br><small>${E(r.email)}</small>` : ''}</td>
+      <td>${takken(r).map(t => E(takTekst(t))).join('<br>')}</td>
+      <td>${KEUZE[r.erbij] || ''}${r.erbij_sinds ? `<br><small>sinds ${datum(r.erbij_sinds)}</small>` : ''}</td>
+      <td>${r.betaald ? datum(r.betaald) : ''}</td>
+      <td>${datum(r.sinds)}</td>
+      ${k.notities || k.logboek ? `<td>${k.notities && d.ied?.notities[r.id] ? `<div>${E(d.ied.notities[r.id])}</div>` : ''}${k.logboek ? logVan(r.id) : ''}</td>` : ''}
+    </tr>`;
+    return `<section class="deel"><h2>Inschrijvingen</h2>
+      <p class="meta">🔒 Alleen voor het comité · ${lijst.length} inschrijvingen</p>
+      <table class="lijst"><tr><th>Naam</th><th>Speltakken</th><th>Erbij?</th><th>Betaald</th><th>Ingeschreven</th>${k.notities || k.logboek ? `<th>${[k.notities && 'Notitie', k.logboek && 'Logboek'].filter(Boolean).join(' en ')}</th>` : ''}</tr>
+      ${lijst.map(rij).join('')}</table></section>`;
+  }
+
+  // Placed herinneringen with their placed photos (herinneringen() also gives your own that wait).
+  function zichtbareHerinneringen() {
+    return (d.her || []).filter(h => h.status === 'geplaatst')
+      .map(h => ({ ...h, fotos: h.fotos.filter(f => f.status === 'geplaatst') }))
+      .filter(h => h.tekst.trim() || h.fotos.length);
+  }
+  // Names on a photo that is also a Speurtocht dossier.
+  function opDeFoto(f, k) {
+    const dos = d.speur?.dossiers.find(x => x.foto === f.id);
+    if (!dos) return '';
+    const namen = dos.cirkels.map(c => naamWie(c.wie)).filter(Boolean);
+    const onbekend = dos.cirkels.filter(c => !c.wie).length;
+    if (!namen.length && !(k.speur_onbekend && onbekend)) return '';
+    return `<span class="op">Op deze foto: ${E(namen.join(', ') || '…')}${k.speur_onbekend && onbekend ? ` · nog ${onbekend} onbekend` : ''}</span>`;
+  }
+  function reactieHtml(r, h, antw = false) {
+    return `<div class="reactie${antw ? ' antw' : ''}"><b>${E(wieR(r, h))}</b><span class="meta">${datum(r.aangemaakt)}</span><br>${E(r.tekst)}</div>`;
+  }
+
+  function herinneringenDeel(k) {
+    const hart = new Map((d.hartjes || []).filter(x => x.soort === 'verhaal').map(x => [x.ref, x.aantal]));
+    const fotoVan = new Map();   // old reactions on a photo belong to its herinnering
+    for (const h of d.her || []) for (const f of h.fotos) fotoVan.set(f.id, h.id);
+    const lijst = zichtbareHerinneringen()
+      .filter(h => itemPast(k, h.speltak, h.jaar))
+      .filter(h => (k.verhalen && h.tekst.trim()) || (k.fotos && h.fotos.length))
+      .sort((a, b) => (a.jaar || 9999) - (b.jaar || 9999) || a.aangemaakt.localeCompare(b.aangemaakt));
+    const kaart = h => {
+      const titel = h.titel || (h.fotos.length === 1 ? h.fotos[0].titel : '');
+      const meta = [h.speltak, h.jaar, `gedeeld door ${door(h)}`].filter(Boolean).join(' · ')
+        + (k.hartjes && hart.get(h.id) ? ` · <span class="hart">♥</span> ${hart.get(h.id)}` : '');
+      const kop = k.fotos_meta || k.verhalen ? `<div class="kop">${titel ? `<h3>${E(titel)}</h3>` : ''}${k.fotos_meta ? `<div class="meta">${meta}</div>` : ''}</div>` : '';
+      const fotos = k.fotos && h.fotos.length ? `<div class="fotos">${h.fotos.map((f, i) => {
+        const onder = [k.fotos_meta && f.titel && !(h.fotos.length === 1 && !h.titel) ? E(f.titel) : '', k.fotos_namen ? opDeFoto(f, k) : ''].filter(Boolean).join('<br>');
+        const breed = i === 0 || h.fotos.length === 1 || (f.breedte && f.hoogte && f.breedte > f.hoogte * 1.6);
+        return `<figure${breed ? ' class="breed"' : ''}>${img(fotoPad(f, k), f.titel)}${onder ? `<figcaption>${onder}</figcaption>` : ''}</figure>`;
+      }).join('')}</div>` : '';
+      const tekst = k.verhalen && h.tekst.trim() ? `<div class="tekst">${E(h.tekst.trim())}</div>` : '';
+      const re = k.reacties ? (d.reacties || []).filter(r => (r.soort === 'verhaal' && r.ref === h.id) || (r.soort === 'foto' && fotoVan.get(r.ref) === h.id)) : [];
+      return `<article class="herinnering">${kop}${fotos}${tekst}${re.length ? `<div class="reacties">${re.map(r => reactieHtml(r, h)).join('')}</div>` : ''}</article>`;
+    };
+    return `<section class="deel"><h2>Herinneringen</h2>${lijst.map(kaart).join('') || '<p class="leeg">Geen herinneringen.</p>'}</section>`;
+  }
+
+  function speurDeel(k) {
+    const lijst = (d.speur?.dossiers || []).filter(x => itemPast(k, x.speltak, x.jaar));
+    const dossier = x => {
+      const zien = x.cirkels.filter(c => c.wie || k.speur_onbekend);
+      const pad = (x.beeld || x.pad) + (k.groot ? '.jpg' : '-klein.jpg');
+      const badges = zien.map(c => {
+        const top = Math.max(0.03, c.y - c.r * x.breedte / x.hoogte);
+        return `<span class="nr" style="left:${(c.x * 100).toFixed(2)}%;top:${(top * 100).toFixed(2)}%">${c.nr}</span>`;
+      }).join('');
+      const namen = zien.map(c => `<div><span class="n">${c.nr}</span> ${E(naamWie(c.wie) || '—')}</div>`).join('');
+      return `<article class="dossier"><h3>${E(x.titel || 'Groepsfoto')}</h3>
+        <div class="meta">${[x.speltak, x.jaar].filter(Boolean).map(E).join(' · ')}</div>
+        <div class="groep">${img(pad, x.titel)}${badges}</div>
+        ${namen ? `<div class="namen">${namen}</div>` : '<p class="leeg">Nog geen namen.</p>'}</article>`;
+    };
+    return `<section class="deel"><h2>Speurtocht</h2>${lijst.map(dossier).join('') || '<p class="leeg">Geen groepsfoto\'s.</p>'}</section>`;
+  }
+
+  function kletsenDeel() {
+    const r = d.reacties || [];
+    const los = r.filter(x => x.soort === 'los');
+    const draad = m => `<div class="draad">${reactieHtml(m)}${r.filter(x => x.soort === 'antwoord' && x.ref === m.id).map(a => reactieHtml(a, null, true)).join('')}</div>`;
+    return `<section class="deel"><h2>Kletsen</h2>${los.map(draad).join('') || '<p class="leeg">Geen berichten.</p>'}</section>`;
+  }
+
+  function lijstDeel(k) {
+    const STATUS = Persoonkaart.STATUS;
+    const lijst = (d.beheer?.personen || []).slice().sort((a, b) => (a.voornaam || '').localeCompare(b.voornaam || '', 'nl'));
+    const fotos = new Map();
+    for (const x of d.beheer?.dossiers || []) for (const c of x.cirkels) if (c.wie) fotos.set(c.wie, [...(fotos.get(c.wie) || []), x.titel || 'groepsfoto']);
+    const rij = p => `<tr>
+      <td><b>${E(Reunie.naam(p))}</b>${p.geboortejaar ? `<br><small>${p.geboortejaar}</small>` : ''}</td>
+      <td>${E(STATUS[p.status] || p.status)}${p.link_naam ? `<br><small>🔗 ${E(p.link_naam)} stuurt de link door</small>` : ''}</td>
+      <td>${fotos.has(p.id) ? E([...new Set(fotos.get(p.id))].join(', ')) : ''}</td>
+      ${k.lijst_adres ? `<td>${(p.adressen || []).map(a => `${E(a.adres)}${a.terug_op ? ' <small>(kwam terug)</small>' : ''}`).join('<br>')}${p.telefoon ? `<br>${E(p.telefoon)}` : ''}</td>` : ''}
+      ${k.notities || k.logboek ? `<td>${k.notities && p.notitie ? `<div>${E(p.notitie)}</div>` : ''}${k.logboek ? logVan(p.id) : ''}</td>` : ''}
+    </tr>`;
+    return `<section class="deel"><h2>Iedereen op de lijst</h2>
+      <p class="meta">🔒 Alleen voor het comité · ${lijst.length} mensen die (nog) niet ingeschreven zijn</p>
+      <table class="lijst"><tr><th>Naam</th><th>Status</th><th>Op een foto</th>${k.lijst_adres ? '<th>Contact</th>' : ''}${k.notities || k.logboek ? `<th>${[k.notities && 'Notitie', k.logboek && 'Logboek'].filter(Boolean).join(' en ')}</th>` : ''}</tr>
+      ${lijst.map(rij).join('')}</table></section>`;
+  }
+
+  function overlegDeel() {
+    const lijst = (d.overleg || []).slice().sort((a, b) => a.aangemaakt.localeCompare(b.aangemaakt));
+    const gesprek = g => `<div class="gesprek"><h3>${E(g.titel)}</h3>
+      <div class="meta">${E(g.status)}${g.ref_naam ? ` · over ${E(g.ref_naam)}` : ''} · gestart door ${E(g.auteur_naam || '?')}, ${datum(g.aangemaakt)}</div>
+      ${g.berichten.map(b => `<div class="reactie${b.systeem ? ' systeem' : ''}"><b>${E(b.auteur_naam || '')}</b><span class="meta">${datum(b.aangemaakt)}</span><br>${E(b.tekst)}</div>`).join('')}</div>`;
+    return `<section class="deel"><h2>Overleg</h2><p class="meta">🔒 Alleen voor het comité</p>${lijst.map(gesprek).join('') || '<p class="leeg">Geen gesprekken.</p>'}</section>`;
+  }
+
+  // ---- drawing ----
+  async function teken() {
+    const nr = ++tekenNr;
+    const k = keuzes();
+    localStorage.setItem(OPSLAG, JSON.stringify(k));
+    subs();
+    nodig = new Set();
+    const delen = [
+      k.voorblad && voorblad(),
+      k.cijfers && cijfers(),
+      k.deeln && deelnemersDeel(k),
+      k.inschr && inschrijvingenDeel(k),
+      (k.verhalen || k.fotos) && herinneringenDeel(k),
+      k.speur && speurDeel(k),
+      k.kletsen && kletsenDeel(),
+      k.lijst && lijstDeel(k),
+      k.overleg && overlegDeel(),
+    ].filter(Boolean);
+    $('boek').innerHTML = delen.join('');
+    const mist = [...nodig].filter(p => !urls[p]);
+    const n = nodig.size;
+    $('status').textContent = n ? `${n} foto's` : '';
+    if (!mist.length) return klaar();
+    $('print').disabled = true;
+    $('status').textContent = `Foto's ophalen (${mist.length})…`;
+    try { urls = { ...urls, ...await Data.fotoUrls(mist) }; }
+    catch (e) { $('status').textContent = 'Foto\'s ophalen lukte niet: ' + e.message; $('print').disabled = false; return; }
+    if (nr !== tekenNr) return;
+    // Paths without a file (e.g. no thumbnail) stay empty rather than asking again.
+    for (const p of mist) urls[p] ||= '';
+    teken();
+  }
+  // Ready to print once every image has loaded.
+  async function klaar() {
+    const nr = tekenNr;
+    const imgs = [...$('boek').querySelectorAll('img')].filter(i => !i.complete);
+    $('print').disabled = imgs.length > 0;
+    if (imgs.length) $('status').textContent = `Foto's laden (${imgs.length})…`;
+    await Promise.all(imgs.map(i => new Promise(r => { i.onload = i.onerror = r; })));
+    if (nr !== tekenNr) return;
+    $('print').disabled = false;
+    const n = $('boek').querySelectorAll('img').length;
+    $('status').textContent = n ? `Klaar · ${n} foto's` : 'Klaar';
+  }
+
+  form.addEventListener('change', teken);
+  form.addEventListener('input', e => { if (e.target.type === 'number') { clearTimeout(form.t); form.t = setTimeout(teken, 400); } });
+  document.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => {
+    const aan = PRESETS[b.dataset.preset];
+    zetKeuzes({ ...Object.fromEntries(aan.map(n => [n, true])), speltak: form.elements.speltak.value, van: form.elements.van.value, tot: form.elements.tot.value });
+    teken();
+  }));
+  $('print').addEventListener('click', () => window.print());
+
+  (async () => {
+    await Reunie.laadSpeltakken();
+    const rol = await Data.rol().catch(() => null);
+    $('laden').hidden = true;
+    if (!rol) { $('geen').hidden = false; return; }
+    $('speltak').insertAdjacentHTML('beforeend', Reunie.takken().map(t => `<option>${E(t.naam)}</option>`).join(''));
+    const stil = p => p.catch(() => null);
+    const [deelnemers, inschr, her, reacties, hartjes, speur, beheer, ied, overleg] = await Promise.all([
+      stil(Data.deelnemers()), stil(Data.inschrijvingen()), stil(Data.herinneringen()), stil(Data.reacties()), stil(Data.hartjes()),
+      stil(Data.speurtocht()), stil(Data.speurBeheer()), stil(Data.iedereen()), stil(Data.overleg()),
+    ]);
+    d = { deelnemers, inschr, her, reacties, hartjes, speur, beheer, ied, overleg };
+    let k = null;
+    try { k = JSON.parse(localStorage.getItem(OPSLAG)); } catch {}
+    zetKeuzes(k || Object.fromEntries(PRESETS.boek.map(n => [n, true])));
+    $('wrap').hidden = false;
+    teken();
+  })();
+})();
+</script>
+</body>
+</html>

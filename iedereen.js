@@ -264,6 +264,8 @@ const Iedereen = (() => {
     if (!b) return;
     tegel = tegel === b.dataset.tegel ? 'alle' : b.dataset.tegel;
     langer = false;
+    // A tile starts a fresh selection: clear the name filter (searching within a tile still works).
+    zoek = ''; $('ied-zoek').value = '';
     $('ied-vraag').hidden = true;
     toon();
   });

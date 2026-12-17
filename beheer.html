@@ -395,6 +395,7 @@
     const b = e.target.closest('[data-tegel]');
     if (!b) return;
     tegel = tegel === b.dataset.tegel ? 'alle' : b.dataset.tegel;
+    $('zoek').value = ''; // a tile starts a fresh selection; searching within a tile still works
     tegels(); toon();
   });
   // Mailing and lists go through Iedereen (so they end up in the log), with the same selection.

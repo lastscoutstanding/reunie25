@@ -267,6 +267,9 @@ footer a { color: inherit; }
 .pill.hoofd { background: var(--brand); color: #fff; }
 .toevoegen { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin-top: 12px; }
 .toevoegen label { flex: 1 1 220px; }
+/* Beheer > Comité: daily update by mail */
+label.dagmail { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; margin: 0 0 14px; cursor: pointer; font-weight: 400; }
+label.dagmail input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; }
 .rechten th:not(:first-child), .rechten td:not(:first-child) { text-align: center; }
 .rechten .ja { color: #1e8a3a; font-weight: 700; }
 .rechten .nee { color: var(--muted); }

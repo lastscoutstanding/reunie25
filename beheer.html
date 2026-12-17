@@ -158,6 +158,11 @@
   <div id="tab-comite" hidden>
     <p id="comite-uitleg"></p>
     <p class="muted" id="comite-laden">Laden…</p>
+    <label class="card dagmail" id="dagmail" hidden>
+      <input type="checkbox" id="dagmail-aan">
+      <span><b>📬 Dagelijkse update per mail</b> <small class="muted" id="dagmail-status"></small><br>
+        <small class="muted">Elke ochtend rond 6:00 naar jouw adres, alleen als er iets nieuws is: inschrijvingen (met namen), Overleg, wat er te beoordelen of te beslissen is. Wat nog openstaat, staat er dan ook in.</small></span>
+    </label>
     <div class="scroll">
       <table class="lijst">
         <thead><tr><th>E-mail</th><th>Rol</th><th>Toegevoegd</th><th class="alleen-hoofd"></th></tr></thead>
@@ -526,13 +531,16 @@
     $('comite-hoofd').textContent = `${hoofden.length > 1 ? 'Hoofdbeheerders' : 'Hoofdbeheerder'}: ${namen}. `
       + 'Nieuwe hoofdbeheerders worden aangewezen in Supabase, waar ook alles direct in de database te zien en te wijzigen is.';
     document.querySelectorAll('#tab-comite .alleen-hoofd').forEach(el => { el.hidden = !hoofd(); });
+    const mij = comite.find(c => c.email.toLowerCase() === ik);
+    $('dagmail').hidden = !mij;
+    $('dagmail-aan').checked = !!mij?.dagmail;
     $('comite-rijen').innerHTML = comite.map(c => {
       const jij = c.email.toLowerCase() === ik;
       const actie = jij ? '<small class="muted">jij</small>'
         : c.rol === 'beheerder' ? `<button class="linkbtn" type="button" data-weg="${E(c.email)}">Weghalen</button>`
         : '<small class="muted">alleen via Supabase</small>';
       return `<tr>
-        <td>${E(c.email)}<br><small class="muted">${c.naam ? E(c.naam) : 'nog niet ingeschreven'}</small></td>
+        <td>${E(c.email)}${c.dagmail ? ' <span title="Krijgt de dagelijkse update per mail">📬</span>' : ''}<br><small class="muted">${c.naam ? E(c.naam) : 'nog niet ingeschreven'}</small></td>
         <td><span class="pill${c.rol === 'hoofdbeheerder' ? ' hoofd' : ''}">${E(c.rol)}</span></td>
         <td>${datum(c.toegevoegd_op)}<br><small class="muted">${c.toegevoegd_door ? 'door ' + E(c.toegevoegd_door) : 'via Supabase'}</small></td>
         ${hoofd() ? `<td>${actie}</td>` : ''}
@@ -634,6 +642,18 @@
     try { await Data.comiteToevoegen(adres); $('comite-email').value = ''; await laadComite(); }
     catch (err) { $('comite-fout').textContent = err.message; $('comite-fout').hidden = false; }
     knop.disabled = false;
+  });
+  $('dagmail-aan').addEventListener('change', async e => {
+    const aan = e.target.checked;
+    e.target.disabled = true;
+    $('dagmail-status').textContent = '';
+    try {
+      await Data.zetDagmail(aan);
+      comite.forEach(c => { if (c.email.toLowerCase() === (Data.email() || '').toLowerCase()) c.dagmail = aan; });
+      toonComite();
+      $('dagmail-status').textContent = aan ? '· staat aan' : '· staat uit';
+    } catch (err) { e.target.checked = !aan; alert('Opslaan lukte niet: ' + err.message); }
+    e.target.disabled = false;
   });
   $('comite-rijen').addEventListener('click', async e => {
     const adres = e.target.closest('button[data-weg]')?.dataset.weg;

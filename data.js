@@ -92,6 +92,7 @@ const Data = (() => {
   const DEMO_BETAALD = 'reunie25.demo.betaald';
   const DEMO_ERBIJ = 'reunie25.demo.erbij';            // { id: { erbij, sinds } } set by the comité
   const DEMO_COMITE = 'reunie25.demo.comite';
+  const DEMO_DAGMAIL = 'reunie25.demo.dagmail';        // [e-mail] of comité members with the daily update on
   const DEMO_WEG = 'reunie25.demo.weg';                // removed sample participants
   const DEMO_GEBLOKKEERD = 'reunie25.demo.geblokkeerd';
   const DEMO_GEPARKEERD = 'reunie25.demo.geparkeerd';  // { id: { reden, door, op } }
@@ -1065,8 +1066,16 @@ const Data = (() => {
       const ik = lees(DEMO_SESSIE, null);
       if (!ik) throw fout('sessie', MELD.sessie);
       const lijst = comiteLijst().filter(c => c.email !== ik);
+      const aan = lees(DEMO_DAGMAIL, ['ruud@voorbeeld.nl']);
       return [{ email: ik, rol: 'hoofdbeheerder', toegevoegd_door: null, toegevoegd_op: '2026-11-19' }, ...lijst]
-        .map(c => ({ ...c, naam: demoNaam(c.email) }));
+        .map(c => ({ ...c, naam: demoNaam(c.email), dagmail: aan.includes(c.email) }));
+    },
+    // Daily update by mail for yourself (Beheer > Comité); in DEMO nothing is sent.
+    async zetDagmail(aan) {
+      const ik = lees(DEMO_SESSIE, null);
+      if (!ik) throw fout('sessie', MELD.sessie);
+      const lijst = lees(DEMO_DAGMAIL, ['ruud@voorbeeld.nl']).filter(e => e !== ik);
+      schrijf(DEMO_DAGMAIL, aan ? [...lijst, ik] : lijst);
     },
     async comiteToevoegen(email) {
       const a = norm(email);
@@ -1691,6 +1700,11 @@ const Data = (() => {
     async comite() {
       const t = await moetToken();
       return await verzoek('/rest/v1/rpc/comite', { method: 'POST', token: t, body: {} });
+    },
+    async zetDagmail(aan) {
+      const t = await moetToken();
+      await verzoek('/rest/v1/rpc/zet_dagmail', { method: 'POST', token: t, body: { aan: !!aan } })
+        .catch(e => { throw e.code === '42501' ? fout('recht', MELD.recht) : e; });
     },
     async comiteToevoegen(email) {
       const t = await moetToken();

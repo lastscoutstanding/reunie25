@@ -1,0 +1,29 @@
+# Daily update by mail for comité members who switched it on (Beheer > Comité).
+# Runs at 4:00 and 5:00 UTC; the script only sends in the run that is 6:00 in the Netherlands
+# (5:00 UTC in winter, 4:00 UTC in summer). GitHub sometimes starts a run later than planned.
+# Secrets (Settings > Secrets and variables > Actions): DAGMAIL_SLEUTEL and RESEND_API_KEY;
+# see _docs/beheer.md. The log of this public repository is public: the script never prints
+# names or addresses.
+# Remove this file once the reunion data has been wiped (after 23 August 2027).
+name: Dagelijkse update comité
+
+on:
+  schedule:
+    - cron: '0 4 * * *'
+    - cron: '0 5 * * *'
+  workflow_dispatch:          # "Run workflow" button on the Actions tab: sends right away
+
+permissions:
+  contents: read
+
+jobs:
+  mail:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Send the daily update
+        env:
+          DAGMAIL_SLEUTEL: ${{ secrets.DAGMAIL_SLEUTEL }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: python3 -I _tools/dagmail.py

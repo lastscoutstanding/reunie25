@@ -64,6 +64,10 @@ alter table public.beheerders add column if not exists rol text not null default
   check (rol in ('beheerder', 'hoofdbeheerder'));
 alter table public.beheerders add column if not exists toegevoegd_door text;  -- null = via the SQL editor
 alter table public.beheerders add column if not exists toegevoegd_op date not null default current_date;
+-- Daily update by mail (December 2026, see "dagmail" at the end): switched on per member;
+-- dagmail_laatst = up to when the last mail (or a run with nothing new) went.
+alter table public.beheerders add column if not exists dagmail boolean not null default false;
+alter table public.beheerders add column if not exists dagmail_laatst timestamptz;
 
 -- Addresses the comité removed and blocked: they cannot register again. No policies.
 create table if not exists public.geblokkeerd (
@@ -364,9 +368,12 @@ begin
 end;
 $$;
 
--- Comité: list of comité members, with the name if they registered for the reunion.
-create or replace function public.comite()
-returns table (email text, rol text, toegevoegd_door text, toegevoegd_op date, naam text)
+-- Comité: list of comité members, with the name if they registered for the reunion, and whether
+-- they get the daily update by mail. (The column dagmail was added in December 2026, so the old
+-- function is dropped first; its grants follow below.)
+drop function if exists public.comite();
+create function public.comite()
+returns table (email text, rol text, toegevoegd_door text, toegevoegd_op date, naam text, dagmail boolean)
 language plpgsql stable security definer set search_path = public
 as $$
 #variable_conflict use_column
@@ -375,7 +382,8 @@ begin
   return query
     select b.email, b.rol, b.toegevoegd_door, b.toegevoegd_op,
            (select nullif(trim(d.voornaam || ' ' || d.achternaam), '') from deelnemers d
-             where lower(d.email) = lower(b.email) limit 1)
+             where lower(d.email) = lower(b.email) limit 1),
+           b.dagmail
     from beheerders b
     order by b.rol desc, b.toegevoegd_op, b.email;
 end;
@@ -3258,3 +3266,169 @@ revoke all on function public.rollen_gebeurtenis() from public, anon, authentica
 -- insert into public.beheerders (email, rol) values ('naam@example.com', 'hoofdbeheerder')
 --   on conflict (email) do update set rol = 'hoofdbeheerder';
 -- Removing one: delete from public.beheerders where email = 'naam@example.com';
+
+-- ---------------------------------------------------------------- dagmail (December 2026)
+
+-- Daily update by mail for comité members who switch it on at Beheer > Comité (beheerders.dagmail).
+-- A GitHub Action (.github/workflows/dagmail.yml, script _tools/dagmail.py) asks dagmail() at
+-- 6:00 Dutch time and mails through Resend only those with something new since their last mail;
+-- what is still open comes along. It is called with the public key plus a secret key (GitHub
+-- secret DAGMAIL_SLEUTEL); only its SHA-256 hash is stored here. Set or change it in the SQL editor:
+--   delete from public.dagmail_sleutel;
+--   insert into public.dagmail_sleutel (hash) values (encode(sha256(convert_to('<sleutel>', 'UTF8')), 'hex'));
+create table if not exists public.dagmail_sleutel (
+  hash text primary key
+);
+alter table public.dagmail_sleutel enable row level security;
+revoke all on table public.dagmail_sleutel from anon, authenticated;
+
+create or replace function public.dagmail_sleutel_ok(sleutel text)
+returns boolean
+language sql stable security definer set search_path = public
+as $$ select coalesce(char_length(sleutel) >= 32, false)
+         and exists (select 1 from dagmail_sleutel where hash = encode(sha256(convert_to(sleutel, 'UTF8')), 'hex')); $$;
+
+-- A comité member switches their own daily update on or off. Switching on starts from a day ago.
+create or replace function public.zet_dagmail(aan boolean)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if not is_beheerder() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  update beheerders b set dagmail = coalesce(aan, false),
+         dagmail_laatst = case when aan and not b.dagmail then now() - interval '1 day' else b.dagmail_laatst end
+   where lower(b.email) = lower(auth.jwt() ->> 'email');
+end;
+$$;
+
+-- Full name as the comité sees it: Sanne “Snoes” Jansen.
+create or replace function public.dagmail_naam(d deelnemers)
+returns text
+language sql stable set search_path = public
+as $$ select trim(d.voornaam || case when d.bijnaam <> '' then ' “' || d.bijnaam || '”' else '' end || ' ' || d.achternaam); $$;
+
+-- For the Action: everyone with the daily update switched on, with what is new since their last
+-- mail (at most 7 days back) and what is still open. Returns {nu, aan: [...]}; the script decides
+-- whether there is anything new and then calls dagmail_verstuurd(…, nu).
+create or replace function public.dagmail(sleutel text)
+returns jsonb
+language plpgsql stable security definer set search_path = public
+as $$
+declare
+  nu  timestamptz := now();
+  b   beheerders;
+  ik  uuid;
+  s   timestamptz;
+  spel boolean;
+  uit jsonb := '[]'::jsonb;
+  open_beoordelen jsonb;
+  open_beslis jsonb;
+  open_betalen jsonb;
+  open_speur jsonb;
+begin
+  if not dagmail_sleutel_ok(sleutel) then raise exception 'sleutel' using errcode = '42501'; end if;
+
+  -- Open for everyone: the same for each member.
+  open_beoordelen := jsonb_build_object(
+    'herinneringen', (select count(*)::int from verhalen where status in ('nieuw', 'gemeld')),
+    'fotos', (select count(*)::int from fotos f join verhalen v on v.id = f.verhaal
+              where f.status = 'gemeld' or (f.status = 'nieuw' and v.status = 'geplaatst')),
+    'profielfotos', (select count(*)::int from profielfotos where status = 'gemeld'),
+    'berichten', (select count(*)::int from reacties where status = 'gemeld'));
+  -- A registration whose address belongs to someone on the list (Iedereen > Om te beslissen;
+  -- names that only look alike are left to the page).
+  open_beslis := coalesce((select jsonb_agg(distinct dagmail_naam(d)) from deelnemers d
+    join gezocht_adressen a on adres_norm(a.adres) = adres_norm(d.email)
+    where not exists (select 1 from speur_nee n where n.a = least(a.gezocht, d.id) and n.b = greatest(a.gezocht, d.id))), '[]'::jsonb);
+  open_betalen := coalesce((select jsonb_agg(dagmail_naam(d) order by d.voornaam, d.achternaam) from deelnemers d
+    where d.erbij = 'ja' and d.betaald_op is null and d.erbij_sinds <= current_date - 7
+      and not exists (select 1 from geparkeerd g where g.deelnemer = d.id)), '[]'::jsonb);
+  open_speur := jsonb_build_object(
+    'meldingen', (select count(*)::int from cirkels where gemeld),
+    'voorstellen', (select count(*)::int from voorstellen),
+    'fotos', (select count(*)::int from fotos where speur = 'voorgesteld' and status = 'geplaatst'));
+
+  for b in select * from beheerders where dagmail order by email loop
+    ik := (select id from auth.users u where lower(u.email) = lower(b.email) limit 1);
+    s := greatest(coalesce(b.dagmail_laatst, nu - interval '1 day'), nu - interval '7 days');
+    spel := b.rol = 'hoofdbeheerder' or exists (select 1 from spelbeheerders p where p.email = lower(b.email));
+    uit := uit || jsonb_build_object(
+      'email', b.email,
+      'voornaam', (select nullif(trim(d.voornaam), '') from deelnemers d where lower(d.email) = lower(b.email) limit 1),
+      'sinds', s,
+      'inschrijvingen', coalesce((select jsonb_agg(jsonb_build_object(
+          'naam', dagmail_naam(d),
+          'takken', (select string_agg(distinct case when t ->> 'rol' = 'leiding' then 'leiding ' else '' end || (t ->> 'speltak'), ', ')
+                     from jsonb_array_elements(d.takken) t),
+          'erbij', d.erbij,
+          'op_lijst', exists (select 1 from gezocht_adressen a where adres_norm(a.adres) = adres_norm(d.email)
+                       and not exists (select 1 from speur_nee n where n.a = least(a.gezocht, d.id) and n.b = greatest(a.gezocht, d.id))),
+          'geparkeerd', exists (select 1 from geparkeerd g where g.deelnemer = d.id)
+        ) order by d.aangemaakt) from deelnemers d where d.aangemaakt > s), '[]'::jsonb),
+      -- Changed by the participant themselves (door null); the latest change per person.
+      'erbij', coalesce((select jsonb_agg(jsonb_build_object('naam', x.naam, 'erbij', x.waarde, 'betaald', x.betaald) order by x.naam)
+          from (select distinct on (e.deelnemer) dagmail_naam(d) as naam, e.waarde, d.betaald_op is not null as betaald
+                from gebeurtenissen e join deelnemers d on d.id = e.deelnemer
+                where e.wat = 'erbij' and e.door is null and e.op > s and d.aangemaakt <= s
+                order by e.deelnemer, e.op desc) x), '[]'::jsonb),
+      'uitgeschreven', coalesce((select jsonb_agg(trim(g.voornaam || ' ' || g.achternaam) order by e.op)
+          from gebeurtenissen e join gezochten g on g.id = e.gezocht where e.wat = 'uitgeschreven' and e.op > s), '[]'::jsonb),
+      -- Conversations with a new message from someone else (or started by someone else).
+      'overleg', coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'titel', g.titel, 'status', g.status,
+            'nieuw', g.aangemaakt > s and g.auteur is distinct from ik,
+            'berichten', (select count(*)::int from berichten m where m.gesprek = g.id and not m.systeem
+                          and m.auteur is distinct from ik and m.aangemaakt > s),
+            'namen', (select coalesce(jsonb_agg(distinct m.auteur_naam), '[]'::jsonb) from berichten m where m.gesprek = g.id
+                      and not m.systeem and m.auteur is distinct from ik and m.aangemaakt > s and m.auteur_naam is not null))
+          order by g.titel)
+          from gesprekken g
+          where (g.aangemaakt > s and g.auteur is distinct from ik)
+             or exists (select 1 from berichten m where m.gesprek = g.id and not m.systeem
+                        and m.auteur is distinct from ik and m.aangemaakt > s)), '[]'::jsonb),
+      'beoordelen_nieuw', jsonb_build_object(
+          'herinneringen', (select count(*)::int from verhalen where status in ('nieuw', 'gemeld') and bijgewerkt > s),
+          'fotos', (select count(*)::int from fotos f join verhalen v on v.id = f.verhaal
+                    where (f.status = 'gemeld' or (f.status = 'nieuw' and v.status = 'geplaatst')) and f.bijgewerkt > s),
+          'profielfotos', (select count(*)::int from profielfotos where status = 'gemeld' and bijgewerkt > s),
+          'berichten', (select count(*)::int from reacties where status = 'gemeld' and bijgewerkt > s)),
+      'beoordelen', open_beoordelen,
+      'beslis', open_beslis,
+      'betalen', open_betalen,
+      'speur_nieuw', case when spel then jsonb_build_object(
+          'meldingen', (select count(*)::int from cirkels where gemeld and gemeld_op > s),
+          'voorstellen', (select count(*)::int from voorstellen where aangemaakt > s),
+          'fotos', (select count(*)::int from fotos where speur = 'voorgesteld' and status = 'geplaatst' and bijgewerkt > s)) end,
+      'speur', case when spel then open_speur end,
+      -- Only information: does not make a mail by itself.
+      'kampvuur', jsonb_build_object(
+          'herinneringen', (select count(*)::int from verhalen where status = 'geplaatst' and aangemaakt > s),
+          'berichten', (select count(*)::int from reacties where status = 'zichtbaar' and aangemaakt > s))
+    );
+  end loop;
+  return jsonb_build_object('nu', nu, 'aan', uit);
+end;
+$$;
+
+-- For the Action: these members got their mail (or had nothing new) up to tot.
+create or replace function public.dagmail_verstuurd(sleutel text, adressen text[], tot timestamptz)
+returns int
+language plpgsql security definer set search_path = public
+as $$
+declare n int;
+begin
+  if not dagmail_sleutel_ok(sleutel) then raise exception 'sleutel' using errcode = '42501'; end if;
+  update beheerders set dagmail_laatst = least(tot, now())
+   where dagmail and lower(email) = any (select lower(unnest(adressen)));
+  get diagnostics n = row_count;
+  return n;
+end;
+$$;
+
+revoke all on function public.dagmail_sleutel_ok(text) from public, anon, authenticated;
+revoke all on function public.dagmail_naam(deelnemers) from public, anon, authenticated;
+revoke all on function public.zet_dagmail(boolean) from public, anon, authenticated;
+revoke all on function public.dagmail(text) from public, anon, authenticated;
+revoke all on function public.dagmail_verstuurd(text, text[], timestamptz) from public, anon, authenticated;
+grant execute on function public.zet_dagmail(boolean) to authenticated;
+grant execute on function public.dagmail(text) to anon;
+grant execute on function public.dagmail_verstuurd(text, text[], timestamptz) to anon;

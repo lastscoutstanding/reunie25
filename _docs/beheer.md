@@ -19,6 +19,9 @@ bezoeker ──▶ reunie.scoutingbrandevoort.nl (GitHub Pages, repo reunie25, s
                 │  SMTP
                 ▼
             Resend ── verstuurt de mail met de inlogcode vanaf noreply@lastscoutstanding.com
+
+GitHub Action "Dagelijkse update comité" (elke ochtend 6:00)
+    ──▶ Supabase dagmail() met geheime sleutel ──▶ Resend-API ──▶ comitéleden met het vinkje aan
 ```
 
 Het adres `reunie.scoutingbrandevoort.nl` staat in de DNS van de scouting (Threvon). De afzender van de inlogmails gebruikt het domein `lastscoutstanding.com` van Bas (DNS bij Webreus); mail naar dat domein zelf (mailboxen) loopt via Webreus, alleen de verzendmails van de site lopen via Resend.
@@ -90,7 +93,27 @@ Niet aankomen: de records voor GitHub Pages en de drie van Resend. De records va
 | API-sleutel | 👤 alleen "Sending access", staat alleen in Supabase (SMTP-wachtwoord). Nergens anders bewaren. |
 | Gratis limiet | 3.000 mails per maand, **100 per dag** (resend.com/pricing, 18 november 2026) |
 
-Bij veel aanmeldingen op één dag (aankondiging): na 100 mails krijgen mensen pas de volgende dag een code. Aankondiging spreiden of Resend tijdelijk upgraden.
+Bij veel aanmeldingen op één dag (aankondiging): na 100 mails krijgen mensen pas de volgende dag een code. Aankondiging spreiden of Resend tijdelijk upgraden. De dagelijkse update van het comité telt ook mee (hooguit één mail per comitélid per dag).
+
+### Dagelijkse update voor het comité (december 2026)
+
+Elke ochtend om 6:00 krijgen comitéleden die het aanzetten (Beheer → Comité, "📬 Dagelijkse update per mail") een mail, alleen als er sinds hun vorige mail iets nieuws is. Wat nog openstaat (te beoordelen, om te beslissen, nog niet betaald) gaat dan mee, maar is zelf geen reden voor een mail. Kletsen en nieuwe herinneringen bij het Kampvuur staan erin als er toch een mail gaat. Werkt via `.github/workflows/dagmail.yml` en `_tools/dagmail.py`.
+
+Eenmalig instellen 👤:
+1. **Sleutel maken** in Terminal: `openssl rand -hex 32`. Bewaar hem alleen in stap 2 en 3.
+2. **Supabase** → SQL Editor (nadat het schema opnieuw gedraaid is):
+   `delete from public.dagmail_sleutel; insert into public.dagmail_sleutel (hash) values (encode(sha256(convert_to('<sleutel>', 'UTF8')), 'hex'));`
+   Alleen de hash staat in de database.
+3. **GitHub** → repo → Settings → Secrets and variables → Actions → New repository secret: `DAGMAIL_SLEUTEL` = de sleutel.
+4. **Resend** → API Keys → Create: naam "dagmail", permission "Sending access", domain `lastscoutstanding.com`. In GitHub als secret `RESEND_API_KEY`. Niet dezelfde sleutel als in Supabase (dan kun je ze los intrekken).
+5. **Proberen**: GitHub → Actions → "Dagelijkse update comité" → Run workflow (verstuurt meteen, alleen bij iets nieuws). Wie het vinkje net aanzette, krijgt alles van de afgelopen 24 uur.
+
+Let op:
+- De repo is openbaar, dus de log van de Action ook: het script schrijft alleen onderwerpregels (met aantallen) en foutcodes, nooit namen of adressen.
+- GitHub rekent in UTC: de Action start om 4:00 en 5:00 UTC en verstuurt alleen in de run die 6:00 Nederlandse tijd is. GitHub start soms een kwartier tot een uur later.
+- Lukt een mail niet, dan wordt de Action rood (GitHub mailt Bas) en komt alles de volgende ochtend nog een keer mee (max. 7 dagen terug).
+- Sleutel vervangen: stap 1–3 opnieuw. Uitzetten voor iedereen: de workflow uitzetten bij Actions.
+- Testen zonder netwerk: `python3 -I _tools/dagmail.py --test voorbeeld.json uitmap/` (voorbeeld.json = wat `dagmail()` teruggeeft).
 
 ---
 
@@ -178,11 +201,11 @@ Bij veel aanmeldingen op één dag (aankondiging): na 100 mails krijgen mensen p
 - [x] Rate limit mails in Supabase opgehoogd naar 100 per uur.
 - [ ] Aankondiging eventueel spreiden vanwege max. 100 mails per dag bij Resend.
 - [ ] Overige comité-adressen toevoegen via Beheer → Comité (Bas staat erin).
-- [ ] Bij het wissen na de reünie ook de tabellen `beheerders`, `geblokkeerd`, `geparkeerd`, `verhalen`, `fotos`, `reacties`, `dossiers`, `cirkels`, `gezochten`, `gezocht_contact`, `gezocht_adressen`, `contactmomenten`, `gebeurtenissen`, `deelnemer_notities`, `voorstellen`, `speur_sleutels`, `speur_nee` en `spelbeheerders` leegmaken, en de bucket `fotos` legen, ook de map `speurtocht` (Storage → fotos → alles selecteren → Delete).
+- [ ] Bij het wissen na de reünie ook de tabellen `beheerders`, `geblokkeerd`, `geparkeerd`, `verhalen`, `fotos`, `reacties`, `dossiers`, `cirkels`, `gezochten`, `gezocht_contact`, `gezocht_adressen`, `contactmomenten`, `gebeurtenissen`, `deelnemer_notities`, `voorstellen`, `speur_sleutels`, `speur_nee`, `spelbeheerders` en `dagmail_sleutel` leegmaken, en de bucket `fotos` legen, ook de map `speurtocht` (Storage → fotos → alles selecteren → Delete).
 - [ ] Opslag van de foto's in de gaten houden (gratis: 1 GB).
 - [ ] GitHub-token vernieuwen vóór ongeveer 30 december 2026.
 - [x] Keep-alive tegen het pauzeren van Supabase (GitHub Action, 20 nov 2026).
-- [ ] Na het wissen (augustus 2027) de keep-alive-workflow weghalen.
+- [ ] Na het wissen (augustus 2027) de keep-alive-workflow en de dagmail-workflow weghalen, en de Resend-sleutel "dagmail" intrekken.
 - [ ] Af en toe een CSV-export van `deelnemers` bewaren.
 - [ ] **Uiterlijk 23 augustus 2027 alle gegevens wissen** (belofte in de privacyverklaring): in Supabase de tabel `deelnemers` leegmaken en onder Authentication → Users alle gebruikers verwijderen. Daarna de site aanpassen (inschrijven dicht).
 
@@ -218,3 +241,4 @@ Bij veel aanmeldingen op één dag (aankondiging): na 100 mails krijgen mensen p
 | 6 dec 2026 | Automatisch logboek en uitschrijven: tabel `gebeurtenissen` met triggers `deelnemers_gebeurtenis`, `geparkeerd_gebeurtenis`, `cirkels_gebeurtenis` en hulpfunctie `gebeurtenis_door()`, eenmalig gevuld met wat al bekend was; `gezochten.bron` krijgt `uitgeschreven`; `verwijder_mij()` (bewaart voor- en achternaam als persoon met status nee), `iedereen()` (geeft ook `gebeurtenissen`), `speurtocht()` (uitgeschrevenen niet voor deelnemers), `speur_koppel_intern()` en `speur_samenvoegen()` aangepast. Gedraaid door Bas, 6 dec 2026 |
 | 6 dec 2026 | Eén persoonskaart: kolommen `gezochten.link_wie` en `contactmomenten.via`, soort `link` in `contactmomenten`; nieuwe functie `speur_link_comite()`; `speur_link()` (zet een logregel, "Lukt toch niet" haalt die weer weg), `iedereen_status()` (een link door iemand anders is geen contact, een link door het comité wel), `iedereen()`, `speur_beheer()`, `speur_samenvoegen()` en `speur_koppel_intern()` aangepast. Gedraaid door Bas, 6 dec 2026 |
 | 5 dec 2026 | Iedereen: kolommen `gezochten.geboortejaar`/`bron`, tabellen `gezocht_adressen` en `contactmomenten` (e-mail uit `gezocht_contact` overgezet), nieuwe functies en trigger (zie de tabel hierboven); `speurtocht()`, `speur_beheer()`, `speur_bewerk_persoon()` (nieuwe parameter `geboortejaar`), `speur_contact()`, `speur_samenvoegen()` en `speur_koppel()` aangepast. Daarna eenmalig de import van het mailbestand (SQL buiten de repo). Privacyverklaring aangevuld. Gedraaid door Bas, 6 dec 2026 |
+| 17 dec 2026 | Dagelijkse update voor het comité: kolommen `beheerders.dagmail`/`dagmail_laatst`, tabel `dagmail_sleutel`, functies `zet_dagmail`, `dagmail`, `dagmail_verstuurd`, aangepaste `comite()`; workflow `dagmail.yml`, secrets `DAGMAIL_SLEUTEL` en `RESEND_API_KEY` 👤 |

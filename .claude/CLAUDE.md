@@ -3,7 +3,7 @@
 Site voor de reünie van 25 jaar Scouting Brandevoort (Helmond), beheerd door Bas. De site staat in de root van deze repo.
 Repo: github.com/lastscoutstanding/reunie25, gehost op GitHub Pages op https://reunie.scoutingbrandevoort.nl (via `CNAME`).
 Afgesplitst uit `lastscoutstanding.com/reunie25/` met de geschiedenis erbij (22 november 2026).
-Stand: 10 december 2026 (één persoonskaart live; "Gespot op groepsfoto's" live; Iedereen: tegels, automatisch logboek en uitschrijven met naam gebouwd; na de verhuizing; Kampvuur met Kletsen gebouwd; teksten speltakkenblok; zoeken op periode; geboortejaar uit een datum; privacy "Hoe veilig is het?"; parkeren op Beheer; Speurtocht gebouwd en live; YouTube-links in Kletsen; 3 december: Herinneringen (verhalen en foto's samen) live; poster om uit te nodigen; 5 december: Beheer → Iedereen gebouwd, live sinds 6 december; 8 december: strakkere loep in de Speurtocht; 10 december: Rapport en reünieboek gebouwd).
+Stand: 10 december 2026 (één persoonskaart live; "Gespot op groepsfoto's" live; Iedereen: tegels, automatisch logboek en uitschrijven met naam gebouwd; na de verhuizing; Kampvuur met Kletsen gebouwd; teksten speltakkenblok; zoeken op periode; geboortejaar uit een datum; privacy "Hoe veilig is het?"; parkeren op Beheer; Speurtocht gebouwd en live; YouTube-links in Kletsen; 3 december: Herinneringen (verhalen en foto's samen) live; poster om uit te nodigen; 5 december: Beheer → Iedereen gebouwd, live sinds 6 december; 8 december: strakkere loep in de Speurtocht; 10 december: Rapport en reünieboek gebouwd; 17 december: dagelijkse update per mail voor het comité gebouwd).
 
 ## Verhuisd (26 november 2026)
 
@@ -43,6 +43,7 @@ Vanilla HTML/CSS/JS, geen build-stap. Alleen relatieve paden, zodat de site op e
 | `reunie.js` | Gedeeld: speltakken.txt inlezen, jaren berekenen, persoonskaartje, `esc()`, jaarvelden-pijltjes |
 | `data.js` | Datalaag: de enige plek die met opslag praat. `SUPABASE_KEY` leeg = DEMO (localStorage), ingevuld = Supabase via `fetch` (geen bibliotheek) |
 | `.github/workflows/supabase-keep-alive.yml` | Houdt Supabase wakker: elke 3 dagen één aanroep van `aantal_deelnemers` |
+| `.github/workflows/dagmail.yml` + `_tools/dagmail.py` | Dagelijkse update per mail voor het comité, zie "Dagelijkse update" |
 | `_docs/beheer.md` | Beheerhandleiding: alle instellingen bij GitHub, Webreus (DNS), Resend en Supabase. Bijwerken bij elke wijziging daar |
 | `_docs/verhuizing.md` | Verloop van de verhuizing (afgerond 26 november 2026), draaiboek en afbouw in 2027 |
 | `_supabase/schema.sql` | Tabellen, row level security en functies voor Supabase; één keer draaien in de SQL-editor. Map met `_`, dus niet gepubliceerd |
@@ -79,6 +80,14 @@ Vanilla HTML/CSS/JS, geen build-stap. Alleen relatieve paden, zodat de site op e
 - Inlogflow: inschrijven → formulier in sessionStorage → code → pas dan opslaan. E-mailadres nooit in de URL.
 - DEMO: inlogcode `123456`, 20 verzonnen voorbeelddeelnemers, inschrijvingen in localStorage (`reunie25.demo`, sessie `reunie25.sessie`). Ingelogd = beheerder; betalingen in `reunie25.demo.betaald`.
 - Betalen (19 november 2026): vaste betaallink van de bank, geen betaalprovider. Het comité vinkt betalingen af op `beheer.html` (`zet_betaald()`, kolom `betaald_op`); de trigger voorkomt dat een deelnemer zichzelf op betaald zet. Lokaal testen in DEMO: `SUPABASE_KEY` tijdelijk leeg maken, niet committen.
+
+## Dagelijkse update (gebouwd 17 december 2026, na mockup `_mockup-dagmail.html`)
+
+- Idee van Bas: comitéleden krijgen elke ochtend om 6:00 een mail met wat er nieuw is, alleen als er iets nieuws is (besloten door Bas: open punten alleen zijn geen reden voor een mail; ze gaan wel mee als er toch een mail gaat). Opt-in per comitélid op Beheer → Comité ("📬 Dagelijkse update per mail", in de lijst 📬 bij wie het aan heeft). Namen van nieuwe inschrijvingen staan erin (besloten door Bas), adressen niet. Spelbeheerders buiten het comité krijgen hem niet.
+- Nieuw (sinds de vorige mail, max. 7 dagen terug; bij aanzetten de afgelopen 24 uur): inschrijvingen (naam, speltakken, erbij als niet ja, "adres staat al op de lijst"), "Ben je erbij?" zelf gewijzigd, uitgeschreven, Overleg (per gesprek, berichten van anderen), nieuw te beoordelen, Speurtocht-meldingen/-voorstellen/-groepsfoto's (alleen hoofdbeheerders en spelbeheerders). Kampvuur (geplaatste herinneringen, berichten bij Kletsen) staat erin maar maakt zelf geen mail.
+- Wacht nog: te beoordelen, inschrijvingen waarvan het adres bij iemand op de lijst hoort (Om te beslissen; namen die alleen op elkaar lijken niet, dat doet de pagina), Speurtocht Beslissen (zonder dubbelen), al langer dan een week "ja" en niet betaald.
+- Werking: GitHub Action om 4:00 en 5:00 UTC, het script verstuurt alleen in de run die 6:00 Nederlandse tijd is (handmatig starten verstuurt meteen). `dagmail(sleutel)` en `dagmail_verstuurd()` zijn aan te roepen met de publieke sleutel plus een geheime sleutel (GitHub secret `DAGMAIL_SLEUTEL`; alleen de SHA-256-hash in `dagmail_sleutel`). Versturen via de Resend-API (secret `RESEND_API_KEY`, eigen sleutel "dagmail"). De Action-log is openbaar: het script logt nooit namen of adressen. Instellen: `_docs/beheer.md` → Resend.
+- DEMO: vinkje in `reunie25.demo.dagmail` (lijst adressen), er wordt niets verstuurd.
 
 ## Speurtocht (gebouwd 30 november 2026, na mockups)
 
@@ -273,4 +282,5 @@ Besloten op 18 en 19 november 2026, na mockups:
 - [ ] Dossiers alleen voor spelbeheerders (6 december 2026): schema gedraaid door Bas en gepusht. Was: (`mag_dossiers()`, `spelbeheer()`, `spel_kies()`, `spel_weg()`, aangepaste dossierfuncties en `spel_toevoegen`/`spel_weghalen`). Daarna live testen: als gewone beheerder geen tabblad Speurtocht, als spelbeheerder iemand toevoegen en weghalen, koppelen via Iedereen → Om te beslissen. Comitéleden die aan de dossiers werkten als spelbeheerder toevoegen.
 - [ ] Rapport (10 december 2026): live testen, ook afdrukken naar PDF in Chrome en Safari (pagina-einden, paginanummers). Afdrukken is lokaal niet getest.
 - [ ] Reünieboek: nog niet besloten of het mag. De privacyverklaring belooft wissen uiterlijk 23 augustus 2027, en mensen deelden voor de site, niet voor een boek. Voorstel: een vinkje "mag in het reünieboek" bij het delen, met een filter "alleen met toestemming" in het rapport, en de privacyverklaring aanpassen.
+- [ ] Dagelijkse update (17 december 2026): schema opnieuw draaien (kolommen `beheerders.dagmail`/`dagmail_laatst`, tabel `dagmail_sleutel`, `zet_dagmail`, `dagmail`, `dagmail_verstuurd`, `comite()` opnieuw aangemaakt met kolom `dagmail`); de SQL is niet lokaal getest. Daarna sleutel en secrets instellen (`_docs/beheer.md`), vinkje aanzetten en de workflow met de hand starten.
 - [ ] Speurtocht verder live testen: naam zetten als deelnemer, voorstel, link doorsturen, melden, koppelen, samenvoegen, spelbeheerder toevoegen en diens weergave.

@@ -23,9 +23,9 @@
 
   <div id="binnen" hidden>
     <div class="deuren" id="tabs" role="tablist" aria-label="Herinneringen, kletsen of speurtocht">
-      <button type="button" data-tab="herinneringen" role="tab" aria-selected="false">
+      <button type="button" data-tab="herinneringen" class="on" role="tab" aria-selected="true">
         <span class="aantal" id="d-her-n">&nbsp;</span><b>Herinneringen</b><span class="voor" id="d-her-voor"></span></button>
-      <button type="button" data-tab="kletsen" class="on" role="tab" aria-selected="true">
+      <button type="button" data-tab="kletsen" role="tab" aria-selected="false">
         <span class="vlag" id="d-kletsen-vlag" hidden></span>
         <span class="aantal" id="d-kletsen-n">&nbsp;</span><b>Kletsen</b><span class="voor" id="d-kletsen-voor"></span></button>
       <button type="button" data-tab="speurtocht" role="tab" aria-selected="false" id="d-speur" hidden>
@@ -39,7 +39,7 @@
       <section id="sk-dossier" class="sk-dossier" hidden></section>
     </div>
 
-    <div id="tab-kletsen">
+    <div id="tab-kletsen" hidden>
       <p style="margin-top:0">Schuif aan! Zeg iets tegen de club, zoek oude bekenden of reageer op een herinnering.</p>
       <form class="card zeg" id="zeg" novalidate>
         <textarea id="zeg-tekst" maxlength="500" placeholder="Zeg iets tegen de club…" aria-label="Je bericht"></textarea>
@@ -56,7 +56,7 @@
       <div class="stroom" id="stroom"></div>
     </div>
 
-    <div id="tab-herinneringen" hidden>
+    <div id="tab-herinneringen">
       <p style="margin-top:0">Weet je nog, de RSW waar het tentdoek binnenstebuiten zat? Maar dan wel consequent bij beide patrouilles :) Deel je leukste, gekste of ontroerendste scoutingherinnering met de rest van de club: een verhaal, foto's, of allebei.</p>
       <p class="note ok" id="bedankt" hidden></p>
       <div class="card" id="f-afgewezen" hidden></div>
@@ -1033,7 +1033,7 @@
   setInterval(ververs, 60e3);
   document.addEventListener('visibilitychange', ververs);
 
-  // ---- tabs (remembered in the address: kampvuur.html#herinneringen; Kletsen has none) ----
+  // ---- tabs (remembered in the address: kampvuur.html#kletsen; Herinneringen, the default, has none) ----
 
   function tab(naam) {
     for (const t of ['herinneringen', 'kletsen', 'speurtocht']) $('tab-' + t).hidden = naam !== t;
@@ -1042,7 +1042,7 @@
       b.setAttribute('aria-selected', b.dataset.tab === naam);
     });
     // #speurtocht-<dossier> stays: the Speurtocht opens that dossier.
-    if (!(naam === 'speurtocht' && location.hash.startsWith('#speurtocht'))) history.replaceState(null, '', naam === 'kletsen' ? location.pathname : '#' + naam);
+    if (!(naam === 'speurtocht' && location.hash.startsWith('#speurtocht'))) history.replaceState(null, '', naam === 'herinneringen' ? location.pathname : '#' + naam);
     if (naam === 'speurtocht') SpeurKampvuur.laad();
     if (naam === 'kletsen' && reactiesKlaar) zetGezien();
   }
@@ -1119,8 +1119,9 @@
         }
         // Old addresses: #verhalen and #fotos (the second as "Alle foto's").
         if (location.hash === '#fotos') zetWeergave('fotos');
-        tab(['#herinneringen', '#verhalen', '#fotos'].includes(location.hash) || /^(verhaal|foto)-/.test(DOEL) ? 'herinneringen'
-          : speur.dossiers && location.hash.startsWith('#speurtocht') ? 'speurtocht' : 'kletsen');
+        // Herinneringen is the default; Kletsen opens with #kletsen or a link to a message (#bericht-<id>).
+        tab(location.hash === '#kletsen' || DOEL.startsWith('bericht-') ? 'kletsen'
+          : speur.dossiers && location.hash.startsWith('#speurtocht') ? 'speurtocht' : 'herinneringen');
         toonKletsen();
       }
     } catch (err) { $('laden').textContent = err.message; return; }

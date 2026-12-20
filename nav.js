@@ -50,8 +50,10 @@
     const was = lees(), sinds = was || new Date(Date.now() - 7 * 864e5).toISOString();
     Data.nieuweReacties(sinds).then(n => {
       const v = $('vlag-kampvuur');
-      if (!v || !n || lees() !== was || (hier === 'kampvuur.html' && !location.hash)) return;
+      if (!v || !n || lees() !== was || (hier === 'kampvuur.html' && location.hash === '#kletsen')) return;
       v.textContent = n; v.title = `${n} nieuw bij Kletsen`; v.hidden = false;
+      // Kampvuur opens on Herinneringen; with something new the menu link goes straight to Kletsen.
+      const a = v.closest('a'); if (a) a.href = 'kampvuur.html#kletsen';
       opDeHuidige();
     }).catch(() => {});
   }

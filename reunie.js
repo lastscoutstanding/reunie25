@@ -233,7 +233,8 @@ const Reunie = (() => {
   // vast: no buttons (your own card on "Wie doen er mee?" is a link already).
   function insigneRij(lijst, vast = false, p = {}) {
     if (!lijst.length) return '';
-    const max = lijst.length > 4 ? 3 : 4;
+    // p.alleInsignes: no "+N", for your own card on Mijn inschrijving.
+    const max = p.alleInsignes ? lijst.length : lijst.length > 4 ? 3 : 4;
     const een = (k, i) => vast ? `<span class="ins" role="img" aria-label="${INSIGNES[k].naam}" title="${INSIGNES[k].naam}">${INSIGNES[k].svg}</span>`
       : `<button type="button" class="ins" data-insigne="${k}"${k === 'jamboree' ? ` data-jaren="${esc(p.jamborees.join(','))}"` : ''} aria-expanded="false" aria-label="${INSIGNES[k].naam}" title="${INSIGNES[k].naam}"${i >= max ? ' hidden' : ''}>${INSIGNES[k].svg}</button>`;
     const rest = lijst.length - max;

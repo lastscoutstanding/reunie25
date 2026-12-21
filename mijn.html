@@ -114,7 +114,7 @@
     if (ik.geparkeerd) $('welkom').hidden = true;
     $('sinds').textContent = 'sinds ' + new Date(ik.sinds + 'T12:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' });
     const info = haalInsignes();
-    $('kaart').innerHTML = Reunie.kaart(Data.publiek(ik));
+    $('kaart').innerHTML = Reunie.kaart({ ...Data.publiek(ik), alleInsignes: true });
     toonGezicht(ik, info);
     insigneBlok(ik, info);
     $('gegevens').innerHTML = `${E(ik.voornaam)} ${E(ik.achternaam)}${ik.bijnaam ? `<br>bijnaam: ${E(ik.bijnaam)}` : ''}<br>${E(ik.email)}<br>geboren in ${ik.geboortejaar}<br>${Reunie.leeftijd(ik.geboortejaar)} bij het jubileum in ${Reunie.jubileum()}, ${Reunie.knipoog(ik.geboortejaar)}`;
@@ -220,10 +220,10 @@
 
   async function toonGezicht(ik, info) {
     const x = await info, mijn = x.foto;
-    if (!mijn) { $('kaart').innerHTML = Reunie.kaart(metInsignes(ik, x)); return; }
+    if (!mijn) { $('kaart').innerHTML = Reunie.kaart({ ...metInsignes(ik, x), alleInsignes: true }); return; }
     const soorten = ['toen', 'nu'].filter(s => mijn[s]);
     const urls = soorten.length ? await Data.fotoUrls(soorten.map(s => mijn[s].pad + '.jpg')).catch(() => ({})) : {};
-    const p = metInsignes(ik, x);
+    const p = { ...metInsignes(ik, x), alleInsignes: true };
     p.gezicht = soorten.length ? Object.fromEntries(soorten.map(s => [s, urls[mijn[s].pad + '.jpg']])) : null;
     $('kaart').innerHTML = Reunie.kaart(p);
     const gemeld = soorten.filter(s => mijn[s].status === 'gemeld');

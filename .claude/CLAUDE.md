@@ -308,6 +308,6 @@ Besloten op 18 en 19 november 2026, na mockups:
 - [ ] Brievenbus: de mail om 6:00 bij een ongelezen antwoord nog nakijken (kan pas de ochtend na een antwoord; werkt alleen als de dagelijkse update is ingesteld).
 - [ ] Speurtocht verder live testen: naam zetten als deelnemer, voorstel, link doorsturen, melden, koppelen, samenvoegen, spelbeheerder toevoegen en diens weergave.
 - [x] Insignes (21 december 2026): schema gedraaid en live getest door Bas (21 december 2026), werkt.
-- [ ] Meer insignes (22 december 2026): schema opnieuw draaien (`insigne_stand()`, `insignes_van()`), niet lokaal getest. Daarna live testen: Vroege vogel, Kampvuurstoker en de hogere niveaus.
+- [ ] Meer insignes (22 december 2026): schema gedraaid door Bas (22 december 2026, samen met World Jamboree). Nog live testen: Vroege vogel, Kampvuurstoker en de hogere niveaus.
 - [ ] Insigne "Ik was erbij" (23 mei 2027, idee): comité vinkt af of een QR-code in de blokhut; in het voorjaar uitwerken.
-- [ ] World Jamboree en Eagle Scout (22 december 2026): schema draaien vóór de push (kolommen `jamborees`, `eagle`; zonder die kolommen mislukt opslaan), niet lokaal getest. Daarna live testen: invullen, kaartje, weghalen op Beheer.
+- [ ] World Jamboree en Eagle Scout (22 december 2026): schema gedraaid door Bas (22 december 2026; kolommen en functie live gecontroleerd) en gepusht. Nog live testen: invullen, kaartje, weghalen op Beheer.

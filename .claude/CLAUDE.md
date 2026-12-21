@@ -3,7 +3,7 @@
 Site voor de reünie van 25 jaar Scouting Brandevoort (Helmond), beheerd door Bas. De site staat in de root van deze repo.
 Repo: github.com/lastscoutstanding/reunie25, gehost op GitHub Pages op https://reunie.scoutingbrandevoort.nl (via `CNAME`).
 Afgesplitst uit `lastscoutstanding.com/reunie25/` met de geschiedenis erbij (22 november 2026).
-Stand: 10 december 2026 (één persoonskaart live; "Gespot op groepsfoto's" live; Iedereen: tegels, automatisch logboek en uitschrijven met naam gebouwd; na de verhuizing; Kampvuur met Kletsen gebouwd; teksten speltakkenblok; zoeken op periode; geboortejaar uit een datum; privacy "Hoe veilig is het?"; parkeren op Beheer; Speurtocht gebouwd en live; YouTube-links in Kletsen; 3 december: Herinneringen (verhalen en foto's samen) live; poster om uit te nodigen; 5 december: Beheer → Iedereen gebouwd, live sinds 6 december; 8 december: strakkere loep in de Speurtocht; 10 december: Rapport en reünieboek gebouwd; 17 december: dagelijkse update per mail voor het comité gebouwd; 20 december: Kampvuur opent op Herinneringen; 21 december: foto bij een reactie gebouwd; brievenbus en meer foto's gebouwd).
+Stand: 10 december 2026 (één persoonskaart live; "Gespot op groepsfoto's" live; Iedereen: tegels, automatisch logboek en uitschrijven met naam gebouwd; na de verhuizing; Kampvuur met Kletsen gebouwd; teksten speltakkenblok; zoeken op periode; geboortejaar uit een datum; privacy "Hoe veilig is het?"; parkeren op Beheer; Speurtocht gebouwd en live; YouTube-links in Kletsen; 3 december: Herinneringen (verhalen en foto's samen) live; poster om uit te nodigen; 5 december: Beheer → Iedereen gebouwd, live sinds 6 december; 8 december: strakkere loep in de Speurtocht; 10 december: Rapport en reünieboek gebouwd; 17 december: dagelijkse update per mail voor het comité gebouwd; 20 december: Kampvuur opent op Herinneringen; 21 december: foto bij een reactie gebouwd; brievenbus en meer foto's gebouwd; insignes gebouwd).
 
 ## Verhuisd (26 november 2026)
 
@@ -89,6 +89,14 @@ Vanilla HTML/CSS/JS, geen build-stap. Alleen relatieve paden, zodat de site op e
 - Terugmelden (besloten door Bas): het antwoord staat op Mijn inschrijving, met een geel getal bij "Mijn" in het menu; leest iemand het niet, dan mailt de dagelijkse Action om 6:00 het antwoord (`dagmail()` → `antwoorden`, per bericht `gemaild`). Ook bij een comitélid zonder vinkje voor de dagelijkse update.
 - Meer foto's: het maximum (30) staat per persoon in `foto_max`; elke beheerder mag het verhogen (besloten door Bas), vanuit het gesprek: "Foto's: N van M · +10 · +20 · Ander aantal…" (30–1000). Dat zet een statusregel en een voorstel voor het antwoord klaar (nog te versturen). Op het Kampvuur bij het maximum: "vraag het comité om meer" (opent de brievenbus met een voorzet, `vraag` = `fotos`, in het gesprek "📷 … vraagt om meer foto's"). Op Mijn inschrijving "Je hebt N van de M foto's gedeeld" bij Jouw herinneringen.
 - DEMO: de ingelogde gebruiker zit ook in het comité; om de deelnemerkant te proberen een eigen inschrijving maken (de voorbeelddeelnemers hebben geen `Data.ik()`). Maximum in `reunie25.demo.fotomax`.
+
+## Insignes (gebouwd 21 december 2026, variant A na mockup `_mockup-insignes.html`)
+
+- Idee van Bas: badges op de kaartjes, als ronde stofjes met stiksel (SVG in `reunie.js`: `INSIGNES`, `insignes()`, `insigneRij()`). Maximaal drie, de rest achter "+N"; een tik toont de uitleg. Je eigen kaartje bij "Wie doen er mee?" is een link, dus daar zonder tik en met de uitleg op Mijn inschrijving.
+- Clubtijd (iedereen ziet ze, berekend op de pagina uit de getoonde speltakken; verborgen speltakken = geen insigne): 5/10/15/20/25 jaar (kalenderjaren vanaf 2001, dubbele één keer, alleen de hoogste), Van het eerste uur (iets in 2001), Van lid naar leiding (leiding vanaf 2001, later begonnen dan als lid; lid mag vóór 2001 zijn).
+- Meedoen (alleen ingelogde deelnemers en comité, uit de database): Speurneus (5 gezichten op zichtbare groepsfoto's), Fotograaf (5 geplaatste foto's), Verhalenverteller (1 geplaatst verhaal met tekst). Anoniem gedeeld telt niet mee, en een kaartje zonder naam krijgt ze niet. Drempels alleen in `insigne_stand()` (en `demoInsignes()`); de uitlegtekst staat in `reunie.js`.
+- Bewust drempels en geen ranglijst; niet voor hartjes, betalen of "Ben je erbij?".
+- Mijn inschrijving: blok "Jouw insignes" met "Nog te halen" (alleen wat je zelf kunt doen, niet bij geparkeerd; Speurneus alleen als er een groepsfoto zichtbaar is). Niet in het rapport.
 
 ## Dagelijkse update (gebouwd 17 december 2026, na mockup `_mockup-dagmail.html`)
 
@@ -297,3 +305,4 @@ Besloten op 18 en 19 november 2026, na mockups:
 - [x] Brievenbus en meer foto's (21 december 2026): schema gedraaid en live getest door Bas (21 december 2026), werkt.
 - [ ] Brievenbus: de mail om 6:00 bij een ongelezen antwoord nog nakijken (kan pas de ochtend na een antwoord; werkt alleen als de dagelijkse update is ingesteld).
 - [ ] Speurtocht verder live testen: naam zetten als deelnemer, voorstel, link doorsturen, melden, koppelen, samenvoegen, spelbeheerder toevoegen en diens weergave.
+- [ ] Insignes (21 december 2026): schema opnieuw draaien (`insigne_stand()`, `insignes_van()`, `mijn_insignes()`, `publieke_deelnemers()` met kolom `insignes`); de SQL is niet lokaal getest. Daarna live testen: Speurneus, Fotograaf en Verhalenverteller op de kaartjes, en "Jouw insignes" op Mijn inschrijving.

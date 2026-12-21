@@ -90,6 +90,7 @@
   .reactie b { color: #2c4696; }
   .reactie .meta { margin-left: 1.5mm; }
   .reactie.antw { margin-left: 7mm; }
+  .reactie .re-foto img { max-width: 60mm; max-height: 60mm; border-radius: 1.5mm; margin-top: 1mm; display: block; }
   .draad { margin-bottom: 5mm; }
 
   .dossier { margin: 0 0 9mm; break-inside: avoid; }
@@ -289,6 +290,7 @@
       ${blok(nFotos, "foto's bij herinneringen")}
       ${blok(klets, 'berichten bij Kletsen')}
       ${blok(reacties, 'reacties bij herinneringen')}
+      ${blok((d.reacties || []).filter(r => r.beeld).length, "foto's in reacties")}
       ${blok(dos.length, "groepsfoto's in de Speurtocht")}
       ${blok(`${metNaam}<small style="font-size:10pt;color:#6b7385"> / ${cirkels.length}</small>`, 'gezichten met een naam')}
     </div>`;
@@ -364,8 +366,10 @@
     if (!namen.length && !(k.speur_onbekend && onbekend)) return '';
     return `<span class="op">Op deze foto: ${E(namen.join(', ') || '…')}${k.speur_onbekend && onbekend ? ` · nog ${onbekend} onbekend` : ''}</span>`;
   }
-  function reactieHtml(r, h, antw = false) {
-    return `<div class="reactie${antw ? ' antw' : ''}"><b>${E(wieR(r, h))}</b><span class="meta">${datum(r.aangemaakt)}</span><br>${E(r.tekst)}</div>`;
+  // A photo in the message comes along (thumbnail, or the big file with "hoge kwaliteit").
+  function reactieHtml(r, h, antw = false, k = {}) {
+    const foto = r.beeld ? `<div class="re-foto">${img(r.beeld + (k.groot ? '.jpg' : '-klein.jpg'))}</div>` : '';
+    return `<div class="reactie${antw ? ' antw' : ''}"><b>${E(wieR(r, h))}</b><span class="meta">${datum(r.aangemaakt)}</span>${r.tekst ? '<br>' + E(r.tekst) : ''}${foto}</div>`;
   }
 
   function herinneringenDeel(k) {
@@ -388,7 +392,7 @@
       }).join('')}</div>` : '';
       const tekst = k.verhalen && h.tekst.trim() ? `<div class="tekst">${E(h.tekst.trim())}</div>` : '';
       const re = k.reacties ? (d.reacties || []).filter(r => (r.soort === 'verhaal' && r.ref === h.id) || (r.soort === 'foto' && fotoVan.get(r.ref) === h.id)) : [];
-      return `<article class="herinnering">${kop}${fotos}${tekst}${re.length ? `<div class="reacties">${re.map(r => reactieHtml(r, h)).join('')}</div>` : ''}</article>`;
+      return `<article class="herinnering">${kop}${fotos}${tekst}${re.length ? `<div class="reacties">${re.map(r => reactieHtml(r, h, false, k)).join('')}</div>` : ''}</article>`;
     };
     return `<section class="deel"><h2>Herinneringen</h2>${lijst.map(kaart).join('') || '<p class="leeg">Geen herinneringen.</p>'}</section>`;
   }
@@ -411,10 +415,10 @@
     return `<section class="deel"><h2>Speurtocht</h2>${lijst.map(dossier).join('') || '<p class="leeg">Geen groepsfoto\'s.</p>'}</section>`;
   }
 
-  function kletsenDeel() {
+  function kletsenDeel(k) {
     const r = d.reacties || [];
     const los = r.filter(x => x.soort === 'los');
-    const draad = m => `<div class="draad">${reactieHtml(m)}${r.filter(x => x.soort === 'antwoord' && x.ref === m.id).map(a => reactieHtml(a, null, true)).join('')}</div>`;
+    const draad = m => `<div class="draad">${reactieHtml(m, null, false, k)}${r.filter(x => x.soort === 'antwoord' && x.ref === m.id).map(a => reactieHtml(a, null, true, k)).join('')}</div>`;
     return `<section class="deel"><h2>Kletsen</h2>${los.map(draad).join('') || '<p class="leeg">Geen berichten.</p>'}</section>`;
   }
 
@@ -458,7 +462,7 @@
       k.inschr && inschrijvingenDeel(k),
       (k.verhalen || k.fotos) && herinneringenDeel(k),
       k.speur && speurDeel(k),
-      k.kletsen && kletsenDeel(),
+      k.kletsen && kletsenDeel(k),
       k.lijst && lijstDeel(k),
       k.overleg && overlegDeel(),
     ].filter(Boolean);

@@ -325,6 +325,7 @@ const Data = (() => {
       r('demo-r2', 'bram.peters@voorbeeld.nl', 'Anouk zit op Facebook, ik stuur haar de link 👍', 52, { ouder: 'demo-r1' }),
       r('demo-r3', 'tim.hendriks@voorbeeld.nl', 'Haha, ik was erbij! Mijn sokken zijn nooit meer droog geworden.', 30, { verhaal: 'demo-v1' }),
       r('demo-r4', 'lotte.smits@voorbeeld.nl', 'Tim! Jij had toch die kaart in je broekzak gestopt?', 29, { verhaal: 'demo-v1' }),
+      r('demo-r4b', 'tim.hendriks@voorbeeld.nl', 'Die kaart heb ik nog! Kijk maar:', 27, { verhaal: 'demo-v1', beeld: 'reactie/00000000-0000-4000-8000-00000000d001' }),
       r('demo-r5', 'noor.claassen@voorbeeld.nl', 'Wat een mooie foto. Staat die grote pan daar nog steeds?', 20, { foto: 'demo-f0' }),
       r('demo-r6', 'mark.devries@voorbeeld.nl', 'Wie heeft die grote groene patrouilletent nog? Ik denk dat hij ergens in 2009 op zolder van iemand is beland 😄 Zou mooi zijn om hem op de reünie neer te zetten.', 6),
       r('demo-r7', 'lotte.smits@voorbeeld.nl', 'Volgens mij heeft Ruud hem! Hij had alles van de materiaalcommissie.', 4, { ouder: 'demo-r6' }),
@@ -371,6 +372,9 @@ const Data = (() => {
       voornaam: n.voornaam || null, bijnaam: n.bijnaam || null, achternaam: n.achternaam || null,
       comite: fotos.some(f => f.verhaal === v.id && f.pad.startsWith('speurtocht/')), fotos: lijst, aangemaakt: v.aangemaakt };
   }
+  // Photos of a person that count toward the maximum: in herinneringen (not rejected) and in messages.
+  const demoFotosGeteld = (ik, fotos = fotosStore()) => fotos.filter(f => f.auteur === ik && f.status !== 'afgewezen').length
+    + reactiesStore().filter(r => r.auteur === ik && r.beeld).length;
   // A herinnering is gone: its hearts and reactions too (rij: also the row itself).
   function demoHerinneringWeg(id, { rij = true } = {}) {
     if (rij) schrijf(DEMO_VERHALEN, verhalenStore().filter(v => v.id !== id));
@@ -1162,7 +1166,7 @@ const Data = (() => {
       const ids = [];
       for (const [i, it] of items.entries()) {
         const lijst = fotosStore();
-        if (lijst.filter(f => f.auteur === ik && f.status !== 'afgewezen').length >= MAX_FOTOS) throw fout('max', MELD.max);
+        if (demoFotosGeteld(ik, lijst) >= MAX_FOTOS) throw fout('max', MELD.max);
         const erin = lijst.filter(f => f.verhaal === verhaal && f.status !== 'afgewezen');
         if (erin.length >= MAX_PER_HERINNERING) throw fout('max10', MELD.max10);
         voortgang(i);
@@ -1438,7 +1442,7 @@ const Data = (() => {
           const p = !anoniem && demoPersoon(r.auteur), n = p ? publiek(p) : {};
           const toont = !!(n.voornaam || n.bijnaam || n.achternaam);
           return { id: r.id, soort: r.verhaal ? 'verhaal' : r.foto ? 'foto' : r.ouder ? 'antwoord' : 'los',
-            ref: r.verhaal || r.foto || r.ouder || null, tekst: r.tekst, eigen: r.auteur === ik, schrijver,
+            ref: r.verhaal || r.foto || r.ouder || null, tekst: r.tekst, beeld: r.beeld || null, eigen: r.auteur === ik, schrijver,
             voornaam: n.voornaam || null, bijnaam: n.bijnaam || null, achternaam: n.achternaam || null,
             gezicht: toont ? profielPad(pf, r.auteur, 'nu') || profielPad(pf, r.auteur, 'toen') : null, aangemaakt: r.aangemaakt };
         });
@@ -1447,11 +1451,13 @@ const Data = (() => {
       if (!lees(DEMO_SESSIE, null)) return 0;
       return (await this.reacties()).filter(r => !r.eigen && Date.parse(r.aangemaakt) > Date.parse(sinds)).length;
     },
-    async plaatsReactie(tekst, { verhaal = null, foto = null, ouder = null } = {}) {
+    // beeld: { groot, klein } (JPEG blobs) for a photo in the message. DEMO keeps the files in memory.
+    async plaatsReactie(tekst, { verhaal = null, foto = null, ouder = null, beeld = null } = {}) {
       const ik = lees(DEMO_SESSIE, null);
       if (!ik) throw fout('sessie', MELD.sessie);
       const t = String(tekst || '').trim();
-      if (!t || t.length > 500) throw fout('lengte', MELD.lengte);
+      if ((!t && !beeld) || t.length > 500) throw fout('lengte', MELD.lengte);
+      if (beeld && demoFotosGeteld(ik) >= MAX_FOTOS) throw fout('max', MELD.max);
       if (foto) { verhaal = fotosStore().find(f => f.id === foto)?.verhaal || null; foto = null; }
       const lijst = reactiesStore();
       const bestaat = verhaal ? verhalenStore().some(x => x.id === verhaal && x.status === 'geplaatst')
@@ -1459,8 +1465,12 @@ const Data = (() => {
         : ouder ? lijst.some(x => x.id === ouder && x.status === 'zichtbaar' && !x.verhaal && !x.foto && !x.ouder) : true;
       if (!bestaat) throw fout('weg', MELD.weg);
       if (lijst.filter(r => r.auteur === ik && Date.parse(r.aangemaakt) > Date.now() - 36e5).length >= 30) throw fout('te_snel', MELD.te_snel);
-      const id = demoId('r');
-      lijst.push({ id, auteur: ik, verhaal, foto, ouder, tekst: t, status: 'zichtbaar', aangemaakt: nu(), bijgewerkt: nu() });
+      const id = demoId('r'), pad = beeld ? 'reactie/' + crypto.randomUUID() : null;
+      if (pad) {
+        demoBestanden.set(pad + '.jpg', URL.createObjectURL(beeld.groot));
+        demoBestanden.set(pad + '-klein.jpg', URL.createObjectURL(beeld.klein));
+      }
+      lijst.push({ id, auteur: ik, verhaal, foto, ouder, tekst: t, beeld: pad, status: 'zichtbaar', aangemaakt: nu(), bijgewerkt: nu() });
       schrijf(DEMO_REACTIES, lijst);
       return id;
     },
@@ -1483,7 +1493,7 @@ const Data = (() => {
         .map(r => ({ id: r.id, soort: r.verhaal ? 'verhaal' : r.foto ? 'foto' : r.ouder ? 'antwoord' : 'los', ref: r.verhaal || r.foto || r.ouder || null,
           ref_naam: r.verhaal ? v.find(x => x.id === r.verhaal)?.titel : r.foto ? f.find(x => x.id === r.foto)?.titel || null
             : r.ouder ? lijst.find(x => x.id === r.ouder)?.tekst.slice(0, 60) : null,
-          tekst: r.tekst, melding: r.melding || null, gemeld_door: r.gemeld_door, gemeld_op: r.gemeld_op,
+          tekst: r.tekst, beeld: r.beeld || null, melding: r.melding || null, gemeld_door: r.gemeld_door, gemeld_op: r.gemeld_op,
           auteur_naam: demoNaam(r.auteur) || r.auteur, aangemaakt: r.aangemaakt, bijgewerkt: r.bijgewerkt }));
     },
     async beoordeelReactie(id, actie) {
@@ -1674,6 +1684,9 @@ const Data = (() => {
       await wisBestanden(eigen.map(r => r.pad), t);
       const profiel = await verzoek('/rest/v1/profielfotos?select=pad', { token: t }).catch(() => []);
       await wisProfiel(profiel.map(r => r.pad), t);
+      // Photos in your messages (reactie/…): fotos_van also answers for yourself.
+      const alle = await verzoek('/rest/v1/rpc/fotos_van', { method: 'POST', token: t, body: { deelnemer: sessie().user.id } }).catch(() => []);
+      await wisBestanden((alle || []).filter(p => String(p).startsWith('reactie/')), t);
       await verzoek('/rest/v1/rpc/verwijder_mij', { method: 'POST', token: t, body: {} });
       bewaarSessie(null);
     },
@@ -1773,11 +1786,13 @@ const Data = (() => {
         body: { herinnering: verhaal, lijst: lijst.map(x => ({ id: x.id, titel: (x.titel || '').trim() })) } });
     },
     // Your own herinnering: the row (its photos go with it), then the files in your own folder.
+    // Photos in its reactions go along (orphans once the rows are gone, which anyone may delete).
     async verwijderHerinnering(id) {
       const t = await moetToken();
       const fotos = await verzoek(`/rest/v1/fotos?verhaal=eq.${encodeURIComponent(id)}&select=pad`, { token: t });
+      const beelden = (await this.reacties().catch(() => [])).filter(r => r.soort === 'verhaal' && r.ref === id && r.beeld).map(r => r.beeld);
       await verzoek(`/rest/v1/verhalen?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', token: t });
-      await wisBestanden(fotos.map(f => f.pad), t);
+      await wisBestanden([...fotos.map(f => f.pad), ...beelden], t);
     },
     async herinneringenTeBeoordelen() {
       const t = await moetToken();
@@ -2008,14 +2023,29 @@ const Data = (() => {
       if (!t) return 0;
       return await verzoek('/rest/v1/rpc/nieuwe_reacties', { method: 'POST', token: t, body: { sinds } }).catch(() => 0);
     },
-    async plaatsReactie(tekst, { verhaal = null, foto = null, ouder = null } = {}) {
-      const t = await moetToken();
-      return await verzoek('/rest/v1/rpc/plaats_reactie', { method: 'POST', token: t, body: { tekst, verhaal, foto, ouder } })
-        .catch(e => { throw MELD[e.message] ? fout(e.message, MELD[e.message]) : e; });     // te_snel, weg, lengte
+    // beeld: { groot, klein } (JPEG blobs). The row first (the storage rule checks it), then the
+    // files; a failed upload removes the message again.
+    async plaatsReactie(tekst, { verhaal = null, foto = null, ouder = null, beeld = null } = {}) {
+      const t = await moetToken(), pad = beeld ? 'reactie/' + crypto.randomUUID() : null;
+      const id = await verzoek('/rest/v1/rpc/plaats_reactie', { method: 'POST', token: t, body: { tekst, verhaal, foto, ouder, ...(pad ? { beeld: pad } : {}) } })
+        .catch(e => { throw MELD[e.message] ? fout(e.message, MELD[e.message]) : e; });     // te_snel, weg, lengte, max
+      if (!pad) return id;
+      try {
+        await opslag(`/fotos/${pad}.jpg`, { method: 'POST', token: t, type: 'image/jpeg', body: beeld.groot });
+        await opslag(`/fotos/${pad}-klein.jpg`, { method: 'POST', token: t, type: 'image/jpeg', body: beeld.klein });
+      } catch {
+        await verzoek('/rest/v1/rpc/verwijder_reactie', { method: 'POST', token: t, body: { reactie: id } }).catch(() => {});
+        await wisBestanden([pad], t);
+        throw fout('upload', MELD.upload);
+      }
+      return id;
     },
+    // Photos in the message and in answers to it go along (orphans once the rows are gone).
     async verwijderReactie(id) {
       const t = await moetToken();
+      const beelden = (await this.reacties().catch(() => [])).filter(r => (r.id === id || (r.soort === 'antwoord' && r.ref === id)) && r.beeld).map(r => r.beeld);
       await verzoek('/rest/v1/rpc/verwijder_reactie', { method: 'POST', token: t, body: { reactie: id } });
+      await wisBestanden(beelden, t);
     },
     async meldReactie(id, reden = '') {
       const t = await moetToken();
@@ -2025,9 +2055,11 @@ const Data = (() => {
       const t = await moetToken();
       return await verzoek('/rest/v1/rpc/reacties_te_beoordelen', { method: 'POST', token: t, body: {} });
     },
-    async beoordeelReactie(id, actie) {
+    // beeld: the photo in the message, removed with it.
+    async beoordeelReactie(id, actie, beeld = null) {
       const t = await moetToken();
       await verzoek('/rest/v1/rpc/beoordeel_reactie', { method: 'POST', token: t, body: { reactie: id, actie } });
+      if (actie === 'weghalen' && beeld) await wisBestanden([beeld], t);
     },
     async zetBetaald(id, aan) {
       const t = await moetToken();

@@ -75,7 +75,7 @@ def sinds_tekst(sinds, nu):
 
 def is_nieuw(p):
     return bool(p['inschrijvingen'] or p['erbij'] or p['uitgeschreven'] or p['overleg']
-                or som(p['beoordelen_nieuw']) or som(p.get('speur_nieuw')))
+                or som(p['beoordelen_nieuw']) or som(p.get('speur_nieuw')) or p.get('reactiefotos'))
 
 
 def beoordelen_tekst(b):
@@ -155,6 +155,12 @@ def maak_mail(p, nu):
     sn = som(p.get('speur_nieuw'))
     if sn:
         nieuw.append((f'Speurtocht: {sn} nieuw om te beslissen', [speur_tekst(p['speur_nieuw'])], None))
+    rf = p.get('reactiefotos') or 0
+    if rf:
+        # Visible at once, without review: the comité takes a look.
+        nieuw.append((n(rf, "nieuwe foto in een reactie", "nieuwe foto's in reacties"),
+                      ['Meteen zichtbaar bij het Kampvuur, zonder beoordeling vooraf. Even kijken of het goed is?'],
+                      ("Naar Alle foto's", SITE + 'kampvuur.html#fotos')))
     kv = p.get('kampvuur') or {}
     kv_delen = []
     if kv.get('herinneringen'):
@@ -188,6 +194,8 @@ def maak_mail(p, nu):
         berichten = sum(g['berichten'] for g in ov)
         delen.append(n(berichten, 'bericht in Overleg', 'berichten in Overleg') if berichten
                      else n(len(ov), 'nieuw gesprek in Overleg', 'nieuwe gesprekken in Overleg'))
+    if rf:
+        delen.append(n(rf, 'foto in een reactie', "foto's in reacties"))
     if bo:
         delen.append(f'{bo} te beoordelen')
     beslis = len(p['beslis']) + so

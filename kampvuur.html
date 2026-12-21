@@ -42,9 +42,12 @@
     <div id="tab-kletsen" hidden>
       <p style="margin-top:0">Schuif aan! Zeg iets tegen de club, zoek oude bekenden of reageer op een herinnering.</p>
       <form class="card zeg" id="zeg" novalidate>
-        <textarea id="zeg-tekst" maxlength="500" placeholder="Zeg iets tegen de club…" aria-label="Je bericht"></textarea>
+        <div class="zeg-veld"><textarea id="zeg-tekst" maxlength="500" placeholder="Zeg iets tegen de club…" aria-label="Je bericht"></textarea>
+          <div id="zeg-foto"></div></div>
+        <button class="cam" type="button" data-cam="zeg" title="Foto toevoegen" aria-label="Foto toevoegen">📷</button>
         <button class="btn" type="submit" id="zeg-knop">Plaats</button>
       </form>
+      <input type="file" id="re-bestand" accept="image/*" hidden>
       <div class="zeg-onder"><small class="muted">🔒 Alleen ingeschreven scouts lezen mee.</small><small class="muted" id="zeg-teller"></small></div>
       <p class="err" id="zeg-fout" hidden></p>
       <p class="note ok" id="k-bedankt" hidden></p>
@@ -126,6 +129,15 @@
     <div style="text-align:right"><span id="lb-nr"></span><br><span id="lb-actie"></span></div>
   </div>
   <div class="lb-reacties" id="lb-reacties" hidden></div>
+</dialog>
+
+<dialog id="rlb" class="lightbox" aria-label="Foto bij een bericht" tabindex="-1">
+  <button class="lb-sluit" type="button" id="rlb-sluit" aria-label="Sluiten">×</button>
+  <div class="lb-foto"><img id="rlb-img" alt=""></div>
+  <div class="lb-info">
+    <div id="rlb-tekst"></div>
+    <div style="text-align:right" id="rlb-actie"></div>
+  </div>
 </dialog>
 
 <dialog id="meld" class="card dialoog">
@@ -311,24 +323,111 @@
   function bubbel(r) {
     const label = r.schrijver && Reunie.naam(r) ? ` <span class="pill">${alleenFotos(r) ? 'deelde de foto\'s' : 'schrijver'}</span>` : '';
     return `<div class="re${r.eigen ? ' zelf' : ''}${isNieuweR(r) ? ' nieuw' : ''}" id="r-${E(r.id)}">${rondje(r, true)}<div>
-        <div class="bubbel"><b>${E(r.eigen ? Reunie.naam(r) || 'jij' : wieR(r))}</b>${label}<span class="wanneer">${wanneer(r.aangemaakt)}</span><br>${tekstHtml(r.tekst)}</div>
+        <div class="bubbel"><b>${E(r.eigen ? Reunie.naam(r) || 'jij' : wieR(r))}</b>${label}<span class="wanneer">${wanneer(r.aangemaakt)}</span>${r.tekst ? '<br>' + tekstHtml(r.tekst) : ''}${reFotoKnop(r)}</div>
         <div class="mini">${rActies(r)}</div></div></div>`;
   }
   // Small form to react: data-doel = 'verhaal:<id>' (a herinnering) or 'ouder:<id>'.
+  // 📷 adds one photo (reFoto, per form, kept while the lists are drawn again).
   const reageerVeld = (doel, tekst = 'Schrijf een reactie…', hidden = false) =>
-    `<form class="antw" data-doel="${E(doel)}" novalidate${hidden ? ' hidden' : ''}><input maxlength="500" placeholder="${E(tekst)}" aria-label="${E(tekst)}" autocomplete="off"><button class="btn" type="submit">Plaats</button></form>`;
+    `<form class="antw" data-doel="${E(doel)}" novalidate${hidden ? ' hidden' : ''}>${keuzeFotoHtml(doel)}<button class="cam" type="button" data-cam="${E(doel)}" title="Foto toevoegen" aria-label="Foto toevoegen">📷</button><input maxlength="500" placeholder="${E(tekst)}" aria-label="${E(tekst)}" autocomplete="off"><button class="btn" type="submit">Plaats</button></form>`;
+
+  // ---- a photo in a message: visible at once (no review), "Meld het" hides the whole message ----
+  const reFoto = new Map();            // form doel ('zeg' = the loose-message form) -> { groot, klein, voorbeeld }
+  let kiesVoor = null;
+  const rSrc = (r, maat) => E(urls[r.beeld + (maat === 'groot' ? '.jpg' : '-klein.jpg')] || urls[r.beeld + '-klein.jpg'] || '');
+  const reFotoKnop = r => r.beeld ? `<button type="button" class="re-foto" data-rfoto="${E(r.id)}" aria-label="Foto groot bekijken"><img src="${rSrc(r)}" alt="" loading="lazy"></button>` : '';
+  const keuzeFotoHtml = doel => {
+    const k = reFoto.get(doel);
+    return k ? `<span class="re-keuze"><img src="${E(k.voorbeeld)}" alt="">Foto gekozen · <button class="linkbtn" type="button" data-cam-weg="${E(doel)}">Weghalen</button></span>` : '';
+  };
+  // Draw the chosen photo in the open forms, without drawing the lists again.
+  function toonKeuzeFoto(doel) {
+    if (doel === 'zeg') { $('zeg-foto').innerHTML = keuzeFotoHtml('zeg'); return; }
+    document.querySelectorAll('form.antw').forEach(f => {
+      if (f.dataset.doel !== doel) return;
+      f.querySelector('.re-keuze')?.remove();
+      f.insertAdjacentHTML('afterbegin', keuzeFotoHtml(doel));
+    });
+  }
+  document.addEventListener('click', e => {
+    const weg = e.target.closest('button[data-cam-weg]');
+    if (weg) {
+      const k = reFoto.get(weg.dataset.camWeg);
+      if (k) URL.revokeObjectURL(k.voorbeeld);
+      reFoto.delete(weg.dataset.camWeg);
+      return toonKeuzeFoto(weg.dataset.camWeg);
+    }
+    const b = e.target.closest('button[data-cam]');
+    if (!b) return;
+    // Photos in messages count toward the photos per person.
+    if (ruimte() - reFoto.size <= 0) return alert(`Je hebt het maximum van ${MAX} foto's bereikt. Wil je een andere delen? Verwijder dan eerst een van je eigen foto's.`);
+    kiesVoor = b.dataset.cam;
+    $('re-bestand').value = '';
+    $('re-bestand').click();
+  });
+  $('re-bestand').addEventListener('change', async () => {
+    const bestand = $('re-bestand').files[0], doel = kiesVoor;
+    if (!bestand || !doel) return;
+    try {
+      const [g, k] = [await verklein(bestand, 1600), await verklein(bestand, 400)];
+      const oud = reFoto.get(doel);
+      if (oud) URL.revokeObjectURL(oud.voorbeeld);
+      reFoto.set(doel, { groot: g.blob, klein: k.blob, voorbeeld: URL.createObjectURL(k.blob) });
+      toonKeuzeFoto(doel);
+      (doel === 'zeg' ? $('zeg-tekst') : [...document.querySelectorAll('form.antw')].find(f => f.dataset.doel === doel && !f.hidden)?.querySelector('input'))?.focus();
+    } catch { alert('Deze foto kon niet worden gelezen. Probeer een andere (JPEG, PNG of HEIC van je telefoon).'); }
+  });
+
+  // The big view of a photo in a message, on top of everything (also of the big view of a herinnering).
+  let rlbR = null;
+  async function toonRFoto(r) {
+    rlbR = r;
+    const groot = r.beeld + '.jpg';
+    $('rlb-img').src = urls[groot] || urls[r.beeld + '-klein.jpg'] || '';
+    const h = r.soort === 'verhaal' ? herinneringen.find(x => x.id === r.ref) : null;
+    const kop = h && (kopVan(h) || (h.tekst ? h.tekst.replace(/\s+/g, ' ').slice(0, 50) + '…' : 'een herinnering'));
+    // Back to where the message is, unless that is already in view.
+    const inBeeld = $('lb').open ? lbH === h : !$('tab-herinneringen').hidden && weergave === 'stroom';
+    const naar = h ? (inBeeld ? '' : `<button class="linkbtn" type="button" id="rlb-naar">Lees de herinnering →</button>`)
+      : ($('tab-kletsen').hidden ? '<button class="linkbtn" type="button" id="rlb-naar">Naar het bericht →</button>' : '');
+    $('rlb-tekst').innerHTML = `<b>Foto van ${E(r.eigen ? 'jou' : wieR(r))}</b> <span class="zacht">· ${wanneer(r.aangemaakt)}${h ? ` · bij ${E(kop)}` : ''}</span>`
+      + (r.tekst ? `<div style="margin-top:4px">${tekstHtml(r.tekst)}</div>` : '') + (naar ? `<div class="lb-speur">${naar}</div>` : '');
+    $('rlb-actie').innerHTML = rActies(r).replace(/>Meld het</, '>Sta je hier liever niet op? Meld het<');
+    if (!$('rlb').open) { $('rlb').showModal(); $('rlb').focus(); }
+    if (!urls[groot]) Object.assign(urls, await Data.fotoUrls([groot]).catch(() => ({})));
+    if (rlbR === r && urls[groot]) $('rlb-img').src = urls[groot];
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button[data-rfoto]');
+    if (!b) return;
+    const r = reacties.find(x => x.id === b.dataset.rfoto);
+    if (r) toonRFoto(r);
+  });
+  $('rlb-sluit').addEventListener('click', () => $('rlb').close());
+  $('rlb').addEventListener('click', e => {
+    if (e.target === $('rlb')) return $('rlb').close();
+    if (e.target.id !== 'rlb-naar' || !rlbR) return;
+    const r = rlbR;
+    $('rlb').close();
+    if ($('lb').open) $('lb').close();
+    if (r.soort === 'verhaal') naarItem('verhaal:' + r.ref);
+    else naarBericht(r.soort === 'antwoord' ? r.ref : r.id);
+  });
   const reactiesWoord = n => n === 1 ? '1 reactie' : `${n} reacties`;
 
   async function laadReacties() {
     reacties = await Data.reacties();
     reactiesKlaar = true;
-    await laadGezichten();
+    const nodig = reacties.filter(r => r.beeld && !urls[r.beeld + '-klein.jpg']).map(r => r.beeld + '-klein.jpg');
+    await Promise.all([laadGezichten(), nodig.length && Data.fotoUrls(nodig).then(u => Object.assign(urls, u)).catch(() => {})]);
   }
 
   // Place a message from any form (Kletsen, an answer, under a herinnering or beside its photos).
   async function plaats(tekst, doel) {
     const [soort, id] = doel ? doel.split(':') : [];
-    await Data.plaatsReactie(tekst, soort ? { [soort]: id } : {});
+    const sleutel = doel || 'zeg', foto = reFoto.get(sleutel);
+    await Data.plaatsReactie(tekst, { ...(soort ? { [soort]: id } : {}), beeld: foto ? { groot: foto.groot, klein: foto.klein } : null });
+    if (foto) { reFoto.delete(sleutel); URL.revokeObjectURL(foto.voorbeeld); toonKeuzeFoto(sleutel); }
     await laadReacties();
     toonAlles();
   }
@@ -336,8 +435,8 @@
     const f = e.target.closest('form.antw');
     if (!f) return;
     e.preventDefault();
-    const veld = f.querySelector('input'), knop = f.querySelector('button'), tekst = veld.value.trim();
-    if (!tekst) return veld.focus();
+    const veld = f.querySelector('input'), knop = f.querySelector('button[type=submit]'), tekst = veld.value.trim();
+    if (!tekst && !reFoto.has(f.dataset.doel)) return veld.focus();
     knop.disabled = true; veld.value = '';       // empty first: the list is drawn again with what is typed
     try { await plaats(tekst, f.dataset.doel); }
     catch (err) { veld.value = tekst; alert('Plaatsen lukte niet: ' + err.message); knop.disabled = false; }
@@ -345,6 +444,7 @@
   document.addEventListener('click', async e => {
     const b = e.target.closest('button[data-r-weg], button[data-r-meld]');
     if (!b) return;
+    if ($('rlb').contains(b)) $('rlb').close();
     if (b.dataset.rMeld) return meld('reactie', b.dataset.rMeld);
     const vraag = b.dataset.comite ? 'Dit bericht weghalen? Reacties erop gaan mee. Dat kan niet ongedaan worden gemaakt.'
       : 'Je bericht verwijderen? Dat kan niet ongedaan worden gemaakt.';
@@ -442,11 +542,25 @@
     $('lijst').hidden = weergave === 'fotos'; $('f-grid').hidden = weergave !== 'fotos';
     const leeg = '<div class="card lege" style="grid-column:1/-1"><p style="margin:0"><b>Nog geen herinneringen.</b> Deel jij de eerste?</p></div>';
     if (weergave === 'fotos') {
-      const tegels = rijen.flatMap(h => h.fotos.map(f => ({ h, f })));
-      const n = geplaatst.reduce((a, h) => a + h.fotos.filter(f => f.status === 'geplaatst').length, 0);
+      // Photos in messages: after the photos of their herinnering (when it passes speltak and year,
+      // and the search finds it or the message); those at Kletsen at the end, without those filters.
+      const q = $('zoek').value.trim().toLowerCase(), t = $('f-speltak').value, j = +$('f-jaar').value;
+      const rFotos = reacties.filter(r => r.beeld);
+      const rPast = (r, h) => !q || (h && rijen.includes(h)) || `${r.tekst} ${r.eigen ? 'jou' : wieR(r)}`.toLowerCase().includes(q);
+      const tegels = [];
+      for (const h of herinneringen) {
+        if (rijen.includes(h)) tegels.push(...h.fotos.map(f => ({ h, f })));
+        if ((!t || h.speltak === t) && (!j || h.jaar === j)) tegels.push(...rFotos.filter(r => r.soort === 'verhaal' && r.ref === h.id && rPast(r, h)).map(r => ({ h, r })));
+      }
+      if (!t && !j) tegels.push(...rFotos.filter(r => r.soort !== 'verhaal' && rPast(r)).map(r => ({ r })));
+      const n = geplaatst.reduce((a, h) => a + h.fotos.filter(f => f.status === 'geplaatst').length, 0) + rFotos.length;
       $('telling').innerHTML = filter ? `<b>${tegels.length}</b> ${tegels.length === 1 ? 'foto' : "foto's"} gevonden`
         : n ? `Al <b>${n}</b> ${n === 1 ? 'foto' : "foto's"} gedeeld!` : '';
-      $('f-grid').innerHTML = tegels.map(({ h, f }) => {
+      $('f-grid').innerHTML = tegels.map(({ h, f, r }) => {
+        if (r) return `<button type="button" class="tegel${r.eigen ? ' eigen' : ''}" data-rfoto="${E(r.id)}">
+          <img src="${rSrc(r)}" alt="" loading="lazy">
+          <span class="onder"><b>${E(r.tekst.replace(/\s+/g, ' ')) || 'Foto in een reactie'}</b><span>${E(`van ${r.eigen ? 'jou' : wieR(r)} · bij ${h ? kopVan(h) || 'een herinnering' : 'Kletsen'}`)}</span></span>
+        </button>`;
         const label = eigenLabel(h, f) || (h.eigen && LABEL[h.status] ? fotoLabel[h.status] || 'niet geplaatst' : '');
         return `<button type="button" class="tegel${h.eigen ? ' eigen' : ''}" data-h="${E(h.id)}" data-f="${E(f.id)}">
           ${label ? `<span class="label pill wacht">${label}</span>` : ''}
@@ -454,7 +568,7 @@
           <img src="${src(f, 'klein')}" alt="${E(f.titel)}" loading="lazy">
           <span class="onder"><b>${E(f.titel || kopVan(h)) || '&nbsp;'}</b><span>${E([h.speltak, h.jaar, h.eigen ? 'door jou' : ''].filter(Boolean).join(' · '))}</span></span>
         </button>`;
-      }).join('') || (herinneringen.some(h => h.fotos.length) ? '<p class="muted">Geen foto\'s gevonden.</p>' : leeg);
+      }).join('') || (herinneringen.some(h => h.fotos.length) || rFotos.length ? '<p class="muted">Geen foto\'s gevonden.</p>' : leeg);
     } else {
       $('telling').innerHTML = filter ? `<b>${rijen.length}</b> van de ${herinneringen.length} herinneringen`
         : geplaatst.length ? `Al <b>${geplaatst.length}</b> ${geplaatst.length === 1 ? 'herinnering' : 'herinneringen'} gedeeld!` : '';
@@ -556,9 +670,11 @@
     $('meld-tekst').textContent = {
       foto: 'Sta je op deze foto en wil je dat liever niet, of klopt er iets niet? Na het melden is de foto meteen niet meer te zien. De rest van de herinnering blijft staan.',
       verhaal: 'Sta je in deze herinnering en wil je dat liever niet, of klopt er iets niet? Na het melden is de hele herinnering meteen niet meer te zien. Gaat het om één foto? Meld dan alleen die, in de grote weergave.',
-      reactie: 'Vind je dit bericht niet oké? Na het melden is het meteen niet meer te zien.',
+      reactie: reacties.find(r => r.id === id)?.beeld
+        ? 'Sta je op deze foto en wil je dat liever niet, of vind je dit bericht niet oké? Na het melden is het bericht met de foto meteen niet meer te zien.'
+        : 'Vind je dit bericht niet oké? Na het melden is het meteen niet meer te zien.',
     }[soort] + ' Het reüniecomité kijkt ernaar en neemt zo nodig contact met je op.';
-    $('meld-noot').hidden = soort !== 'foto';
+    $('meld-noot').hidden = !(soort === 'foto' || reacties.find(r => r.id === id)?.beeld);
     $('meld-reden').value = ''; $('meld-fout').hidden = true;
     $('meld').showModal();
   }
@@ -734,7 +850,8 @@
   }
 
   // Photos of your own you can still add (30 per person; taken-out ones come free on saving).
-  const ruimte = () => MAX + weg.length - herinneringen.filter(h => h.eigen).reduce((a, h) => a + h.fotos.length, 0);
+  const ruimte = () => MAX + weg.length - herinneringen.filter(h => h.eigen).reduce((a, h) => a + h.fotos.length, 0)
+    - reacties.filter(r => r.eigen && r.beeld).length;
   const klaar = k => k.f || k.klein;
   function toonKeuzes() {
     $('f-keuzes').innerHTML = keuzes.map((k, i) => {
@@ -904,7 +1021,7 @@
     const r = d.r, nieuw = isNieuweR(r) || d.re.some(isNieuweR);
     return `<article class="post${nieuw ? ' nieuw' : ''}" id="bericht-${E(r.id)}">
       <div class="kop">${rondje(r)}<div><span class="wie">${E(r.eigen ? Reunie.naam(r) || 'jij' : wieR(r))}</span><br><span class="wanneer">${wanneer(r.aangemaakt)}</span></div></div>
-      <p class="tekst">${tekstHtml(r.tekst)}</p>
+      ${r.tekst ? `<p class="tekst">${tekstHtml(r.tekst)}</p>` : ''}${r.beeld ? `<div class="tekst">${reFotoKnop(r)}</div>` : ''}
       <div class="voet"><button class="linkbtn" type="button" data-reageer="${E(d.sleutel)}">Reageer</button>${rActies(r)}</div>
       ${draadHtml(d, 'ouder:' + r.id, `Reageer op ${roepnaam(r) === 'jij' ? 'je bericht' : roepnaam(r)}…`)}
     </article>`;
@@ -933,7 +1050,7 @@
   function deurKletsen() {
     $('d-kletsen-n').textContent = reacties.length;
     const r = reacties.at(-1);
-    $('d-kletsen-voor').textContent = r ? `${roepnaam(r).replace(/^jij$/, 'Jij')}: “${r.tekst.replace(/\s+/g, ' ')}”` : 'Zeg jij als eerste iets?';
+    $('d-kletsen-voor').textContent = r ? `${roepnaam(r).replace(/^jij$/, 'Jij')}: ${r.tekst ? `“${r.tekst.replace(/\s+/g, ' ')}”` : '📷 een foto'}` : 'Zeg jij als eerste iets?';
     const sinds = Date.parse(leesGezien() || '') || Date.now() - 7 * 864e5;
     const n = reacties.filter(x => !x.eigen && Date.parse(x.aangemaakt) > sinds).length;
     $('d-kletsen-vlag').textContent = n; $('d-kletsen-vlag').hidden = !n;
@@ -960,7 +1077,8 @@
                           : '<div class="card lege"><p style="margin:0"><b>Het is nog stil rond het kampvuur.</b> Zeg jij als eerste iets?</p></div>');
     $('stroom').querySelectorAll('form.antw').forEach(f => {
       const v = bezig[f.dataset.doel];
-      if (v) { f.hidden = false; f.querySelector('input').value = v; }
+      if (v || reFoto.has(f.dataset.doel)) f.hidden = false;
+      if (v) f.querySelector('input').value = v;
       if (f.dataset.doel === focus) f.querySelector('input').focus({ preventScroll: true });
     });
   }
@@ -1000,10 +1118,21 @@
     return true;
   }
 
+  // To a loose message at Kletsen (with its answers), highlighted.
+  function naarBericht(los) {
+    if ($('tab-kletsen').hidden) tab('kletsen');
+    const i = draden().findIndex(d => d.sleutel === los);
+    if (i >= aantalTonen) { aantalTonen = i + 1; toonKletsen(); }
+    const el = los && document.getElementById('bericht-' + los);
+    if (!el) return false;
+    el.scrollIntoView({ block: 'center' }); el.classList.remove('gevonden'); void el.offsetWidth; el.classList.add('gevonden');
+    return true;
+  }
+
   $('zeg').addEventListener('submit', async e => {
     e.preventDefault();
     const tekst = $('zeg-tekst').value.trim();
-    if (!tekst) return $('zeg-tekst').focus();
+    if (!tekst && !reFoto.has('zeg')) return $('zeg-tekst').focus();
     $('zeg-knop').disabled = true; $('zeg-fout').hidden = true; $('k-bedankt').hidden = true;
     try {
       await plaats(tekst, null);
@@ -1073,12 +1202,8 @@
     if (DOEL.startsWith('bericht-')) {
       const r = reacties.find(x => x.id === DOEL.slice(8));
       if (r && r.soort !== 'los' && r.soort !== 'antwoord') return naarItem(r.soort + ':' + r.ref);
-      const los = r?.soort === 'antwoord' ? r.ref : r?.id;
-      const i = draden().findIndex(d => d.sleutel === los);
-      if (i >= aantalTonen) { aantalTonen = i + 1; toonKletsen(); }
-      const el = los && document.getElementById('bericht-' + los);
-      if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('gevonden'); }
-      else $('stroom').insertAdjacentHTML('beforebegin', '<p class="note">Dit bericht staat hier niet meer: misschien is het verwijderd.</p>');
+      if (!naarBericht(r?.soort === 'antwoord' ? r.ref : r?.id))
+        $('stroom').insertAdjacentHTML('beforebegin', '<p class="note">Dit bericht staat hier niet meer: misschien is het verwijderd.</p>');
     } else if (DOEL.startsWith('verhaal-')) {
       if (!naarItem('verhaal:' + DOEL.slice(8))) niet('Deze herinnering');
     } else if (DOEL.startsWith('foto-')) {

@@ -751,7 +751,8 @@
     $('reactie-beoordelen').innerHTML = reactieBeoordeling.map(r => `<article class="verhaal" data-reactie="${E(r.id)}">
         <div class="meta"><span class="pill wacht">gemeld</span> door ${E(r.gemeld_door || 'iemand')} op ${datum(r.gemeld_op)}${r.melding ? `: “${E(r.melding)}”` : ''}
           · ${E(waar(r))} · van ${E(r.auteur_naam || 'onbekend')} · nu niet zichtbaar</div>
-        <p>${E(r.tekst).replace(/\n/g, '<br>')}</p>
+        ${r.tekst ? `<p>${E(r.tekst).replace(/\n/g, '<br>')}</p>` : ''}
+        ${r.beeld ? `<p><img class="re-beoordeel" src="${E(beoordeelUrls[r.beeld + '-klein.jpg'] || '')}" alt="Foto in het bericht"></p>` : ''}
         <div class="acties"><button class="btn ghost" type="button" data-ractie="tonen">Weer tonen</button><button class="btn danger" type="button" data-ractie="weghalen">Weghalen…</button></div>
       </article>`).join('') || '<p class="muted" style="margin:0">Geen gemelde berichten.</p>';
   }
@@ -759,9 +760,10 @@
     const b = e.target.closest('button[data-ractie]');
     if (!b) return;
     const actie = b.dataset.ractie, id = b.closest('[data-reactie]').dataset.reactie;
-    if (actie === 'weghalen' && !confirm('Dit bericht weghalen? Reacties erop gaan mee. Dat kan niet ongedaan worden gemaakt.')) return;
+    const r = reactieBeoordeling.find(x => x.id === id);
+    if (actie === 'weghalen' && !confirm(`Dit bericht${r?.beeld ? ' met de foto' : ''} weghalen? Reacties erop gaan mee. Dat kan niet ongedaan worden gemaakt.`)) return;
     b.disabled = true;
-    try { await Data.beoordeelReactie(id, actie); await laadBeoordelen(); }
+    try { await Data.beoordeelReactie(id, actie, r?.beeld || null); await laadBeoordelen(); }
     catch (err) { alert('Dat lukte niet: ' + err.message); b.disabled = false; }
   });
 
@@ -779,7 +781,8 @@
       [beoordeling, profielBeoordeling, reactieBeoordeling] = await Promise.all([Data.herinneringenTeBeoordelen(),
         Data.profielfotosTeBeoordelen().catch(() => []), Data.reactiesTeBeoordelen().catch(() => [])]);
       const [urls, opslag] = await Promise.all([
-        Data.fotoUrls([...beoordeling.flatMap(h => h.fotos.flatMap(f => [f.pad + '-klein.jpg', f.pad + '.jpg'])), ...profielBeoordeling.map(f => f.pad + '.jpg')]),
+        Data.fotoUrls([...beoordeling.flatMap(h => h.fotos.flatMap(f => [f.pad + '-klein.jpg', f.pad + '.jpg'])), ...profielBeoordeling.map(f => f.pad + '.jpg'),
+          ...reactieBeoordeling.filter(r => r.beeld).map(r => r.beeld + '-klein.jpg')]),
         Data.fotoOpslag()]);
       beoordeelUrls = urls;
       toonBeoordelen();

@@ -538,6 +538,23 @@ form.zeg { display: flex; gap: 10px; align-items: flex-start; padding: 12px; }
 form.antw { display: flex; gap: 8px; }
 .antw input { padding: 7px 12px; border-radius: 999px; font-size: 14px; }
 .antw .btn { padding: 6px 14px; font-size: 14px; flex: none; }
+/* A photo in a message: 📷 beside the field, the chosen photo above it, the photo in the bubble */
+form.antw { flex-wrap: wrap; }
+.antw input { flex: 1; min-width: 0; }
+.antw .cam, .zeg .cam { flex: none; width: 36px; height: 36px; padding: 0; font-size: 16px; line-height: 1; border: 1px solid var(--line); border-radius: 50%; background: var(--card); cursor: pointer; }
+.zeg .cam { width: 44px; height: 44px; font-size: 18px; }
+.antw .cam:hover, .zeg .cam:hover { border-color: var(--brand); }
+.zeg-veld { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.zeg-veld textarea { width: 100%; }
+.re-keuze { flex-basis: 100%; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.re-keuze img { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; }
+.re-foto { display: block; padding: 0; margin: 6px 0 2px; border: 0; background: none; border-radius: 10px; overflow: hidden; cursor: zoom-in; max-width: min(240px, 100%); }
+.re-foto img { display: block; max-width: 100%; max-height: 260px; border-radius: 10px; background: var(--chip); }
+.post .tekst .re-foto { max-width: min(320px, 100%); }
+.post .tekst .re-foto img { max-height: 320px; }
+.lb-reacties .cam { background: transparent; border-color: rgba(255, 255, 255, .3); }
+.lb-reacties .re-keuze { color: #aab3c5; }
+img.re-beoordeel { max-width: 220px; max-height: 220px; border-radius: 8px; }
 .meer-re { justify-self: start; font-size: 13.5px; }
 .hart.re-knop { color: var(--brand); }
 .hart.re-knop:hover, .hart.re-knop.aan { border-color: var(--brand); color: var(--brand); background: color-mix(in srgb, var(--brand) 10%, var(--card)); }

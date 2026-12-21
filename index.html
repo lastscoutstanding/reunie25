@@ -135,7 +135,7 @@
         return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })
           : d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' });
       };
-      const regels = reacties.slice(-3).reverse().map(r => `<a href="kampvuur.html#bericht-${E(r.id)}"><span class="t"><b>${E(wie(r))}</b>${waar[r.soort]}: ${E(r.tekst.replace(/\s+/g, ' '))}</span>
+      const regels = reacties.slice(-3).reverse().map(r => `<a href="kampvuur.html#bericht-${E(r.id)}"><span class="t"><b>${E(wie(r))}</b>${waar[r.soort]}: ${r.beeld ? '📷 ' : ''}${E(r.tekst.replace(/\s+/g, ' ')) || (r.beeld ? 'een foto' : '')}</span>
         <span class="wanneer">${E(wanneer(r.aangemaakt))}</span></a>`).join('');
       kaarten.push(`<div class="card kletsen"><p class="soort">Kletsen</p><div class="laatst">${regels}</div><a class="verder heel" href="kampvuur.html#kletsen">Praat mee →</a></div>`);
     }

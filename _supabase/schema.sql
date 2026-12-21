@@ -606,7 +606,8 @@ begin
   elsif actie = 'aanpassen' then
     update verhalen v set titel = nieuwe_titel, tekst = nieuwe_tekst where v.id = verhaal;
   elsif actie = 'verwijderen' then
-    return query select f.pad from fotos f where f.verhaal = beoordeel_verhaal.verhaal;
+    return query select f.pad from fotos f where f.verhaal = beoordeel_verhaal.verhaal
+                 union all select r.beeld from reacties r where r.verhaal = beoordeel_verhaal.verhaal and r.beeld is not null;
     delete from verhalen v where v.id = verhaal;
   else
     raise exception 'onbekende actie' using errcode = '22023';
@@ -737,7 +738,7 @@ language plpgsql security definer set search_path = public
 as $$
 begin
   if auth.uid() is null or current_setting('reunie.comite', true) = '1' then return new; end if;
-  if (select count(*) from fotos where auteur = auth.uid() and status <> 'afgewezen') >= 30 then
+  if fotos_geteld(auth.uid()) >= fotos_max(auth.uid()) then      -- see "photo in a message" below
     raise exception 'max' using errcode = '22023';
   end if;
   if not exists (select 1 from verhalen v where v.id = new.verhaal and v.auteur = auth.uid()) then
@@ -773,7 +774,9 @@ create policy "eigen foto verwijderen" on public.fotos
 -- dossiers: visible ones (participants) and all (who manages the Speurtocht). A dossier whose
 -- image was replaced (speurtocht/<dossier>-…, e.g. someone made unrecognisable) only shows the
 -- new version to participants, not the original (3 December 2026).
--- plpgsql, so it may refer to public.profielfotos and public.dossiers, created further down.
+-- Photos in messages (reactie/<uuid>): your own, all (comité), and visible messages whose
+-- herinnering or loose message is visible too (participants).
+-- plpgsql, so it may refer to public.profielfotos, public.dossiers and public.reacties, created further down.
 create or replace function public.foto_zichtbaar(naam text)
 returns boolean
 language plpgsql stable security definer set search_path = public
@@ -787,6 +790,12 @@ begin
   or exists (select 1 from profielfotos p
     where naam = p.pad || '.jpg'
       and (p.auteur = auth.uid() or public.is_beheerder() or (p.status = 'zichtbaar' and public.mag_verhalen())))
+  or exists (select 1 from reacties r
+    where naam in (r.beeld || '.jpg', r.beeld || '-klein.jpg')
+      and (r.auteur = auth.uid() or public.is_beheerder()
+           or (r.status = 'zichtbaar' and public.mag_verhalen()
+               and (r.verhaal is null or exists (select 1 from verhalen v where v.id = r.verhaal and v.status = 'geplaatst'))
+               and (r.ouder is null or exists (select 1 from reacties o where o.id = r.ouder and o.status = 'zichtbaar')))))
   or exists (select 1 from dossiers o
     where (public.mag_speur_beheren()
            and naam in (o.pad || '.jpg', o.pad || '-klein.jpg', coalesce(o.beeld, o.pad) || '.jpg', o.beeld || '-klein.jpg'))
@@ -912,15 +921,19 @@ begin
 end;
 $$;
 
--- Comité: photo paths of a participant, to delete the files before removing the registration.
+-- Comité (or you yourself): photo paths of a participant, to delete the files before removing
+-- the registration. plpgsql, so it may refer to public.reacties, created further down.
 create or replace function public.fotos_van(deelnemer uuid)
 returns setof text
 language plpgsql stable security definer set search_path = public
 as $$
 begin
-  if not is_beheerder() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  if not is_beheerder() and deelnemer is distinct from auth.uid() then
+    raise exception 'alleen voor het comite' using errcode = '42501';
+  end if;
   return query select pad from fotos where auteur = deelnemer
-               union all select pad from profielfotos where auteur = deelnemer;
+               union all select pad from profielfotos where auteur = deelnemer
+               union all select beeld from reacties where auteur = deelnemer and beeld is not null;
 end;
 $$;
 
@@ -1424,14 +1437,71 @@ create index if not exists reacties_aangemaakt on public.reacties (aangemaakt);
 alter table public.reacties enable row level security;
 revoke all on table public.reacties from anon, authenticated;
 
+-- A photo in a message (December 2026): beeld = 'reactie/<uuid>', files <beeld>.jpg (1600 px) and
+-- <beeld>-klein.jpg (400 px), made in the browser. No user id in the path (like profile photos),
+-- so a photo cannot tie an anonymous herinnering to someone. Visible at once, like the message;
+-- "Meld het" hides the whole message. Counts toward the photos per person. The row comes first,
+-- then the files (storage rule mijn_reactie_bestand); the files of a removed message are
+-- orphans that anyone logged in may delete (reactie_wees), so cascades can be cleaned up.
+-- A message may be only a photo (empty text).
+alter table public.reacties add column if not exists beeld text check (beeld ~ '^reactie/[0-9a-f-]{36}$');
+create unique index if not exists reacties_beeld on public.reacties (beeld);
+alter table public.reacties drop constraint if exists reacties_tekst_check;
+alter table public.reacties add constraint reacties_tekst_check
+  check (char_length(tekst) <= 500 and (tekst <> '' or beeld is not null));
+
+-- Photos of a person that count toward the maximum: in herinneringen (not rejected) and in messages.
+create or replace function public.fotos_geteld(wie uuid)
+returns int
+language sql stable security definer set search_path = public
+as $$ select (select count(*)::int from fotos where auteur = wie and status <> 'afgewezen')
+           + (select count(*)::int from reacties where auteur = wie and beeld is not null); $$;
+-- The maximum per person. One place, so it can later differ per person.
+create or replace function public.fotos_max(wie uuid)
+returns int
+language sql stable set search_path = public
+as $$ select 30; $$;
+
+create or replace function public.mijn_reactie_bestand(naam text)
+returns boolean
+language sql stable security definer set search_path = public
+as $$ select exists (select 1 from reacties r where naam in (r.beeld || '.jpg', r.beeld || '-klein.jpg') and r.auteur = auth.uid()); $$;
+create or replace function public.reactie_wees(naam text)
+returns boolean
+language sql stable security definer set search_path = public
+as $$ select naam like 'reactie/%'
+         and not exists (select 1 from reacties r where naam in (r.beeld || '.jpg', r.beeld || '-klein.jpg')); $$;
+
+drop policy if exists "reactiefoto uploaden" on storage.objects;
+create policy "reactiefoto uploaden" on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'fotos' and public.mijn_reactie_bestand(name));
+drop policy if exists "reactiefoto wees" on storage.objects;
+create policy "reactiefoto wees" on storage.objects
+  for select to authenticated
+  using (bucket_id = 'fotos' and public.reactie_wees(name));
+drop policy if exists "reactiefoto verwijderen" on storage.objects;
+create policy "reactiefoto verwijderen" on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'fotos' and (public.mijn_reactie_bestand(name) or public.reactie_wees(name)));
+
+revoke all on function public.fotos_geteld(uuid) from public, anon, authenticated;
+revoke all on function public.fotos_max(uuid) from public, anon, authenticated;
+revoke all on function public.mijn_reactie_bestand(text) from public, anon, authenticated;
+revoke all on function public.reactie_wees(text) from public, anon, authenticated;
+grant execute on function public.mijn_reactie_bestand(text) to authenticated;
+grant execute on function public.reactie_wees(text) to authenticated;
+
 -- Visible messages for participants and the comité, oldest first:
 --   soort 'los' (loose message), 'antwoord' (ref = the loose message), 'verhaal' or 'foto'
 --   (ref = that item, placed only). Answers to a hidden loose message are left out too.
 --   schrijver: the author of the story or photo reacts. If that item was shared without a name,
 --   the name stays hidden there too (the page shows "schrijver").
 --   gezicht: newest visible profile photo (nu, else toen), only when a name is shown.
+--   beeld: the photo in the message (path without extension), or null.
+drop function if exists public.reacties_lijst();
 create or replace function public.reacties_lijst()
-returns table (id uuid, soort text, ref uuid, tekst text, eigen boolean, schrijver boolean,
+returns table (id uuid, soort text, ref uuid, tekst text, beeld text, eigen boolean, schrijver boolean,
                voornaam text, bijnaam text, achternaam text, gezicht text, aangemaakt timestamptz)
 language plpgsql stable security definer set search_path = public
 as $$
@@ -1461,7 +1531,7 @@ begin
              case when not r.anoniem and d.toon_achternaam and d.achternaam <> '' then d.achternaam end as an
       from r left join deelnemers d on d.id = r.auteur
     )
-    select n.id, n.soort, n.ref, n.tekst, n.auteur = auth.uid(), coalesce(n.schrijver, false),
+    select n.id, n.soort, n.ref, n.tekst, n.beeld, n.auteur = auth.uid(), coalesce(n.schrijver, false),
            n.vn, n.bn, n.an,
            case when coalesce(n.vn, n.bn, n.an) is not null then
              (select p.pad from profielfotos p where p.auteur = n.auteur and p.status = 'zichtbaar'
@@ -1491,17 +1561,24 @@ $$;
 
 -- Place a message: loose (all null), an answer to a loose message, or a reaction on a placed
 -- story or photo. At most 30 per hour per person. Returns the new id.
-create or replace function public.plaats_reactie(tekst text, verhaal uuid default null, foto uuid default null, ouder uuid default null)
+-- beeld: 'reactie/<uuid>' when a photo comes with it (the site uploads the files right after).
+drop function if exists public.plaats_reactie(text, uuid, uuid, uuid);
+create or replace function public.plaats_reactie(tekst text, verhaal uuid default null, foto uuid default null,
+                                                 ouder uuid default null, beeld text default null)
 returns uuid
 language plpgsql security definer set search_path = public
 as $$
 #variable_conflict use_variable
 declare
-  t text := trim(tekst);
+  t text := trim(coalesce(tekst, ''));
   nieuw uuid;
 begin
   if not mag_verhalen() then raise exception 'alleen voor deelnemers' using errcode = '42501'; end if;
-  if t = '' or char_length(t) > 500 then raise exception 'lengte' using errcode = '22023'; end if;
+  if (t = '' and beeld is null) or char_length(t) > 500 then raise exception 'lengte' using errcode = '22023'; end if;
+  if beeld is not null then
+    if beeld !~ '^reactie/[0-9a-f-]{36}$' then raise exception 'pad' using errcode = '22023'; end if;
+    if fotos_geteld(auth.uid()) >= fotos_max(auth.uid()) then raise exception 'max' using errcode = '22023'; end if;
+  end if;
   if num_nonnulls(verhaal, foto, ouder) > 1 then raise exception 'onbekend doel' using errcode = '22023'; end if;
   -- Since December 2026 reactions belong to the herinnering, also when placed on one of its photos.
   if foto is not null then
@@ -1517,7 +1594,7 @@ begin
   if (select count(*) from reacties r where r.auteur = auth.uid() and r.aangemaakt > now() - interval '1 hour') >= 30 then
     raise exception 'te_snel' using errcode = '54000';
   end if;
-  insert into reacties (auteur, verhaal, foto, ouder, tekst) values (auth.uid(), verhaal, foto, ouder, t)
+  insert into reacties (auteur, verhaal, foto, ouder, tekst, beeld) values (auth.uid(), verhaal, foto, ouder, t, beeld)
     returning id into nieuw;
   return nieuw;
 end;
@@ -1547,8 +1624,9 @@ end;
 $$;
 
 -- Comité: reported messages, oldest report first, with the full author name and where it was.
+drop function if exists public.reacties_te_beoordelen();
 create or replace function public.reacties_te_beoordelen()
-returns table (id uuid, soort text, ref uuid, ref_naam text, tekst text, melding text, gemeld_door text,
+returns table (id uuid, soort text, ref uuid, ref_naam text, tekst text, beeld text, melding text, gemeld_door text,
                gemeld_op date, auteur_naam text, aangemaakt timestamptz, bijgewerkt timestamptz)
 language plpgsql stable security definer set search_path = public
 as $$
@@ -1561,7 +1639,7 @@ begin
                 when r.ouder is not null then 'antwoord' else 'los' end,
            coalesce(r.verhaal, r.foto, r.ouder),
            coalesce(v.titel, nullif(f.titel, ''), left(o.tekst, 60)),
-           r.tekst, r.melding, r.gemeld_door, r.gemeld_op,
+           r.tekst, r.beeld, r.melding, r.gemeld_door, r.gemeld_op,
            coalesce(nullif(trim(d.voornaam || ' ' || d.achternaam), ''), u.email::text), r.aangemaakt, r.bijgewerkt
     from reacties r
     left join verhalen v on v.id = r.verhaal left join fotos f on f.id = r.foto left join reacties o on o.id = r.ouder
@@ -1591,7 +1669,7 @@ $$;
 revoke all on function public.reacties_lijst() from public, anon, authenticated;
 revoke all on function public.aantal_reacties() from public, anon, authenticated;
 revoke all on function public.nieuwe_reacties(timestamptz) from public, anon, authenticated;
-revoke all on function public.plaats_reactie(text, uuid, uuid, uuid) from public, anon, authenticated;
+revoke all on function public.plaats_reactie(text, uuid, uuid, uuid, text) from public, anon, authenticated;
 revoke all on function public.verwijder_reactie(uuid) from public, anon, authenticated;
 revoke all on function public.meld_reactie(uuid, text) from public, anon, authenticated;
 revoke all on function public.reacties_te_beoordelen() from public, anon, authenticated;
@@ -1599,7 +1677,7 @@ revoke all on function public.beoordeel_reactie(uuid, text) from public, anon, a
 grant execute on function public.reacties_lijst() to authenticated;
 grant execute on function public.aantal_reacties() to anon, authenticated;
 grant execute on function public.nieuwe_reacties(timestamptz) to authenticated;
-grant execute on function public.plaats_reactie(text, uuid, uuid, uuid) to authenticated;
+grant execute on function public.plaats_reactie(text, uuid, uuid, uuid, text) to authenticated;
 grant execute on function public.verwijder_reactie(uuid) to authenticated;
 grant execute on function public.meld_reactie(uuid, text) to authenticated;
 grant execute on function public.reacties_te_beoordelen() to authenticated;
@@ -3399,6 +3477,8 @@ begin
           'voorstellen', (select count(*)::int from voorstellen where aangemaakt > s),
           'fotos', (select count(*)::int from fotos where speur = 'voorgesteld' and status = 'geplaatst' and bijgewerkt > s)) end,
       'speur', case when spel then open_speur end,
+      -- Photos in messages are visible without review: the comité hears of them (makes a mail).
+      'reactiefotos', (select count(*)::int from reacties where status = 'zichtbaar' and beeld is not null and aangemaakt > s),
       -- Only information: does not make a mail by itself.
       'kampvuur', jsonb_build_object(
           'herinneringen', (select count(*)::int from verhalen where status = 'geplaatst' and aangemaakt > s),

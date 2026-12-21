@@ -164,8 +164,10 @@ const Reunie = (() => {
   // Badges of a public row, in the order of the card: years, club, taking part.
   function insignes(p) {
     const uit = [], rows = (p.takken || []).filter(r => r.van);
-    const jaren = new Set();             // calendar years since opgericht, double years once
-    for (const r of rows) for (let j = Math.max(r.van, opgericht()); j <= Math.min(r.tot ?? NU, NU); j++) jaren.add(j);
+    // Calendar years at Brandevoort, double years once. A row that started before opgericht
+    // started at another group, and nothing says when (or if) it became Brandevoort: not counted.
+    const jaren = new Set();
+    for (const r of rows.filter(r => r.van >= opgericht())) for (let j = r.van; j <= Math.min(r.tot ?? NU, NU); j++) jaren.add(j);
     const n = [25, 20, 15, 10, 5].find(n => jaren.size >= n);
     if (n) uit.push('jaar' + n);
     if (jaren.has(opgericht())) uit.push('uur');

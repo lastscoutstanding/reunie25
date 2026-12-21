@@ -3695,30 +3695,37 @@ grant execute on function public.dagmail_antwoorden_gemaild(text, uuid[]) to ano
 
 -- ---------------------------------------------------------------- insignes (badges on the card)
 -- Badges for taking part: thresholds, never a ranking. How far someone is, per badge:
---   { "foto": {"n": 3, "doel": 5}, "verhaal": {...}, "speur": {...} }
+--   { "foto": {"n": 3, "doel": 5, "meer": 15}, "verhaal": {...}, "speur": {...}, "vuur": {...}, "vogel": {...} }
+-- meer = the higher level (badge foto2 instead of foto), if there is one.
 -- Only placed herinneringen shared with a name count, so a badge never gives away who shared
 -- something anonymously. The album of the comité (speurtocht/...) does not count.
--- speur: faces this person named, on visible group photos.
+-- speur: faces this person named, on visible group photos. vuur: messages and reactions, not
+-- those on your own herinnering shared without a name. vogel: registered before 1 December 2026.
 create or replace function public.insigne_stand(wie uuid)
 returns jsonb
 language sql stable security definer set search_path = public
 as $$
   select jsonb_build_object(
-    'foto', jsonb_build_object('doel', 5, 'n', (select count(*) from fotos f join verhalen v on v.id = f.verhaal
+    'foto', jsonb_build_object('doel', 5, 'meer', 15, 'n', (select count(*) from fotos f join verhalen v on v.id = f.verhaal
         where f.auteur = wie and f.status = 'geplaatst' and v.status = 'geplaatst' and v.toon_naam and f.pad not like 'speurtocht/%')),
-    'verhaal', jsonb_build_object('doel', 1, 'n', (select count(*) from verhalen v
+    'verhaal', jsonb_build_object('doel', 1, 'meer', 5, 'n', (select count(*) from verhalen v
         where v.auteur = wie and v.status = 'geplaatst' and v.toon_naam and trim(v.tekst) <> ''
           and not exists (select 1 from fotos f where f.verhaal = v.id and f.pad like 'speurtocht/%'))),
-    'speur', jsonb_build_object('doel', 5, 'n', (select count(*) from cirkels c
+    'speur', jsonb_build_object('doel', 5, 'meer', 25, 'n', (select count(*) from cirkels c
         where c.genoemd_door = wie and (c.gezocht is not null or c.deelnemer is not null) and not c.gemeld
-          and dossier_zichtbaar(c.dossier))));
+          and dossier_zichtbaar(c.dossier))),
+    'vuur', jsonb_build_object('doel', 10, 'n', (select count(*) from reacties r
+        where r.auteur = wie and r.status = 'zichtbaar'
+          and not exists (select 1 from verhalen v where v.id = r.verhaal and v.auteur = wie and not v.toon_naam))),
+    'vogel', jsonb_build_object('doel', 1, 'n', (select count(*) from deelnemers d
+        where d.id = wie and d.sinds < date '2026-12-01')));
 $$;
 
--- The badges someone has, e.g. {foto,speur}.
+-- The badges someone has, e.g. {foto2,speur}.
 create or replace function public.insignes_van(wie uuid)
 returns text[]
 language sql stable security definer set search_path = public
-as $$ select coalesce(array_agg(s.key order by s.key), '{}') from jsonb_each(insigne_stand(wie)) s
+as $$ select coalesce(array_agg(s.key || case when (s.value ->> 'n')::int >= (s.value ->> 'meer')::int then '2' else '' end order by s.key), '{}') from jsonb_each(insigne_stand(wie)) s
         where (s.value ->> 'n')::int >= (s.value ->> 'doel')::int; $$;
 
 -- Your own progress, for Mijn inschrijving.

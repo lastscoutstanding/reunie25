@@ -205,14 +205,16 @@
     if (mist.length) open.push({ k: 'toennu', deel: (2 - mist.length) / 2, balk: true,
       tekst: [mist.length === 2 ? 'Voeg een foto van toen en van nu toe.' : `Voeg nog een foto van ${mist[0]} toe.`, 'inschrijven.html#fotos', 'Foto toevoegen'] });
     open.sort((a, b) => b.deel - a.deel).splice(3);
-    if (!lijst.length && !open.length) return;
+    // Asks once more for who registered before the form had this; gone when something is filled in.
+    const vraag = ik.jamborees.length || ik.eagle ? '' : `<p style="margin:${lijst.length || open.length ? '16px' : '0'} 0 0">🌍 Was jij op een World Jamboree, of ben je Eagle Scout? <a href="inschrijven.html#bijzonder">Vertel het ons</a>, dan krijg je er een insigne bij.</p>`;
+    if (!lijst.length && !open.length && !vraag) return;
     $('insignes').innerHTML = `<h2>Jouw insignes</h2>`
       + (lijst.length ? `<div class="ins-behaald">${lijst.map(k => `<div>${Reunie.insigneSvg(k)}${Reunie.INSIGNES[k].naam}</div>`).join('')}</div>` : '')
       + (open.length ? `${lijst.length ? '<h3 class="sub">Nog te halen</h3>' : ''}<div class="ins-open">${open.map(o => {
           const [doen, href, link] = o.tekst;
           return `<div>${Reunie.insigneSvg(o.k)}<div class="tx"><b>${Reunie.INSIGNES[o.k].naam}</b><small>${doen} <a href="${href}">${link} →</a></small>`
             + (o.balk ? `<div class="balk"><i style="width:${100 * o.deel}%"></i></div>` : '') + '</div></div>';
-        }).join('')}</div>` : '');
+        }).join('')}</div>` : '') + vraag;
     $('insignes').hidden = false;
   }
 

@@ -305,6 +305,8 @@
     return `<tr class="meer"><td colspan="4">
       Geboren in ${r.geboortejaar} (${Reunie.leeftijd(r.geboortejaar)} bij het jubileum in ${Reunie.jubileum()})<br>
       ${r.takken.length ? r.takken.map(t => E(takTekst(t))).join(' · ') : '<span class="muted">geen speltakken ingevuld</span>'}<br>
+      ${r.jamborees.length || r.eagle ? `Bijzonder: ${[r.jamborees.length ? `World Jamboree ${r.jamborees.map(j => E(Reunie.jamboreeTekst(j))).join(', ')}` : '', r.eagle ? 'Eagle Scout' : ''].filter(Boolean).join(' · ')}
+        <button class="linkbtn" type="button" data-bijzonder="${E(r.id)}">Weghalen</button><br>` : ''}
       <span class="muted">Op "Wie doen er mee?": ${toont.length ? toont.join(', ') : 'niets'}</span>
       ${r.geparkeerd ? `<p class="geparkeerd-noot">Geparkeerd sinds ${datum(r.geparkeerd.op)}${r.geparkeerd.door ? ` door ${E(r.geparkeerd.door)}` : ''}${r.geparkeerd.reden ? `: “${E(r.geparkeerd.reden)}”` : ''}. Staat niet op de site en kan niets bij het Kampvuur.</p>` : ''}
       <div class="acties" style="align-items:center">${Overleg.knop('deelnemer', r.id, volNaam(r), 'Overleg')}${r.geparkeerd
@@ -422,6 +424,17 @@
 
   $('zoek').addEventListener('input', toon);
   $('f-nieuw').addEventListener('change', toon);
+  // World Jamboree / Eagle Scout: the comité can only take it away (a joke).
+  $('rijen').addEventListener('click', async e => {
+    const knop = e.target.closest('[data-bijzonder]');
+    if (!knop) return;
+    const r = lijst.find(x => x.id === knop.dataset.bijzonder);
+    if (!confirm(`World Jamboree en Eagle Scout weghalen bij ${volNaam(r)}? Dan verdwijnt ook het insigne.`)) return;
+    knop.disabled = true;
+    try { await Data.wisBijzonder(r.id); Object.assign(r, { jamborees: [], eagle: false }); }
+    catch (err) { alert('Weghalen lukte niet: ' + err.message); }
+    toon();
+  });
   $('rijen').addEventListener('change', async e => {
     const id = e.target.dataset.erbij;
     if (!id) return;

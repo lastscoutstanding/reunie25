@@ -14,6 +14,7 @@
 //     toon: { voornaam, achternaam, bijnaam, leeftijd, takken }, what others may see
 //     sinds,                                                      registration date
 //     erbij: 'ja' | 'misschien' | 'nee', erbij_sinds,             coming? (participant and comité only)
+//     jamborees: [2007, 2011], eagle: bool,                       World Jamborees attended, Eagle Scout (badges)
 //     id, betaald }                 betaald: date the comité saw the payment, or null
 //
 // deelnemers() gives { totaal, erbij: { ja, misschien, nee }, personen }: counts only, never who.
@@ -94,6 +95,7 @@ const Data = (() => {
   const DEMO_KEY = 'reunie25.demo';
   const DEMO_SESSIE = 'reunie25.sessie';
   const DEMO_BETAALD = 'reunie25.demo.betaald';
+  const DEMO_BIJZONDER_WEG = 'reunie25.demo.bijzonderweg';   // sample ids whose jamborees / eagle the comité removed
   const DEMO_ERBIJ = 'reunie25.demo.erbij';            // { id: { erbij, sinds } } set by the comité
   const DEMO_COMITE = 'reunie25.demo.comite';
   const DEMO_DAGMAIL = 'reunie25.demo.dagmail';        // [e-mail] of comité members with the daily update on
@@ -154,6 +156,9 @@ const Data = (() => {
       bijnaam: r.toon.bijnaam !== false && r.bijnaam ? r.bijnaam : null,
       geboortejaar: r.toon.leeftijd ? r.geboortejaar : null,
       takken: r.toon.takken && r.takken?.length ? r.takken : null,
+      // Hidden together with the speltakken: a year says something about your age.
+      jamborees: r.toon.takken && r.jamborees?.length ? r.jamborees : null,
+      eagle: !!(r.toon.takken && r.eagle),
     };
   }
   // Without a "seen" time, the last 7 days count as new (same rule as nieuw_voor_mij() in the database).
@@ -194,6 +199,8 @@ const Data = (() => {
     ['Roos', 'Bekkers', 1989, ['Explorers'], [1, 0, 1, 0], [['Scouts', 2009, 2014]]],
     ['Pim', 'Aarts', 1991, ['Explorers'], [0, 0, 0, 0]],
   ];
+  // World Jamborees and Eagle Scout of the sample people, by index.
+  const VOORBEELD_BIJZONDER = { 9: { jamborees: [2015, 2019] }, 15: { jamborees: [2007], eagle: true } };
   const weg = () => lees(DEMO_WEG, []);
   const voorbeeldAlle = () => VOORBEELD.map(([voornaam, achternaam, geboortejaar, leden, [v, a, l, t], leiding = []]) => ({
     voornaam, achternaam, geboortejaar,
@@ -207,7 +214,7 @@ const Data = (() => {
   const alle = () => lees(DEMO_KEY, []);
   // Full sample records as the comité sees them, with made-up e-mail and dates.
   const voorbeeldVol = () => voorbeeldAlle().map((r, i) => ({
-    ...r, bijnaam: '', id: 'voorbeeld-' + i, sinds: `2026-12-${String(i + 1).padStart(2, '0')}`,
+    ...r, bijnaam: '', id: 'voorbeeld-' + i, ...(lees(DEMO_BIJZONDER_WEG, []).includes('voorbeeld-' + i) ? {} : VOORBEELD_BIJZONDER[i]), sinds: `2026-12-${String(i + 1).padStart(2, '0')}`,
     email: `${r.voornaam}.${r.achternaam}`.toLowerCase().replace(/\s+/g, '') + '@voorbeeld.nl',
     toon: { bijnaam: true, ...r.toon },
   })).filter(r => !weg().includes(r.id));
@@ -223,7 +230,7 @@ const Data = (() => {
     return { erbij: g.erbij, erbij_sinds: g.sinds };
   };
   const geparkeerdLijst = () => lees(DEMO_GEPARKEERD, {});
-  const metBetaald = r => r && { ...r, id: r.id || r.email, betaald: betaaldLijst()[r.id || r.email] || null, ...erbijVan(r),
+  const metBetaald = r => r && { ...r, jamborees: r.jamborees || [], eagle: !!r.eagle, id: r.id || r.email, betaald: betaaldLijst()[r.id || r.email] || null, ...erbijVan(r),
     geparkeerd: geparkeerdLijst()[r.id || r.email] || null };
   const telErbij = recs => {
     const n = { ja: 0, misschien: 0, nee: 0 };
@@ -1593,6 +1600,11 @@ const Data = (() => {
       schrijf(DEMO_ERBIJ, g);
       return sinds;
     },
+    async wisBijzonder(id) {
+      const list = alle(), eigen = list.find(r => (r.id || r.email) === id);
+      if (eigen) { Object.assign(eigen, { jamborees: [], eagle: false }); schrijf(DEMO_KEY, list); }
+      else schrijf(DEMO_BIJZONDER_WEG, [...lees(DEMO_BIJZONDER_WEG, []), id]);
+    },
     async zetBetaald(id, aan) {
       const lijst = betaaldLijst();
       if (aan) lijst[id] ||= new Date().toLocaleDateString('sv'); else delete lijst[id];
@@ -1648,12 +1660,12 @@ const Data = (() => {
   const naarRecord = r => r && ({
     email: r.email, voornaam: r.voornaam, achternaam: r.achternaam, bijnaam: r.bijnaam || '', geboortejaar: r.geboortejaar,
     takken: r.takken || [], sinds: r.sinds, id: r.id, betaald: r.betaald_op || null,
-    erbij: r.erbij || 'ja', erbij_sinds: r.erbij_sinds || r.sinds,
+    erbij: r.erbij || 'ja', erbij_sinds: r.erbij_sinds || r.sinds, jamborees: r.jamborees || [], eagle: !!r.eagle,
     toon: { voornaam: r.toon_voornaam, achternaam: r.toon_achternaam, bijnaam: r.toon_bijnaam ?? true, leeftijd: r.toon_leeftijd, takken: r.toon_takken },
   });
   const naarRij = (rec, id) => ({
     id, voornaam: rec.voornaam, achternaam: rec.achternaam || '', bijnaam: rec.bijnaam || '', geboortejaar: rec.geboortejaar,
-    takken: rec.takken || [], erbij: rec.erbij || 'ja',
+    takken: rec.takken || [], erbij: rec.erbij || 'ja', jamborees: rec.jamborees || [], eagle: !!rec.eagle,
     toon_voornaam: !!rec.toon.voornaam, toon_achternaam: !!rec.toon.achternaam, toon_bijnaam: rec.toon.bijnaam !== false,
     toon_leeftijd: !!rec.toon.leeftijd, toon_takken: !!rec.toon.takken,
   });
@@ -2174,6 +2186,10 @@ const Data = (() => {
       const t = await moetToken();
       await verzoek('/rest/v1/rpc/beoordeel_reactie', { method: 'POST', token: t, body: { reactie: id, actie } });
       if (actie === 'weghalen' && beeld) await wisBestanden([beeld], t);
+    },
+    // Comité: remove the World Jamborees and Eagle Scout someone filled in (a joke).
+    async wisBijzonder(id) {
+      await verzoek('/rest/v1/rpc/wis_bijzonder', { method: 'POST', token: await moetToken(), body: { deelnemer: id } });
     },
     async zetBetaald(id, aan) {
       const t = await moetToken();

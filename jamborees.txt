@@ -1,0 +1,20 @@
+# World Jamborees, voor "Bijzonder scoutverleden" op het inschrijfformulier.
+#
+# Formaat per regel:   jaar = land
+# De volgorde hier is de volgorde op het formulier.
+# Liep een Jamboree over de jaarwisseling, dan staat hier het tweede jaar
+# (Thailand 2002/2003, Chili 1998/1999, Australië 1987/1988).
+
+2023 = Zuid-Korea
+2019 = Verenigde Staten
+2015 = Japan
+2011 = Zweden
+2007 = Engeland
+2003 = Thailand
+1999 = Chili
+1995 = Nederland
+1991 = Zuid-Korea
+1988 = Australië
+1983 = Canada
+1975 = Noorwegen
+1971 = Japan

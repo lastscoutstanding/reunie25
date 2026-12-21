@@ -47,6 +47,18 @@
         <div class="takken" id="takken-leiding"></div>
       </fieldset>
 
+      <fieldset id="bijzonder" class="bijzonder">
+        <legend>Bijzonder scoutverleden <span class="muted" style="font-weight:400">(optioneel)</span></legend>
+        <small class="muted">Hier krijg je een insigne voor op je kaartje, zolang je speltakken zichtbaar zijn.</small>
+        <label class="check"><input type="checkbox" id="f-jamboree"> Ik was op een World Jamboree</label>
+        <div id="blok-jamboree" hidden>
+          <small class="muted">Als deelnemer, leiding of medewerker (IST). Een dagje kijken telt niet.</small>
+          <div class="edities" id="edities"></div>
+        </div>
+        <label class="check"><input type="checkbox" id="f-eagle"> Ik ben Eagle Scout</label>
+        <small class="muted onder">De hoogste rang bij de scouts in Amerika.</small>
+      </fieldset>
+
       <fieldset id="fotos">
         <legend>Foto's <span class="muted" style="font-weight:400">(optioneel)</span></legend>
         <small class="muted">Een foto van toen en een van nu. Snijd jezelf gewoon uit een groepsfoto: alleen het rondje wordt verstuurd, de rest van de foto blijft op je telefoon of computer. Alleen ingelogde deelnemers zien je foto's.</small>
@@ -190,6 +202,15 @@
   });
   $('f-jaar').addEventListener('input', () => { renderTakken(); preview(); });
   $('f-leiding').addEventListener('change', () => { $('blok-leiding').hidden = !$('f-leiding').checked; preview(); });
+  // Bijzonder scoutverleden: the editions come from jamborees.txt; a saved year that is no
+  // longer in there stays.
+  function toonEdities(gekozen = []) {
+    const lijst = [...Reunie.jamborees(), ...gekozen.filter(j => !Reunie.jamborees().some(x => x.jaar === j)).map(jaar => ({ jaar, land: '' }))];
+    $('edities').innerHTML = lijst.map(x => `<label class="check"><input type="checkbox" value="${x.jaar}"${gekozen.includes(x.jaar) ? ' checked' : ''}> ${x.jaar} ${Reunie.esc(x.land)}</label>`).join('');
+    $('f-jamboree').checked = gekozen.length > 0;
+    $('blok-jamboree').hidden = !gekozen.length;
+  }
+  $('bijzonder').addEventListener('change', () => { $('blok-jamboree').hidden = !$('f-jamboree').checked; preview(); });
   // Coming? Only the participant and the comité see the choice; it can be changed any time.
   const ERBIJ_TEKST = {
     ja: 'Fijn, we zien je graag in de Brandnetel!',
@@ -211,6 +232,8 @@
     return {
       voornaam: $('f-voor').value.trim(), achternaam: $('f-achter').value.trim(), bijnaam: $('f-bijnaam').value.trim(),
       email: $('f-email').value.trim(), geboortejaar: geboortejaar(), erbij: erbij(),
+      jamborees: $('f-jamboree').checked ? [...$('edities').querySelectorAll('input:checked')].map(i => +i.value).sort() : [],
+      eagle: $('f-eagle').checked,
       takken: [...rows('lid'), ...($('f-leiding').checked ? rows('leiding') : [])],
       toon: { voornaam: $('s-voor').checked, achternaam: $('s-achter').checked, bijnaam: $('s-bijnaam').checked, leeftijd: $('s-leeftijd').checked, takken: $('s-tak').checked },
     };
@@ -289,6 +312,7 @@
       if (x.tot && x.tot < x.van) return `Bij ${wat} ligt het tweede jaar vóór het eerste.`;
       if (x.van < MIN_JAAR || x.van > NU || (x.tot && x.tot > NU)) return `Vul bij ${wat} jaren in tussen ${MIN_JAAR} en ${NU}.`;
     }
+    if ($('f-jamboree').checked && !r.jamborees.length) return 'Vink aan op welke World Jamboree je was, of haal het vinkje weg.';
     if (!$('akkoord-rij').hidden && !$('f-akkoord').checked) return 'Ga akkoord met de privacyverklaring om je in te schrijven.';
     return '';
   }
@@ -340,12 +364,14 @@
     $('blok-leiding').hidden = !$('f-leiding').checked;
     $('s-voor').checked = r.toon.voornaam; $('s-achter').checked = r.toon.achternaam; $('s-bijnaam').checked = r.toon.bijnaam !== false;
     $('s-leeftijd').checked = r.toon.leeftijd; $('s-tak').checked = r.toon.takken;
+    toonEdities(r.jamborees || []); $('f-eagle').checked = !!r.eagle;
     const k = document.querySelector(`input[name=erbij][value="${r.erbij || 'ja'}"]`);
     if (k) { k.checked = true; erbijUitleg(); }
   }
 
   (async () => {
     await Reunie.laadSpeltakken();
+    toonEdities();
     let ik = null;
     try { ik = Data.ingelogd() ? await Data.ik() : null; } catch {}
     if (!ik && Data.ingelogd()) {
@@ -367,6 +393,8 @@
     }
     renderTakken(); preview();
     if (bewerken) laadFotos();
+    // The speltakken just pushed everything down: go to the block a link points to.
+    if (['#bijzonder', '#fotos'].includes(location.hash)) $(location.hash.slice(1)).scrollIntoView();
   })();
   $('comite-uit').addEventListener('click', async () => { await Data.uitloggen(); location.href = 'index.html'; });
 </script>

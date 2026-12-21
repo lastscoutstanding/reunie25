@@ -369,6 +369,13 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, .8); }
    yellow ring is for the card you jumped to from the home page (.gevonden). */
 .person.zelf { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
 .person .gespot { display: inline-block; margin-top: 8px; font-size: 13.5px; text-decoration: none; }
+/* Bijzonder scoutverleden on the form */
+#bijzonder, #fotos { scroll-margin-top: 70px; }
+.bijzonder .check { margin-top: 10px; }
+.bijzonder #blok-jamboree, .bijzonder .onder { display: block; margin-left: 26px; }
+.bijzonder .edities { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px 12px; margin: 8px 0 4px; font-size: 15px; }
+.bijzonder .edities .check { margin: 0; }
+
 /* Insignes: round patches on the card, and larger on Mijn inschrijving */
 .ins svg { display: block; width: 100%; height: 100%; }
 .inss { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-top: 10px; }

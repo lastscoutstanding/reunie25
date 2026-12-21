@@ -56,6 +56,12 @@ alter table public.deelnemers add column if not exists erbij_sinds date;
 update public.deelnemers set erbij_sinds = sinds where erbij_sinds is null;
 alter table public.deelnemers alter column erbij_sinds set default current_date;
 
+-- "Bijzonder scoutverleden" on the form: the years of the World Jamborees someone attended (names
+-- in jamborees.txt) and whether they are an Eagle Scout. Shown as badges, with the speltakken.
+alter table public.deelnemers add column if not exists jamborees int[] not null default '{}'
+  check (cardinality(jamborees) <= 20 and 1920 <= all (jamborees) and 2100 >= all (jamborees));
+alter table public.deelnemers add column if not exists eagle boolean not null default false;
+
 -- E-mail addresses of comité members. No policies: not readable through the API at all.
 create table if not exists public.beheerders (
   email text primary key
@@ -153,15 +159,19 @@ as $$
 declare
   betaald date := new.betaald_op;
   keuze   text := new.erbij;
+  jambo   int[] := new.jamborees;
+  arend   boolean := new.eagle;
 begin
   -- No login: SQL editor or table editor in the Supabase dashboard. Trusted, leave as is.
   if auth.uid() is null then return new; end if;
-  -- Someone else's row: only zet_betaald() and zet_erbij() (comité) get here.
-  -- Change nothing but betaald_op and erbij.
+  -- Someone else's row: only zet_betaald(), zet_erbij() and wis_bijzonder() (comité)
+  -- get here. Change nothing but betaald_op, erbij, jamborees and eagle.
   if tg_op = 'UPDATE' and old.id <> auth.uid() then
     new := old;
     new.betaald_op := betaald;
     new.erbij := keuze;
+    new.jamborees := jambo;
+    new.eagle := arend;
     if keuze is distinct from old.erbij then new.erbij_sinds := current_date; end if;
     new.bijgewerkt := now();
     return new;
@@ -279,7 +289,7 @@ create policy "eigen verhaal verwijderen" on public.verhalen
 -- plpgsql, so it may refer to public.profielfotos, which is created further down.
 drop function if exists public.publieke_deelnemers();
 create function public.publieke_deelnemers()
-returns table (voornaam text, achternaam text, bijnaam text, geboortejaar int, takken jsonb, foto_toen text, foto_nu text, comite boolean, insignes text[])
+returns table (voornaam text, achternaam text, bijnaam text, geboortejaar int, takken jsonb, foto_toen text, foto_nu text, comite boolean, insignes text[], jamborees int[], eagle boolean)
 language plpgsql stable security definer set search_path = public
 as $$
 declare
@@ -300,7 +310,9 @@ begin
          -- Badges for taking part (insigne_stand(), at the end of this file): only for participants,
          -- and only on a card that shows a name. The badges for years come from takken, on the page.
          case when kijk and (d.toon_voornaam or (d.toon_achternaam and d.achternaam <> '') or (d.toon_bijnaam and d.bijnaam <> ''))
-              then insignes_van(d.id) end
+              then insignes_van(d.id) end,
+         case when d.toon_takken and cardinality(d.jamborees) > 0 then d.jamborees end,
+         d.toon_takken and d.eagle
   from deelnemers d
   where (d.toon_voornaam or (d.toon_achternaam and d.achternaam <> '') or (d.toon_bijnaam and d.bijnaam <> '') or d.toon_leeftijd
      or (d.toon_takken and jsonb_array_length(d.takken) > 0))
@@ -372,6 +384,17 @@ begin
   if not is_beheerder() then raise exception 'alleen voor het comité' using errcode = '42501'; end if;
   update deelnemers set erbij = keuze where id = deelnemer returning erbij_sinds into datum;
   return datum;
+end;
+$$;
+
+-- Comité: remove the World Jamborees and Eagle Scout someone filled in (a joke). Never adds.
+create or replace function public.wis_bijzonder(deelnemer uuid)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if not is_beheerder() then raise exception 'alleen voor het comité' using errcode = '42501'; end if;
+  update deelnemers set jamborees = '{}', eagle = false where id = deelnemer;
 end;
 $$;
 
@@ -638,6 +661,7 @@ revoke all on function public.is_beheerder() from public, anon, authenticated;
 revoke all on function public.deelnemers_stempel() from public, anon, authenticated;
 revoke all on function public.zet_betaald(uuid, boolean) from public, anon, authenticated;
 revoke all on function public.zet_erbij(uuid, text) from public, anon, authenticated;
+revoke all on function public.wis_bijzonder(uuid) from public, anon, authenticated;
 revoke all on function public.aantal_erbij() from public, anon, authenticated;
 revoke all on function public.mijn_rol() from public, anon, authenticated;
 revoke all on function public.is_hoofdbeheerder() from public, anon, authenticated;
@@ -666,6 +690,7 @@ grant execute on function public.verwijder_mij() to authenticated;
 grant execute on function public.is_beheerder() to authenticated;
 grant execute on function public.zet_betaald(uuid, boolean) to authenticated;
 grant execute on function public.zet_erbij(uuid, text) to authenticated;
+grant execute on function public.wis_bijzonder(uuid) to authenticated;
 grant execute on function public.aantal_erbij() to anon, authenticated;
 grant execute on function public.mijn_rol() to authenticated;
 grant execute on function public.is_hoofdbeheerder() to authenticated;

@@ -42,9 +42,21 @@ const Reunie = (() => {
     return c;
   }
 
+  // jamborees.txt: "jaar = land" per line, in the order of the form. Only names for the badge
+  // World Jamboree, so the site works without it.
+  let jamboreeLijst = [];
+  const jamborees = () => jamboreeLijst;
+  async function laadJamborees() {
+    const r = await fetch('jamborees.txt', { cache: 'no-cache' });
+    if (r.ok) jamboreeLijst = [...(await r.text()).matchAll(/^\s*(\d{4})\s*=\s*(.+?)\s*$/gm)].map(m => ({ jaar: +m[1], land: m[2] }));
+  }
+  const jamboreeTekst = jaar => { const x = jamboreeLijst.find(j => j.jaar === jaar); return x ? `${jaar} (${x.land})` : String(jaar); };
+
   async function laadSpeltakken() {
+    const jambo = laadJamborees().catch(() => {});
     const r = await fetch('speltakken.txt', { cache: 'no-cache' });
     cfg = parse(await r.text());
+    await jambo;
     return cfg;
   }
 
@@ -178,13 +190,21 @@ const Reunie = (() => {
       `<path d="M11 30a13 13 0 0 1 26 0z" fill="${GEEL}"/><path d="M12 25l7-1c0-5 3.5-9 8-9 3.5 0 5.5 2 6 4.5l4 1.5-4 1.5c0 6-4 9.5-9.5 9.5-5 0-9-2.5-11.5-7z" fill="${NAVY}"/><circle cx="29" cy="19.5" r="1.3" fill="${WIT}"/><path d="M19.5 25c3 .2 5.5-.8 7-3 .8 4-3 6.5-7 3z" fill="#8ea8ec"/><path d="M11 33h26" stroke="${NAVY}" stroke-width="2" stroke-linecap="round"/>`) },
   };
   Object.assign(INSIGNES, {
+    // uitleg as a function: gets the public row's jamborees (years).
+    jamboree: { naam: 'World Jamboree', uitleg: jaren => {
+      const l = [...jaren].sort().map(jamboreeTekst);
+      return esc(`Was op de World Jamboree van ${l.length > 1 ? l.slice(0, -1).join(', ') + ' en ' + l.at(-1) : l[0]}.`);
+    }, svg: stof('#1f3270', '#f2b705', `<path d="M8.85 36.28A18 18 0 0 1 39.15 36.28 19.5 19.5 0 0 1 8.85 36.28z" fill="#2f86c1"/><g fill="none" stroke="#fff" stroke-width="1.1"><path d="M24 28v15.5M17.5 29.2c-1.6 4-2 8-1.7 12M30.5 29.2c1.6 4 2 8 1.7 12M10.5 34.2c8.5 2.6 18.5 2.6 27 0"/></g><path d="M24 10l-11 19h22z" fill="#fff"/><path d="M24 17.2l-4.2 11.8h8.4z" fill="#1f3270"/><g fill="#f2b705"><circle cx="12.5" cy="20" r="1"/><circle cx="35.5" cy="20" r="1"/><circle cx="15.5" cy="13.5" r=".8"/><circle cx="32.5" cy="13.5" r=".8"/></g>`) },
+    eagle: { naam: 'Eagle Scout', uitleg: 'Haalde de hoogste rang bij de scouts in Amerika.', svg: stof('#1f3270', '#c0c7d4',
+    `<path d="M24 17c-4-4-9-5.5-15-5 .5 3 1.5 5 3 6.5-.5.2-1 .2-1.5.2 1 2.5 2.5 4 4.5 5-.4.2-.8.3-1.3.3 1.8 2.5 4.3 4 7.3 4.2L19.5 35l4.5-2 4.5 2-1.5-6.8c3-.2 5.5-1.7 7.3-4.2-.5 0-.9-.1-1.3-.3 2-1 3.5-2.5 4.5-5-.5 0-1 0-1.5-.2 1.5-1.5 2.5-3.5 3-6.5-6-.5-11 1-15 5z" fill="#c98a3a"/><path d="M24 11.5c-2.6 0-4 1.9-4 4.3 0 2.7 1.8 4.7 4 6.2 2.2-1.5 4-3.5 4-6.2 0-2.4-1.4-4.3-4-4.3z" fill="#fff"/><path d="M22.6 17.3h2.8L24 21z" fill="#f2b705"/><circle cx="22.3" cy="15.5" r=".8" fill="#1d2433"/><circle cx="25.7" cy="15.5" r=".8" fill="#1d2433"/><path d="M19.5 35l1.2-5.3h6.6l1.2 5.3-4.5-2z" fill="#fff"/>`) },
     speur2: { naam: 'Meesterspeurder', uitleg: 'Gaf 25 gezichten of meer een naam in de Speurtocht.', svg: hoger(INSIGNES.speur.svg) },
     foto2: { naam: 'Hoffotograaf', uitleg: "Deelde 15 foto's of meer bij het Kampvuur.", svg: hoger(INSIGNES.foto.svg) },
     verhaal2: { naam: 'Kampvuurlegende', uitleg: 'Deelde 5 verhalen of meer bij het Kampvuur.', svg: hoger(INSIGNES.verhaal.svg) },
   });
   // Taking part, the most telling first; '2' = the higher level, which replaces the lower.
   const MEEDOEN = ['speur2', 'foto2', 'verhaal2', 'speur', 'foto', 'verhaal', 'vuur', 'bekend', 'toennu'];
-  // Badges of a public row, in the order of the card: years, two for taking part, club, the rest.
+  // Badges of a public row, in the order of the card: years, World Jamboree and Eagle Scout
+  // (rare, filled in on the form), two for taking part, club, the rest.
   // bekend and toennu follow from what a participant sees on the card (p.gespot, the profile photos).
   function insignes(p) {
     const uit = [], rows = (p.takken || []).filter(r => r.van);
@@ -204,16 +224,18 @@ const Reunie = (() => {
     if (p.gespot?.n >= 3) heeft.add('bekend');
     if (p.foto_toen && p.foto_nu) heeft.add('toennu');
     const mee = MEEDOEN.filter(k => heeft.has(k)), eerst = n ? uit.splice(0, 1) : [];
+    if (p.jamborees?.length) eerst.push('jamboree');
+    if (p.eagle) eerst.push('eagle');
     return [...eerst, ...mee.slice(0, 2), ...uit, ...mee.slice(2), ...(heeft.has('vogel') ? ['vogel'] : [])];
   }
   const insigneSvg = k => `<span class="ins">${INSIGNES[k].svg}</span>`;
   // The row on a card: at most four, or three and the rest behind "+N". A tap shows what it is for.
   // vast: no buttons (your own card on "Wie doen er mee?" is a link already).
-  function insigneRij(lijst, vast = false) {
+  function insigneRij(lijst, vast = false, p = {}) {
     if (!lijst.length) return '';
     const max = lijst.length > 4 ? 3 : 4;
     const een = (k, i) => vast ? `<span class="ins" role="img" aria-label="${INSIGNES[k].naam}" title="${INSIGNES[k].naam}">${INSIGNES[k].svg}</span>`
-      : `<button type="button" class="ins" data-insigne="${k}" aria-expanded="false" aria-label="${INSIGNES[k].naam}" title="${INSIGNES[k].naam}"${i >= max ? ' hidden' : ''}>${INSIGNES[k].svg}</button>`;
+      : `<button type="button" class="ins" data-insigne="${k}"${k === 'jamboree' ? ` data-jaren="${esc(p.jamborees.join(','))}"` : ''} aria-expanded="false" aria-label="${INSIGNES[k].naam}" title="${INSIGNES[k].naam}"${i >= max ? ' hidden' : ''}>${INSIGNES[k].svg}</button>`;
     const rest = lijst.length - max;
     return `<div class="inss">${(vast ? lijst.slice(0, max) : lijst).map(een).join('')}${rest <= 0 ? ''
       : vast ? `<span class="meer">+${rest}</span>` : `<button type="button" class="meer" data-insigne-meer aria-label="Nog ${rest} tonen">+${rest}</button>`}</div>`
@@ -232,7 +254,7 @@ const Reunie = (() => {
     if (!b) return;
     const dicht = b.getAttribute('aria-expanded') === 'true', k = INSIGNES[b.dataset.insigne];
     b.parentElement.querySelectorAll('[data-insigne]').forEach(x => x.setAttribute('aria-expanded', String(x === b && !dicht)));
-    b.parentElement.nextElementSibling.innerHTML = dicht ? '' : `<b>${k.naam}</b>: ${k.uitleg}`;
+    b.parentElement.nextElementSibling.innerHTML = dicht ? '' : `<b>${k.naam}</b>: ${typeof k.uitleg === 'function' ? k.uitleg(b.dataset.jaren.split(',').map(Number)) : k.uitleg}`;
   });
 
   // Person card from a public row {voornaam, achternaam, bijnaam, geboortejaar, takken}:
@@ -274,7 +296,7 @@ const Reunie = (() => {
     // Your own card is a link already, so there it is plain text.
     const sp = p.gespot?.n ? `📸 Gespot op ${p.gespot.n === 1 ? 'een groepsfoto' : `${p.gespot.n} groepsfoto's`}` : '';
     const spot = !sp ? '' : jij ? `<div class="gespot">${sp}</div>` : `<a class="gespot" href="${esc(p.gespot.href)}">${sp} →</a>`;
-    return `<${tag} class="person${jij ? ' zelf' : ''}"${id ? ` id="${id}"` : ''}${extra}>${g}${kop}${chips ? `<div class="tk">${chips}</div>` : ''}${insigneRij(insignes(p), jij)}${spot}${p.comite && !jij ? '<button class="linkbtn brief-knop" type="button" data-brief="">✉️ Stuur het comité een bericht</button>' : ''}${jij ? '<div class="naar">Mijn inschrijving →</div>' : ''}</${tag}>`;
+    return `<${tag} class="person${jij ? ' zelf' : ''}"${id ? ` id="${id}"` : ''}${extra}>${g}${kop}${chips ? `<div class="tk">${chips}</div>` : ''}${insigneRij(insignes(p), jij, p)}${spot}${p.comite && !jij ? '<button class="linkbtn brief-knop" type="button" data-brief="">✉️ Stuur het comité een bericht</button>' : ''}${jij ? '<div class="naar">Mijn inschrijving →</div>' : ''}</${tag}>`;
   }
 
   // Year fields (class "yr" with min/max): arrow up from empty starts at min (opgericht),
@@ -316,7 +338,7 @@ const Reunie = (() => {
   // otherwise the overview with their photos marked.
   const speurLink = (wie, l) => 'kampvuur.html#speurtocht' + (l.length === 1 ? '-' + l[0].dossier : '') + '~' + wie.slice(2);
 
-  return { DATUM, TIJD, agenda, erbijTekst, NU, laadSpeltakken, laadBetalen, euro, takken, opgericht, isRol, oudeNamen, takNaam, takPast, berekenJaren, jubileum, leeftijd, leeftijdTekst, knipoog, periode, esc, matcher, isVoor, naam, kaart, zelf, gezicht, gespot, speurLink, INSIGNES, insignes, insigneSvg };
+  return { DATUM, TIJD, agenda, erbijTekst, NU, laadSpeltakken, laadBetalen, euro, takken, opgericht, isRol, oudeNamen, takNaam, takPast, berekenJaren, jubileum, leeftijd, leeftijdTekst, knipoog, periode, esc, matcher, isVoor, naam, kaart, zelf, gezicht, gespot, speurLink, INSIGNES, insignes, insigneSvg, jamborees, jamboreeTekst };
 })();
 
 const $ = id => document.getElementById(id);

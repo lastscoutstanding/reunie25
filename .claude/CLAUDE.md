@@ -305,4 +305,4 @@ Besloten op 18 en 19 november 2026, na mockups:
 - [x] Brievenbus en meer foto's (21 december 2026): schema gedraaid en live getest door Bas (21 december 2026), werkt.
 - [ ] Brievenbus: de mail om 6:00 bij een ongelezen antwoord nog nakijken (kan pas de ochtend na een antwoord; werkt alleen als de dagelijkse update is ingesteld).
 - [ ] Speurtocht verder live testen: naam zetten als deelnemer, voorstel, link doorsturen, melden, koppelen, samenvoegen, spelbeheerder toevoegen en diens weergave.
-- [ ] Insignes (21 december 2026): schema opnieuw draaien (`insigne_stand()`, `insignes_van()`, `mijn_insignes()`, `publieke_deelnemers()` met kolom `insignes`); de SQL is niet lokaal getest. Daarna live testen: Speurneus, Fotograaf en Verhalenverteller op de kaartjes, en "Jouw insignes" op Mijn inschrijving.
+- [x] Insignes (21 december 2026): schema gedraaid en live getest door Bas (21 december 2026), werkt.

@@ -142,7 +142,7 @@
   </div>
 
   <div id="tab-overleg" hidden>
-    <p style="margin-top:0">Overleg binnen het comité, los of over een deelnemer, herinnering, foto of pagina. Alleen het comité ziet dit. Berichten worden niet gemaild. Is er iets nieuws voor jou, dan staat er een geel bolletje bij Beheer in het menu, op elke pagina.</p>
+    <p style="margin-top:0">Overleg binnen het comité, los of over een deelnemer, herinnering, foto of pagina. Alleen het comité ziet dit. Is er iets nieuws voor jou, dan staat er een geel bolletje bij Beheer in het menu, op elke pagina (en in de dagelijkse update als je die aan hebt). ✉️ Brievenbus = een bericht van een deelnemer: alleen wat je als <b>antwoord</b> verstuurt, ziet die persoon (op Mijn inschrijving, en de ochtend erna per mail als hij het nog niet las).</p>
     <div class="filters" style="margin-top:0">
       <div class="seg" id="ov-filter"></div>
       <button class="btn" type="button" id="ov-nieuw" style="padding:7px 16px;font-size:15px">+ Nieuw overleg</button>
@@ -903,7 +903,7 @@
   // Subject of a conversation, as a link to the item (a participant opens in this page).
   function onderwerpLink(g) {
     const tekst = E(Overleg.onderwerp(g.soort, g.ref_naam));
-    if (g.soort === 'deelnemer') {
+    if (g.soort === 'deelnemer' || g.soort === 'brief') {
       return lijst && !lijst.some(r => r.id === g.ref) ? `<span class="ond">${tekst} (verwijderd)</span>`
         : `<button type="button" class="ond" data-naar-deelnemer="${E(g.ref)}">${tekst} →</button>`;
     }
@@ -953,15 +953,63 @@
       </div>
       <div class="berichten">${g.berichten.map(b => b.systeem
         ? `<div class="systeem">${E(b.eigen ? 'Jij' : b.auteur_naam || '?')} ${E(b.tekst.replace(/(hot|open|done)$/, '«$1»'))} · ${tijd(b.aangemaakt)}</div>`
-        : `<div class="bericht${b.eigen ? ' mij' : ''}"><div class="wie"><span>${E(b.eigen ? 'Jij' : b.auteur_naam || '?')} · ${tijdLang(b.aangemaakt)}</span>${b.eigen ? `<button class="linkbtn" type="button" data-weg-bericht="${E(b.id)}">verwijderen</button>` : ''}</div>
+        : `<div class="bericht${b.eigen ? ' mij' : ''}${b.van_deelnemer ? ' van' : ''}${b.aan_deelnemer ? ' aan' : ''}"><div class="wie"><span>${briefWie(g, b)} · ${tijdLang(b.aangemaakt)}${b.aan_deelnemer && b.gemaild ? ' · gemaild' : ''}</span>${b.eigen ? `<button class="linkbtn" type="button" data-weg-bericht="${E(b.id)}">verwijderen</button>` : ''}</div>
             <p>${E(b.tekst).replace(/\n/g, '<br>')}</p></div>`).join('') || '<p class="muted" style="margin:0">Nog geen berichten.</p>'}</div>
+      ${g.soort === 'brief' ? briefBlok(g) : ''}
       <form class="antwoord" id="ov-antwoord">
-        <textarea id="ov-bericht" maxlength="1000" placeholder="Schrijf een bericht…" aria-label="Bericht"></textarea>
-        <button class="btn" type="submit" style="padding:10px 18px">Stuur</button>
+        <textarea id="ov-bericht" maxlength="1000" placeholder="${g.soort === 'brief' && briefAan ? `${E(briefNaam(g))} ziet dit antwoord` : 'Schrijf een bericht…'}" aria-label="Bericht">${g.soort === 'brief' ? E(briefPak()) : ''}</textarea>
+        <button class="btn" type="submit" style="padding:10px 18px">${g.soort === 'brief' && briefAan ? 'Antwoord' : 'Stuur'}</button>
       </form>
       <p class="err" id="ov-fout" hidden></p>`;
     history.replaceState(null, '', '#overleg-' + g.id);
   }
+
+  // ---- brievenbus: letters of participants in Overleg ----
+  // Writing in a letter conversation is internal unless "✉️ Antwoord aan …" is chosen: only that
+  // the participant sees (and gets by mail the next morning if not read on the site).
+  let briefAan = false, briefVan = null, briefVoorzet = '';   // briefVoorzet: suggested answer after raising the maximum
+  const briefPak = () => { const v = briefVoorzet; briefVoorzet = ''; return v; };
+  const briefNaam = g => (g.ref_naam || '').split(' ')[0] || 'de deelnemer';
+  const briefWie = (g, b) => b.van_deelnemer ? `✉️ ${E(g.ref_naam || b.auteur_naam || '?')} (deelnemer)`
+    : b.aan_deelnemer ? `✉️ Antwoord aan ${E(briefNaam(g))}, door ${E(b.eigen ? 'jou' : b.auteur_naam || '?')}`
+    : `${E(b.eigen ? 'Jij' : b.auteur_naam || '?')}${g.soort === 'brief' ? ' · intern' : ''}`;
+  const FOTOTEL = {};        // deelnemer id -> { geteld, max }
+  function briefBlok(g) {
+    if (briefVan !== g.id) { briefVan = g.id; briefAan = false; }
+    const r = lijst?.find(x => x.id === g.ref), t = FOTOTEL[g.ref], naam = briefNaam(g);
+    if (!t && r) Data.fotoTelling(g.ref).then(x => { FOTOTEL[g.ref] = x; if (gekozen === g.id) toonGesprek(); }).catch(() => {});
+    const mail = r ? `<a class="linkbtn" href="mailto:${E(r.email)}?subject=${encodeURIComponent('Je bericht aan het reüniecomité')}">✉️ Mail ${E(naam)}</a>` : '';
+    const fotos = !lijst ? '<span class="muted">Laden…</span>' : !r ? '<span class="muted">Deze inschrijving bestaat niet meer.</span>'
+      : `${g.vraag === 'fotos' ? `<b>📷 ${E(naam)} vraagt om meer foto's.</b> ` : ''}Foto's: ${t ? `${t.geteld} van de ${t.max}` : '…'}
+        <button class="btn ghost" type="button" data-fotomax="10">+10</button><button class="btn ghost" type="button" data-fotomax="20">+20</button>
+        <button class="btn ghost" type="button" data-fotomax="anders">Ander aantal…</button>`;
+    return `<div class="ov-fotos">${fotos}</div>
+      <div class="row" style="justify-content:space-between;align-items:center;gap:8px">
+        <div class="ov-brief-kies" role="group" aria-label="Aan wie">
+          <button type="button" data-brief-aan="0" class="${briefAan ? '' : 'on'}">Intern (alleen comité)</button><button type="button" data-brief-aan="1" class="${briefAan ? 'on aan' : ''}">✉️ Antwoord aan ${E(naam)}</button>
+        </div>${mail}</div>`;
+  }
+  $('ov-gesprek').addEventListener('click', async e => {
+    const k = e.target.closest('button[data-brief-aan]');
+    if (k) {
+      const tekst = $('ov-bericht')?.value || '';
+      briefAan = k.dataset.briefAan === '1'; toonGesprek();
+      $('ov-bericht').value = tekst; $('ov-bericht').focus();
+      return;
+    }
+    const m = e.target.closest('button[data-fotomax]');
+    if (!m) return;
+    const g = Overleg.lijst().find(x => x.id === gekozen), t = FOTOTEL[g?.ref];
+    if (!g || !t) return;
+    let max = m.dataset.fotomax === 'anders' ? +prompt(`Nieuw maximum aantal foto's voor ${briefNaam(g)} (nu ${t.max}; 30 = gewoon):`, t.max + 10) : t.max + +m.dataset.fotomax;
+    if (!max) return;
+    if (max < 30 || max > 1000) return alert('Kies een aantal tussen 30 en 1000.');
+    await ovActie(async () => {
+      await Data.zetFotoMax(g.ref, max, g.id);
+      FOTOTEL[g.ref] = { ...t, max };
+      briefAan = true; briefVoorzet = `Natuurlijk! Je kunt nu ${max} foto's delen. Veel plezier met uitzoeken.`;
+    }, m);
+  });
 
   async function laadOverleg() {
     await Overleg.klaar;
@@ -1013,7 +1061,8 @@
   $('ov-gesprek').addEventListener('submit', e => {
     e.preventDefault();
     const tekst = $('ov-bericht').value.trim();
-    if (tekst) ovActie(() => Data.stuurBericht(gekozen, tekst), e.target.querySelector('button'));
+    const g = Overleg.lijst().find(x => x.id === gekozen), aan = g?.soort === 'brief' && briefAan;
+    if (tekst) ovActie(() => Data.stuurBericht(gekozen, tekst, { aan }), e.target.querySelector('button[type=submit]'));
   });
   $('ov-gesprek').addEventListener('keydown', e => {   // Cmd/Ctrl+Enter sends
     if (e.target.id === 'ov-bericht' && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) $('ov-antwoord').requestSubmit();
@@ -1105,6 +1154,8 @@
     tegels();
     toon();
     if (huidig === 'inschrijvingen') tab('inschrijvingen');
+    // A letter opened before the registrations were in: now the address and the photo count can show.
+    if (gekozen && Overleg.lijst().find(x => x.id === gekozen)?.soort === 'brief') toonGesprek();
   })();
 </script>
 </body>

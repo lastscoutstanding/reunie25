@@ -170,14 +170,15 @@ const Reunie = (() => {
       return '<div class="person anon"><div class="name">Je bent niet zichtbaar in “Wie doen er mee?”</div><div class="meta">Je telt wel mee in het aantal.</div></div>';
     }
     const [tag, extra] = jij ? ['a', ' href="mijn.html" title="Naar je inschrijving"'] : ['div', ''];
-    const kop = `<div class="name">${naamTekst || '<span class="muted">Anoniem</span>'}${jij ? ' <span class="pill jij">jij</span>' : ''}</div>
+    // p.comite: on the comité (only for logged-in participants): a label, and the brievenbus (brievenbus.js).
+    const kop = `<div class="name">${naamTekst || '<span class="muted">Anoniem</span>'}${p.comite ? ' <span class="pill comite">comité</span>' : ''}${jij ? ' <span class="pill jij">jij</span>' : ''}</div>
       <div class="meta">${age || '&nbsp;'}</div>`;
     const g = gezicht(p.gezicht, klik && !jij);
     // p.gespot (optional): { n, href }, on how many Speurtocht group photos this person is named.
     // Your own card is a link already, so there it is plain text.
     const sp = p.gespot?.n ? `📸 Gespot op ${p.gespot.n === 1 ? 'een groepsfoto' : `${p.gespot.n} groepsfoto's`}` : '';
     const spot = !sp ? '' : jij ? `<div class="gespot">${sp}</div>` : `<a class="gespot" href="${esc(p.gespot.href)}">${sp} →</a>`;
-    return `<${tag} class="person${jij ? ' zelf' : ''}"${id ? ` id="${id}"` : ''}${extra}>${g}${kop}${chips ? `<div class="tk">${chips}</div>` : ''}${spot}${jij ? '<div class="naar">Mijn inschrijving →</div>' : ''}</${tag}>`;
+    return `<${tag} class="person${jij ? ' zelf' : ''}"${id ? ` id="${id}"` : ''}${extra}>${g}${kop}${chips ? `<div class="tk">${chips}</div>` : ''}${spot}${p.comite && !jij ? '<button class="linkbtn brief-knop" type="button" data-brief="">✉️ Stuur het comité een bericht</button>' : ''}${jij ? '<div class="naar">Mijn inschrijving →</div>' : ''}</${tag}>`;
   }
 
   // Year fields (class "yr" with min/max): arrow up from empty starts at min (opgericht),

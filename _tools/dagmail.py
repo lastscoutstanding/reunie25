@@ -265,6 +265,47 @@ def maak_mail(p, nu):
     return onderwerp, inhoud, '\n'.join(tekst)
 
 
+def maak_antwoord_mail(a):
+    """Brievenbus: the comité answered a participant, who has not read it on the site yet.
+    Returns (subject, html, text)."""
+    E = html.escape
+    onderwerp = 'Antwoord van het reüniecomité'
+    groet = f'Hoi {a["voornaam"]},' if a.get('voornaam') else 'Hoi,'
+    link = SITE + 'mijn.html#brieven'
+    berichten = a.get('berichten') or []
+    tekst = [groet, '', 'Het reüniecomité heeft je bericht beantwoord:' if len(berichten) == 1
+             else 'Het reüniecomité heeft je bericht beantwoord, in een paar berichten:', '']
+    for b in berichten:
+        tekst += [f'  {r}' for r in b['tekst'].splitlines()] + ([f'  – {b["wie"]}'] if b.get('wie') else []) + ['']
+    tekst += [f'Reageren kan op Mijn inschrijving: {link}', '', '--',
+              'Je krijgt deze mail omdat je het comité een bericht stuurde via de reünie-site. '
+              'Lees je het antwoord eerder op de site, dan krijg je geen mail.']
+    blokken = ''.join(
+        '<div style="border-left:3px solid #ffe400;background:#fffbe0;padding:8px 12px;margin:0 0 10px;border-radius:6px">'
+        + E(b['tekst']).replace('\n', '<br>')
+        + (f'<br><span style="color:#777777;font-size:13px">– {E(b["wie"])}</span>' if b.get('wie') else '') + '</div>'
+        for b in berichten)
+    inhoud = (
+        '<!DOCTYPE html><html lang="nl"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f'<title>{E(onderwerp)}</title></head>'
+        '<body style="margin:0;padding:0;background:#f3f4f7">'
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f7"><tr><td align="center" style="padding:16px 8px">'
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:10px;'
+        'font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#222222">'
+        '<tr><td style="background:#2c4696;color:#ffffff;padding:14px 20px;border-radius:10px 10px 0 0">'
+        '<span style="color:#ffe400;font-size:12px;font-weight:bold;letter-spacing:.04em">25 JAAR SCOUTING BRANDEVOORT</span><br>'
+        '<span style="font-size:18px;font-weight:bold">Antwoord van het reüniecomité</span></td></tr>'
+        '<tr><td style="padding:18px 20px 8px">'
+        f'<p style="margin:0 0 10px">{E(groet)}</p><p style="margin:0 0 12px">{E(tekst[2])}</p>' + blokken
+        + f'<p style="margin:18px 0 8px"><a href="{link}" style="display:inline-block;background:#2c4696;color:#ffffff;'
+        'text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:bold">Reageren op Mijn inschrijving</a></p>'
+        '</td></tr>'
+        f'<tr><td style="background:#f6f7fa;color:#777777;font-size:13px;padding:12px 20px;border-radius:0 0 10px 10px">{E(tekst[-1])}</td></tr>'
+        '</table></td></tr></table></body></html>')
+    return onderwerp, inhoud, '\n'.join(tekst)
+
+
 # ---------------------------------------------------------------- network
 
 def verzoek(url, body, headers):
@@ -318,6 +359,12 @@ def main():
             open(basis + '.html', 'w', encoding='utf-8').write(inhoud)
             open(basis + '.txt', 'w', encoding='utf-8').write(f'Onderwerp: {onderwerp}\n\n{tekst}\n')
             print(f'{p["email"]}: {onderwerp}')
+        for a in data.get('antwoorden', []):
+            onderwerp, inhoud, tekst = maak_antwoord_mail(a)
+            basis = os.path.join(sys.argv[3], 'antwoord-' + a['email'].split('@')[0])
+            open(basis + '.html', 'w', encoding='utf-8').write(inhoud)
+            open(basis + '.txt', 'w', encoding='utf-8').write(f'Onderwerp: {onderwerp}\n\n{tekst}\n')
+            print(f'{a["email"]}: {onderwerp} ({len(a["ids"])})')
         return 0
 
     nu = dt.datetime.now(dt.timezone.utc)
@@ -352,7 +399,25 @@ def main():
         time.sleep(0.6)  # Resend allows 2 requests per second
     if klaar and not proef:
         rpc('dagmail_verstuurd', {'sleutel': sleutel, 'adressen': klaar, 'tot': data['nu']})
-    print(f'{len(data["aan"])} met de update aan, {fouten} mislukt.')
+
+    # Brievenbus: answers of the comité that the participant has not read on the site yet.
+    gemaild, n_antw = [], 0
+    for a in data.get('antwoorden', []):
+        onderwerp, inhoud, tekst = maak_antwoord_mail(a)
+        if proef:
+            print('proef: antwoord van het comité')
+            continue
+        try:
+            stuur(a['email'], onderwerp, inhoud, tekst, resend)
+            gemaild += a['ids']
+            n_antw += 1
+        except Exception as e:
+            print(f'antwoord mislukt: {e}')
+            fouten += 1
+        time.sleep(0.6)
+    if gemaild:
+        rpc('dagmail_antwoorden_gemaild', {'sleutel': sleutel, 'ids': gemaild})
+    print(f'{len(data["aan"])} met de update aan, {n_antw} antwoord(en) gemaild, {fouten} mislukt.')
     return 1 if fouten else 0
 
 

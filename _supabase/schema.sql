@@ -273,12 +273,13 @@ create policy "eigen verhaal verwijderen" on public.verhalen
 
 -- Everyone who shows at least something, with hidden fields as null. Oldest first.
 -- foto_toen / foto_nu: file path (without .jpg) of the profile photos, only for logged-in
--- participants and the comité (see "profile photos" below); null for visitors.
+-- participants and the comité (see "profile photos" below); null for visitors. comite: on the
+-- comité (December 2026), also only for logged-in participants.
 -- Dropped first because the returned columns changed; grants are set again below.
 -- plpgsql, so it may refer to public.profielfotos, which is created further down.
 drop function if exists public.publieke_deelnemers();
 create function public.publieke_deelnemers()
-returns table (voornaam text, achternaam text, bijnaam text, geboortejaar int, takken jsonb, foto_toen text, foto_nu text)
+returns table (voornaam text, achternaam text, bijnaam text, geboortejaar int, takken jsonb, foto_toen text, foto_nu text, comite boolean)
 language plpgsql stable security definer set search_path = public
 as $$
 declare
@@ -293,7 +294,9 @@ begin
          case when kijk then (select p.pad from profielfotos p where p.auteur = d.id and p.soort = 'toen'
                                 and p.status = 'zichtbaar' order by p.aangemaakt desc limit 1) end,
          case when kijk then (select p.pad from profielfotos p where p.auteur = d.id and p.soort = 'nu'
-                                and p.status = 'zichtbaar' order by p.aangemaakt desc limit 1) end
+                                and p.status = 'zichtbaar' order by p.aangemaakt desc limit 1) end,
+         -- On the comité (label and "✉️ Stuur het comité een bericht" on the card): only for participants.
+         case when kijk then exists (select 1 from beheerders b where lower(b.email) = lower(d.email)) end
   from deelnemers d
   where (d.toon_voornaam or (d.toon_achternaam and d.achternaam <> '') or (d.toon_bijnaam and d.bijnaam <> '') or d.toon_leeftijd
      or (d.toon_takken and jsonb_array_length(d.takken) > 0))
@@ -1151,6 +1154,22 @@ create table if not exists public.berichten (
 alter table public.berichten enable row level security;
 create index if not exists berichten_gesprek on public.berichten (gesprek, aangemaakt);
 
+-- Brievenbus (December 2026): a participant writes to the comité. That is a conversation of
+-- soort 'brief' (ref = their id, one per person, opened again by each new message), started and
+-- continued only through stuur_brief(). Their messages have van_deelnemer; a comité message with
+-- aan_deelnemer is an answer, which only then the participant sees (mijn_brieven()). The rest
+-- stays internal, as in any conversation. vraag 'fotos' = asks for more photos (zet_foto_max()).
+-- deelnemer_gezien: when the participant last read it; gemaild: the answer went out by mail
+-- (the morning run of the daily update, see dagmail()).
+alter table public.gesprekken drop constraint if exists gesprekken_soort_check;
+alter table public.gesprekken add constraint gesprekken_soort_check
+  check (soort in ('vrij', 'deelnemer', 'verhaal', 'foto', 'pagina', 'brief'));
+alter table public.gesprekken add column if not exists vraag text check (vraag in ('fotos'));
+alter table public.gesprekken add column if not exists deelnemer_gezien timestamptz;
+alter table public.berichten add column if not exists van_deelnemer boolean not null default false;
+alter table public.berichten add column if not exists aan_deelnemer boolean not null default false;
+alter table public.berichten add column if not exists gemaild timestamptz;
+
 -- Author, name and times are set here, not by the site. After the start only the status can
 -- change; a change adds a line to the conversation.
 create or replace function public.gesprekken_stempel()
@@ -1165,7 +1184,8 @@ begin
   end if;
   new.id := old.id; new.titel := old.titel; new.soort := old.soort; new.ref := old.ref; new.ref_naam := old.ref_naam;
   new.auteur := old.auteur; new.auteur_naam := old.auteur_naam; new.aangemaakt := old.aangemaakt;
-  if new.status is distinct from old.status then
+  -- A new letter opens the conversation again without a status line (stuur_brief).
+  if new.status is distinct from old.status and coalesce(current_setting('reunie.brief', true), '') <> '1' then
     new.bijgewerkt := now();
     perform set_config('reunie.systeem', '1', true);
     insert into berichten (gesprek, tekst) values (old.id, 'zette de status op ' || new.status);
@@ -1186,6 +1206,11 @@ as $$
 begin
   new.auteur := auth.uid(); new.auteur_naam := mijn_naam(); new.aangemaakt := now();
   new.systeem := coalesce(current_setting('reunie.systeem', true), '') = '1';
+  -- Brievenbus: only stuur_brief() writes as the participant; an answer only in a letter conversation.
+  new.van_deelnemer := coalesce(current_setting('reunie.brief', true), '') = '1';
+  new.aan_deelnemer := coalesce(new.aan_deelnemer, false) and not new.van_deelnemer and not new.systeem
+    and exists (select 1 from gesprekken g where g.id = new.gesprek and g.soort = 'brief');
+  new.gemaild := null;
   return new;
 end;
 $$;
@@ -1261,6 +1286,123 @@ revoke all on function public.berichten_na() from public, anon, authenticated;
 revoke all on function public.start_gesprek(text, text, text, text, text, text) from public, anon, authenticated;
 grant execute on function public.aantal_te_beoordelen() to authenticated;
 grant execute on function public.start_gesprek(text, text, text, text, text, text) to authenticated;
+
+-- ---------------------------------------------------------------- brievenbus
+
+-- A participant writes to the comité: a new letter conversation, or the next message in theirs.
+-- At most 20 messages a day. Returns the conversation id.
+create or replace function public.stuur_brief(tekst text, vraag text default null)
+returns uuid
+language plpgsql security definer set search_path = public
+as $$
+#variable_conflict use_variable
+declare
+  t text := left(trim(coalesce(tekst, '')), 1000);
+  d deelnemers;
+  g uuid;
+begin
+  select * into d from deelnemers where id = auth.uid();
+  if d.id is null or not mag_verhalen() then raise exception 'alleen voor deelnemers' using errcode = '42501'; end if;
+  if t = '' then raise exception 'lengte' using errcode = '22023'; end if;
+  if (select count(*) from berichten b join gesprekken x on x.id = b.gesprek
+      where x.soort = 'brief' and x.ref = auth.uid()::text and b.van_deelnemer and b.aangemaakt > now() - interval '1 day') >= 20 then
+    raise exception 'te_snel' using errcode = '54000';
+  end if;
+  perform set_config('reunie.brief', '1', true);
+  select x.id into g from gesprekken x where x.soort = 'brief' and x.ref = auth.uid()::text order by x.aangemaakt limit 1;
+  if g is null then
+    insert into gesprekken (titel, soort, ref, ref_naam, status, vraag)
+      values (left('Brievenbus: ' || dagmail_naam(d), 80), 'brief', auth.uid()::text, left(dagmail_naam(d), 120), 'open',
+              case when vraag = 'fotos' then 'fotos' end)
+      returning id into g;
+  else
+    update gesprekken x set status = 'open', vraag = case when stuur_brief.vraag = 'fotos' then 'fotos' else x.vraag end
+      where x.id = g;
+  end if;
+  insert into berichten (gesprek, tekst) values (g, t);
+  update gesprekken x set deelnemer_gezien = now() where x.id = g;
+  perform set_config('reunie.brief', '', true);
+  return g;
+end;
+$$;
+
+-- The participant's own letters and the comité's answers (not the internal messages), oldest first.
+-- wie: first name of the comité member who answered; nieuw: an answer not read yet.
+create or replace function public.mijn_brieven()
+returns table (id uuid, tekst text, van_mij boolean, wie text, aangemaakt timestamptz, nieuw boolean)
+language sql stable security definer set search_path = public
+as $$
+  select b.id, b.tekst, b.van_deelnemer, case when not b.van_deelnemer then b.auteur_naam end, b.aangemaakt,
+         not b.van_deelnemer and b.aangemaakt > coalesce(g.deelnemer_gezien, '-infinity'::timestamptz)
+  from berichten b join gesprekken g on g.id = b.gesprek
+  where g.soort = 'brief' and g.ref = auth.uid()::text and (b.van_deelnemer or b.aan_deelnemer)
+  order by b.aangemaakt, b.id;
+$$;
+
+-- Read: the answers count as seen (the yellow number at "Mijn" goes; no mail for them).
+create or replace function public.brieven_gezien()
+returns void
+language sql security definer set search_path = public
+as $$ update gesprekken set deelnemer_gezien = now() where soort = 'brief' and ref = auth.uid()::text; $$;
+
+-- For the menu: answers not read yet.
+create or replace function public.nieuwe_antwoorden()
+returns int
+language sql stable security definer set search_path = public
+as $$ select count(*)::int from mijn_brieven() where nieuw; $$;
+
+-- Comité: the photo maximum of a participant. A row in foto_max (table with the photo limits,
+-- under "photo in a message"); max 30 = back to normal. With gesprek: a line in that conversation
+-- ("Bas zette het maximum aantal foto's op 50") and the question is answered.
+create or replace function public.zet_foto_max(deelnemer uuid, maximum int, gesprek uuid default null)
+returns int
+language plpgsql security definer set search_path = public
+as $$
+#variable_conflict use_variable
+begin
+  if not is_beheerder() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  if maximum is null or maximum < 30 or maximum > 1000 then raise exception 'aantal' using errcode = '22023'; end if;
+  if not exists (select 1 from deelnemers d where d.id = deelnemer) then raise exception 'weg' using errcode = 'P0002'; end if;
+  if maximum = 30 then delete from foto_max f where f.deelnemer = deelnemer;
+  else
+    insert into foto_max (deelnemer, max, door, op) values (deelnemer, maximum, mijn_naam(), now())
+      on conflict on constraint foto_max_pkey do update set max = excluded.max, door = excluded.door, op = excluded.op;
+  end if;
+  if gesprek is not null then
+    perform set_config('reunie.systeem', '1', true);
+    insert into berichten (gesprek, tekst) values (gesprek, 'zette het maximum aantal foto''s op ' || maximum);
+    perform set_config('reunie.systeem', '', true);
+    update gesprekken g set vraag = null where g.id = gesprek;
+  end if;
+  return maximum;
+end;
+$$;
+
+-- How many photos count and the maximum: your own, or anyone's for the comité.
+create or replace function public.foto_telling(deelnemer uuid default null)
+returns jsonb
+language plpgsql stable security definer set search_path = public
+as $$
+#variable_conflict use_variable
+declare wie uuid := coalesce(deelnemer, auth.uid());
+begin
+  if wie is distinct from auth.uid() and not is_beheerder() then raise exception 'alleen voor het comite' using errcode = '42501'; end if;
+  return jsonb_build_object('geteld', fotos_geteld(wie), 'max', fotos_max(wie));
+end;
+$$;
+
+revoke all on function public.stuur_brief(text, text) from public, anon, authenticated;
+revoke all on function public.mijn_brieven() from public, anon, authenticated;
+revoke all on function public.brieven_gezien() from public, anon, authenticated;
+revoke all on function public.nieuwe_antwoorden() from public, anon, authenticated;
+revoke all on function public.zet_foto_max(uuid, int, uuid) from public, anon, authenticated;
+revoke all on function public.foto_telling(uuid) from public, anon, authenticated;
+grant execute on function public.stuur_brief(text, text) to authenticated;
+grant execute on function public.mijn_brieven() to authenticated;
+grant execute on function public.brieven_gezien() to authenticated;
+grant execute on function public.nieuwe_antwoorden() to authenticated;
+grant execute on function public.zet_foto_max(uuid, int, uuid) to authenticated;
+grant execute on function public.foto_telling(uuid) to authenticated;
 
 -- ---------------------------------------------------------------- seen (comité badges)
 
@@ -1456,11 +1598,19 @@ returns int
 language sql stable security definer set search_path = public
 as $$ select (select count(*)::int from fotos where auteur = wie and status <> 'afgewezen')
            + (select count(*)::int from reacties where auteur = wie and beeld is not null); $$;
--- The maximum per person. One place, so it can later differ per person.
+-- The maximum per person: 30, unless the comité gave someone more (zet_foto_max(), brievenbus).
+create table if not exists public.foto_max (
+  deelnemer uuid primary key references public.deelnemers (id) on delete cascade,
+  max       int not null check (max between 30 and 1000),
+  door      text,
+  op        timestamptz not null default now()
+);
+alter table public.foto_max enable row level security;
+revoke all on table public.foto_max from anon, authenticated;
 create or replace function public.fotos_max(wie uuid)
 returns int
-language sql stable set search_path = public
-as $$ select 30; $$;
+language sql stable security definer set search_path = public
+as $$ select coalesce((select f.max from foto_max f where f.deelnemer = wie), 30); $$;
 
 create or replace function public.mijn_reactie_bestand(naam text)
 returns boolean
@@ -3485,7 +3635,31 @@ begin
           'berichten', (select count(*)::int from reacties where status = 'zichtbaar' and aangemaakt > s))
     );
   end loop;
-  return jsonb_build_object('nu', nu, 'aan', uit);
+  -- Brievenbus: answers of the comité a participant has not read on the site yet, one mail per
+  -- person (last 7 days). The script then calls dagmail_antwoorden_gemaild(…, ids).
+  return jsonb_build_object('nu', nu, 'aan', uit, 'antwoorden', coalesce((
+    select jsonb_agg(jsonb_build_object('email', d.email, 'voornaam', nullif(trim(d.voornaam), ''), 'ids', x.ids, 'berichten', x.berichten))
+    from (select g.ref, jsonb_agg(b.id order by b.aangemaakt) as ids,
+                 jsonb_agg(jsonb_build_object('tekst', b.tekst, 'wie', b.auteur_naam) order by b.aangemaakt) as berichten
+          from berichten b join gesprekken g on g.id = b.gesprek
+          where g.soort = 'brief' and b.aan_deelnemer and b.gemaild is null and b.aangemaakt > nu - interval '7 days'
+            and b.aangemaakt > coalesce(g.deelnemer_gezien, '-infinity'::timestamptz)
+          group by g.ref) x
+    join deelnemers d on d.id::text = x.ref), '[]'::jsonb));
+end;
+$$;
+
+-- For the Action: these answers went out by mail.
+create or replace function public.dagmail_antwoorden_gemaild(sleutel text, ids uuid[])
+returns int
+language plpgsql security definer set search_path = public
+as $$
+declare n int;
+begin
+  if not dagmail_sleutel_ok(sleutel) then raise exception 'sleutel' using errcode = '42501'; end if;
+  update berichten set gemaild = now() where id = any (ids) and aan_deelnemer and gemaild is null;
+  get diagnostics n = row_count;
+  return n;
 end;
 $$;
 
@@ -3512,3 +3686,5 @@ revoke all on function public.dagmail_verstuurd(text, text[], timestamptz) from 
 grant execute on function public.zet_dagmail(boolean) to authenticated;
 grant execute on function public.dagmail(text) to anon;
 grant execute on function public.dagmail_verstuurd(text, text[], timestamptz) to anon;
+revoke all on function public.dagmail_antwoorden_gemaild(text, uuid[]) from public, anon, authenticated;
+grant execute on function public.dagmail_antwoorden_gemaild(text, uuid[]) to anon;

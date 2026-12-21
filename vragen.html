@@ -11,12 +11,17 @@
 <main>
   <h1>Vragen</h1>
   <div class="card text" id="inhoud"><p class="muted" style="margin:0">Laden…</p></div>
+  <p id="nog-vraag">Staat je vraag er niet bij? Mail naar <a href="mailto:reunie@scoutingbrandevoort.nl">reunie@scoutingbrandevoort.nl</a>.</p>
 </main>
 <footer id="voet"></footer>
 <script src="reunie.js"></script>
 <script src="data.js"></script>
 <script src="nav.js"></script>
 <script>
+  // Logged in: the brievenbus (brievenbus.js, loaded by nav.js) instead of the address.
+  if (Data.ingelogd()) document.getElementById('nog-vraag').innerHTML = 'Staat je vraag er niet bij? '
+    + '<button class="linkbtn" type="button" data-brief="">✉️ Stuur het comité een bericht</button>';
+
   // vragen.txt: "V:" starts a question, "A:" its answer (may span lines, blank line = new paragraph).
   // {bedrag} becomes the amount from betalen.txt, {privacy} a link to the privacy page;
   // e-mail addresses become links.

@@ -159,6 +159,7 @@
 <script src="data.js"></script>
 <script src="nav.js"></script>
 <script src="overleg.js"></script>
+<script src="brievenbus.js"></script>
 <script src="speurtocht.js"></script>
 <script src="speurkampvuur.js"></script>
 <script>
@@ -360,7 +361,10 @@
     const b = e.target.closest('button[data-cam]');
     if (!b) return;
     // Photos in messages count toward the photos per person.
-    if (ruimte() - reFoto.size <= 0) return alert(`Je hebt het maximum van ${MAX} foto's bereikt. Wil je een andere delen? Verwijder dan eerst een van je eigen foto's.`);
+    if (ruimte() - reFoto.size <= 0) {
+      if (confirm(`Je hebt het maximum van ${MAX} foto's bereikt. Verwijder eerst een van je eigen foto's, of vraag het comité om meer.\n\nWil je het comité om meer foto's vragen?`)) Brievenbus.open({ vraag: 'fotos' });
+      return;
+    }
     kiesVoor = b.dataset.cam;
     $('re-bestand').value = '';
     $('re-bestand').click();
@@ -462,7 +466,9 @@
 
   // ---- herinneringen -------------------------------------------------------------
 
-  const MAX = 30, MAX_PER = 10;       // photos per person, per herinnering
+  let MAX = 30;                       // photos per person: 30, unless the comité gave you more (brievenbus)
+  const MAX_PER = 10;                 // photos per herinnering
+  Data.fotoTelling().then(t => { if (t?.max) MAX = t.max; }).catch(() => {});
   let urls = {}, weergave = 'stroom', afgewezen = [];
   // Speurtocht: dossiers per photo (photo id -> dossier).
   let speur = null, perFoto = new Map();
@@ -869,8 +875,8 @@
     }).join('');
     const totaal = keuzes.filter(klaar).length, nieuw = keuzes.filter(k => !k.f && k.klein).length;
     const over = ruimte() - nieuw;
-    $('f-ruimte').textContent = totaal > MAX_PER ? `(${totaal} gekozen; maximaal ${MAX_PER}, haal er ${totaal - MAX_PER} weg)`
-      : over < 0 ? `(je kunt er nog ${Math.max(0, ruimte())} delen; haal er ${-over} weg)`
+    $('f-ruimte').innerHTML = totaal > MAX_PER ? `(${totaal} gekozen; maximaal ${MAX_PER}, haal er ${totaal - MAX_PER} weg)`
+      : over < 0 ? `(je kunt er nog ${Math.max(0, ruimte())} delen; haal er ${-over} weg, of ${Brievenbus.knop('vraag het comité om meer', 'fotos')})`
       : totaal ? `(${totaal} van maximaal ${MAX_PER})` : `(optioneel, maximaal ${MAX_PER})`;
     $('f-drop').hidden = keuzes.length >= MAX_PER;
     $('teller').textContent = `${$('v-tekst').value.length} / 3000 tekens`;
@@ -945,8 +951,8 @@
     const f = keuzes.some(k => !klaar(k) && !k.fout) ? 'Even geduld: de foto\'s worden nog klaargezet.'
       : !h.tekst && !totaal ? 'Schrijf iets of kies minstens één foto.'
       : totaal > MAX_PER ? `Een herinnering heeft maximaal ${MAX_PER} foto's. Haal er ${totaal - MAX_PER} weg.`
-      : nieuw.length > ruimte() ? `Je kunt er nog ${Math.max(0, ruimte())} delen. Haal er een paar weg.` : '';
-    $('form-fout').textContent = f; $('form-fout').hidden = !f;
+      : nieuw.length > ruimte() ? `Je kunt er nog ${Math.max(0, ruimte())} delen. Haal er een paar weg, of ${Brievenbus.knop('vraag het comité om meer', 'fotos')}.` : '';
+    $('form-fout').innerHTML = f; $('form-fout').hidden = !f;
     if (f) return;
     $('insturen').disabled = true;
     const was = bewerkId, oud = herinneringen.find(x => x.id === was);

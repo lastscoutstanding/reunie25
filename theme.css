@@ -793,3 +793,22 @@ img.sp-fotovoorstel { width: 120px; aspect-ratio: 3 / 2; object-fit: cover; bord
 .pk-acties select { width: auto; font-size: 14px; padding: 6px 30px 6px 10px; }
 .pk textarea.pk-notitie { resize: vertical; }
 @media (max-width: 700px) { .pk, .pk-velden { grid-template-columns: 1fr; } }
+
+/* Brievenbus: comité label on a card, the button under it, letters on mijn.html */
+.pill.comite { background: color-mix(in srgb, var(--brand) 14%, var(--card)); color: var(--brand); font-size: 11.5px; padding: 0 8px; vertical-align: 2px; }
+.person .brief-knop { display: block; margin-top: 8px; font-size: 13.5px; text-align: left; }
+.strip a.cta .vlag { margin-left: 4px; }
+.brieven { display: grid; gap: 8px; margin: 10px 0; }
+.brief { border-radius: 10px; padding: 8px 10px; font-size: 14.5px; background: var(--bg); overflow-wrap: anywhere; }
+.brief .wie { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 2px; }
+.brief.van { border-left: 3px solid var(--brand); background: color-mix(in srgb, var(--brand) 10%, var(--bg)); }
+.brief.antw { border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--bg)); }
+.brief.antw.nieuw .wie b { color: var(--ink); }
+.ov-brief-kies { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; margin-bottom: 6px; font-size: 13.5px; }
+.ov-brief-kies button { font: inherit; border: 0; background: none; color: var(--ink); padding: 5px 12px; cursor: pointer; }
+.ov-brief-kies button.on { background: var(--brand); color: #fff; }
+.ov-brief-kies button.on.aan { background: var(--accent); color: #1d2433; }
+.gesprek .bericht.van { border-left: 3px solid var(--brand); }
+.gesprek .bericht.aan { border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--bg)); }
+.ov-fotos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; font-size: 14px; }
+.ov-fotos .btn { padding: 4px 12px; font-size: 13.5px; }

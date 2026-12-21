@@ -16,7 +16,7 @@
   const link = (href, tekst, cls = '') =>
     `<a href="${href}" class="${[cls, href === hier ? 'on' : ''].join(' ').trim()}"${href === hier ? ' aria-current="page"' : ''}>${tekst}</a>`;
   const menu = links.map(([href, tekst]) => link(href, tekst)).join('');
-  const cta = link(ctaHref, `<span class="lang">${ctaLang}</span><span class="kort">${ctaKort}</span> →`, 'cta');
+  const cta = link(ctaHref, `<span class="lang">${ctaLang}</span><span class="kort">${ctaKort}</span><span class="vlag" id="vlag-mijn" hidden></span> →`, 'cta');
 
   const demo = Data.DEMO
     ? `<div class="demo">Testversie: inschrijvingen blijven alleen in deze browser, de inlogcode is ${Data.DEMO_CODE}. Namen van anderen zijn verzonnen.</div>`
@@ -56,6 +56,24 @@
       const a = v.closest('a'); if (a) a.href = 'kampvuur.html#kletsen';
       opDeHuidige();
     }).catch(() => {});
+  }
+
+  // Brievenbus: a yellow number at "Mijn" for answers of the comité not read yet (mijn.html#brieven).
+  // brievenbus.js (the window "Bericht aan het comité") is loaded here unless the page loads it itself.
+  if (ingelogd) {
+    Data.nieuweAntwoorden().then(n => {
+      const v = $('vlag-mijn');
+      if (!v || !n || (hier === 'mijn.html')) return;
+      v.textContent = n; v.title = `${n} ${n === 1 ? 'antwoord' : 'antwoorden'} van het comité`; v.hidden = false;
+      v.closest('a').href = 'mijn.html#brieven';
+    }).catch(() => {});
+    const laadBrief = () => {
+      if (window.Brievenbus) return;
+      const s = document.createElement('script');
+      s.src = 'brievenbus.js';
+      document.body.appendChild(s);
+    };
+    document.readyState === 'loading' ? addEventListener('DOMContentLoaded', laadBrief) : laadBrief();
   }
 
   // Comité members get a "Beheer" link at the end of the row, with a yellow number for what is new. They also get the

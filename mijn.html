@@ -44,6 +44,7 @@
         <p style="margin:0" id="gegevens"></p>
         <p class="muted" style="font-size:14px">Je e-mailadres is alleen voor het inloggen en voor berichten van het reüniecomité. Alleen het comité ziet het; andere deelnemers nooit.</p>
       </div>
+      <div class="card" id="brieven" hidden></div>
       <div class="card" id="agenda-blok">
         <h2>In je agenda</h2>
         <p style="margin:0 0 8px">Zondag 23 mei 2027, vrije inloop van 14:00 tot 19:00 in blokhut de Brandnetel.</p>
@@ -58,6 +59,7 @@
 <script src="reunie.js"></script>
 <script src="data.js"></script>
 <script src="nav.js"></script>
+<script src="brievenbus.js"></script>
 <script>
   if (!Data.ingelogd()) location.replace('inloggen.html');
 
@@ -119,6 +121,7 @@
     $('inhoud').hidden = false;
     leukBlok();
     afgewezenBlok();
+    brievenBlok();
   })();
 
   // Coming? The payment block only for "ja" (or when already paid), "Weet je het al?" for
@@ -185,6 +188,41 @@
     $('afgewezen').hidden = false;
   }
 
+  // Brievenbus: your letters to the comité and its answers (the internal messages of the comité
+  // stay in Overleg). Without letters an invitation to write one. Opening it counts as read.
+  async function brievenBlok() {
+    const lijst = await Data.mijnBrieven().catch(() => null);
+    if (!lijst) return;
+    const blok = $('brieven'), E = Reunie.esc;
+    const wanneer = t => new Date(t).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    blok.innerHTML = !lijst.length
+      ? `<h2>✉️ Vraag of opmerking?</h2><p style="margin:0">Stuur het reüniecomité een bericht. Het antwoord komt hier te staan, en we mailen je als er antwoord is.</p>
+         <p style="margin:8px 0 0">${Brievenbus.knop()}</p>`
+      : `<h2>✉️ Berichten met het comité</h2>
+         <div class="brieven">${lijst.map(b => `<div class="brief ${b.van_mij ? 'van' : 'antw'}${b.nieuw ? ' nieuw' : ''}">
+           <span class="wie">${b.van_mij ? 'Jij' : `Het comité${b.wie ? ` (${E(b.wie)})` : ''}`} · ${wanneer(b.aangemaakt)}${b.nieuw ? ' · <b>nieuw</b>' : ''}</span>${E(b.tekst).replace(/\n/g, '<br>')}</div>`).join('')}</div>
+         <form class="antwoord" id="brief-antw"><textarea id="brief-antw-tekst" maxlength="1000" placeholder="Reageer…" aria-label="Je reactie aan het comité"></textarea>
+           <button class="btn" type="submit">Versturen</button></form>
+         <p class="err" id="brief-antw-fout" hidden></p>
+         <p class="muted" style="font-size:13px;margin:6px 0 0">Alleen het reüniecomité leest dit.</p>`;
+    blok.hidden = false;
+    if (location.hash === '#brieven') blok.scrollIntoView({ block: 'start' });
+    if (lijst.some(b => b.nieuw)) {
+      Data.briefGezien().catch(() => {});
+      const v = document.getElementById('vlag-mijn'); if (v) v.hidden = true;
+    }
+  }
+  document.addEventListener('submit', async e => {
+    if (e.target.id !== 'brief-antw') return;
+    e.preventDefault();
+    const veld = $('brief-antw-tekst'), tekst = veld.value.trim(), knop = e.target.querySelector('button');
+    if (!tekst) return veld.focus();
+    knop.disabled = true;
+    try { await Data.stuurBrief(tekst); await brievenBlok(); }
+    catch (err) { $('brief-antw-fout').textContent = err.message; $('brief-antw-fout').hidden = false; knop.disabled = false; }
+  });
+  document.addEventListener('brief-verstuurd', () => brievenBlok());
+
   // Hearts on your own placed herinneringen; nothing when there are none.
   // Plus the Speurtocht group photos you are named on. Nothing when there is neither.
   async function leukBlok() {
@@ -204,6 +242,10 @@
         + `<a href="${Reunie.esc(Reunie.speurLink(ik, l))}">${l.length === 1 ? 'Bekijk hem' : 'Bekijk ze'}</a>`
         + (her && !her.some(x => x.eigen) ? `<br><span class="muted" style="font-size:14px">Heb je zelf ook foto's of verhalen van toen? <a href="kampvuur.html#herinneringen">Deel ze bij het kampvuur</a></span>` : ''));
     }
+    // Photos that count toward your maximum (herinneringen and messages); more can be asked for.
+    const ft = await Data.fotoTelling().catch(() => null);
+    if (ft?.geteld) regels.push(`Je hebt <b>${ft.geteld} van de ${ft.max}</b> foto's gedeeld.`
+      + (ft.geteld >= ft.max ? ` ${Brievenbus.knop('✉️ Vraag het comité om meer', 'fotos')}` : ''));
     if (!regels.length) return;
     $('leuk').innerHTML = '<h2>Jouw herinneringen</h2>' + regels.map((r, i) => `<p style="margin:${i < regels.length - 1 ? '0 0 8px' : '0'}">${r}</p>`).join('');
     $('leuk').hidden = false;

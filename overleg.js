@@ -3,8 +3,8 @@
 // nav.js loads it by itself for comité members on pages that do not. Others never see it.
 const Overleg = (() => {
   const E = Reunie.esc;
-  const PICTO = { vrij: '💬', deelnemer: '👤', verhaal: '📝', foto: '📷', pagina: '📄' };
-  const SOORT = { vrij: 'Vrij onderwerp', deelnemer: 'Deelnemer', verhaal: 'Herinnering', foto: 'Foto', pagina: 'Pagina' };
+  const PICTO = { vrij: '💬', deelnemer: '👤', verhaal: '📝', foto: '📷', pagina: '📄', brief: '✉️' };
+  const SOORT = { vrij: 'Vrij onderwerp', deelnemer: 'Deelnemer', verhaal: 'Herinnering', foto: 'Foto', pagina: 'Pagina', brief: 'Brievenbus' };
   const hier = location.pathname.split('/').pop() || 'index.html';
   let lijst = [], comite = false;
 

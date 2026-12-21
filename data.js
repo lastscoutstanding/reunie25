@@ -99,6 +99,7 @@ const Data = (() => {
   const DEMO_VERHALEN = 'reunie25.demo.verhalen';
   const DEMO_FOTOS = 'reunie25.demo.fotos';
   const DEMO_OVERLEG = 'reunie25.demo.overleg';
+  const DEMO_FOTOMAX = 'reunie25.demo.fotomax';       // { e-mail: maximum } (brievenbus: more photos)
   const DEMO_HARTJES = 'reunie25.demo.hartjes';
   const DEMO_GEZIEN = 'reunie25.demo.gezien';
   const DEMO_PROFIEL = 'reunie25.demo.profiel';
@@ -130,7 +131,7 @@ const Data = (() => {
     comitelid: 'Dit adres hoort bij het comité en kan niet geblokkeerd worden. Haal het eerst weg uit het comité.',
     zelf_parkeren: 'Jezelf parkeren kan niet.',
     comite_parkeren: 'Dit adres hoort bij het comité en kan niet geparkeerd worden. Haal het eerst weg uit het comité.',
-    max: 'Je hebt het maximum van 30 foto\'s bereikt. Wil je een andere delen? Verwijder dan eerst een van je eigen foto\'s.',
+    max: 'Je hebt het maximum aantal foto\'s bereikt. Wil je een andere delen? Verwijder dan eerst een van je eigen foto\'s, of vraag het comité om meer.',
     max10: 'Een herinnering heeft maximaal 10 foto\'s.',
     upload: 'Het versturen van een foto lukte niet. Probeer het later opnieuw.',
     profielmax: 'Het opslaan van je foto lukte niet. Probeer het later opnieuw.',
@@ -373,6 +374,7 @@ const Data = (() => {
       comite: fotos.some(f => f.verhaal === v.id && f.pad.startsWith('speurtocht/')), fotos: lijst, aangemaakt: v.aangemaakt };
   }
   // Photos of a person that count toward the maximum: in herinneringen (not rejected) and in messages.
+  const demoFotosMax = ik => lees(DEMO_FOTOMAX, {})[ik] || MAX_FOTOS;
   const demoFotosGeteld = (ik, fotos = fotosStore()) => fotos.filter(f => f.auteur === ik && f.status !== 'afgewezen').length
     + reactiesStore().filter(r => r.auteur === ik && r.beeld).length;
   // A herinnering is gone: its hearts and reactions too (rij: also the row itself).
@@ -1010,7 +1012,9 @@ const Data = (() => {
       const p = geparkeerdLijst();
       const recs = [...voorbeeldVol(), ...alle()].filter(r => !p[r.id || r.email]);
       const pf = lees(DEMO_SESSIE, null) ? profielStore() : [];     // faces only for logged-in users
-      const personen = recs.map(r => ({ ...publiek(r), foto_toen: profielPad(pf, r.email, 'toen'), foto_nu: profielPad(pf, r.email, 'nu') }));
+      const ik = lees(DEMO_SESSIE, null), comite = new Set([ik, ...comiteLijst().map(c => c.email)]);
+      const personen = recs.map(r => ({ ...publiek(r), foto_toen: profielPad(pf, r.email, 'toen'), foto_nu: profielPad(pf, r.email, 'nu'),
+        comite: ik ? comite.has(r.email) : null }));
       return { totaal: recs.length, erbij: telErbij(recs), personen: personen.filter(zichtbaar) };
     },
     async vraagCode(email, { nieuw = false } = {}) {
@@ -1166,7 +1170,7 @@ const Data = (() => {
       const ids = [];
       for (const [i, it] of items.entries()) {
         const lijst = fotosStore();
-        if (demoFotosGeteld(ik, lijst) >= MAX_FOTOS) throw fout('max', MELD.max);
+        if (demoFotosGeteld(ik, lijst) >= demoFotosMax(ik)) throw fout('max', MELD.max);
         const erin = lijst.filter(f => f.verhaal === verhaal && f.status !== 'afgewezen');
         if (erin.length >= MAX_PER_HERINNERING) throw fout('max10', MELD.max10);
         voortgang(i);
@@ -1402,10 +1406,12 @@ const Data = (() => {
       schrijf(DEMO_OVERLEG, lijst);
       return id;
     },
-    async stuurBericht(gesprek, tekst) {
+    // aan: an answer the participant sees (only in a letter conversation, soort 'brief').
+    async stuurBericht(gesprek, tekst, { aan = false } = {}) {
       const ik = lees(DEMO_SESSIE, null), lijst = overlegStore(), g = lijst.find(x => x.id === gesprek);
       if (!ik || !g) return;
-      g.berichten.push({ id: demoId('b'), auteur: ik, auteur_naam: (await this.ik())?.voornaam || ik, tekst: tekst.trim().slice(0, 1000), systeem: false, aangemaakt: nu() });
+      g.berichten.push({ id: demoId('b'), auteur: ik, auteur_naam: (await this.ik())?.voornaam || ik, tekst: tekst.trim().slice(0, 1000), systeem: false,
+        aan_deelnemer: !!aan && g.soort === 'brief', aangemaakt: nu() });
       g.bijgewerkt = nu();
       schrijf(DEMO_OVERLEG, lijst);
     },
@@ -1415,6 +1421,57 @@ const Data = (() => {
       g.status = status; g.bijgewerkt = nu();
       g.berichten.push({ id: demoId('b'), auteur: ik, auteur_naam: (await this.ik())?.voornaam || ik, tekst: 'zette de status op ' + status, systeem: true, aangemaakt: nu() });
       schrijf(DEMO_OVERLEG, lijst);
+    },
+    // ---- brievenbus: a participant writes to the comité (one letter conversation per person) ----
+    async stuurBrief(tekst, vraag = null) {
+      const ik = lees(DEMO_SESSIE, null), mij = await this.ik();
+      if (!ik || !mij) throw fout('sessie', 'Alleen wie meedoet kan het comité hier een bericht sturen. Mail anders naar reunie@scoutingbrandevoort.nl.');
+      const t = String(tekst || '').trim().slice(0, 1000);
+      if (!t) throw fout('lengte', MELD.lengte);
+      const lijst = overlegStore(), naam = [mij.voornaam, mij.bijnaam && `“${mij.bijnaam}”`, mij.achternaam].filter(Boolean).join(' ');
+      let g = lijst.find(x => x.soort === 'brief' && x.ref === mij.id);
+      if (!g) lijst.push(g = { id: demoId('o'), titel: ('Brievenbus: ' + naam).slice(0, 80), soort: 'brief', ref: mij.id, ref_naam: naam, status: 'open',
+        auteur: ik, auteur_naam: mij.voornaam, aangemaakt: nu(), bijgewerkt: nu(), berichten: [] });
+      g.status = 'open'; g.bijgewerkt = nu(); g.deelnemer_gezien = nu();
+      if (vraag === 'fotos') g.vraag = 'fotos';
+      // In DEMO the logged-in user is on the comité too: van_deelnemer keeps the letter apart from "Jij" in Overleg.
+      g.berichten.push({ id: demoId('b'), auteur: 'deelnemer:' + ik, auteur_naam: mij.voornaam, tekst: t, systeem: false, van_deelnemer: true, aangemaakt: nu() });
+      schrijf(DEMO_OVERLEG, lijst);
+      return g.id;
+    },
+    async mijnBrieven() {
+      const mij = await this.ik();
+      const g = mij && overlegStore().find(x => x.soort === 'brief' && x.ref === mij.id);
+      if (!g) return [];
+      const gezien = Date.parse(g.deelnemer_gezien || 0);
+      return g.berichten.filter(b => b.van_deelnemer || b.aan_deelnemer).map(b => ({ id: b.id, tekst: b.tekst, van_mij: !!b.van_deelnemer,
+        wie: b.van_deelnemer ? null : b.auteur_naam, aangemaakt: b.aangemaakt, nieuw: !b.van_deelnemer && Date.parse(b.aangemaakt) > gezien }));
+    },
+    async briefGezien() {
+      const mij = await this.ik(), lijst = overlegStore(), g = mij && lijst.find(x => x.soort === 'brief' && x.ref === mij.id);
+      if (g) { g.deelnemer_gezien = nu(); schrijf(DEMO_OVERLEG, lijst); }
+    },
+    async nieuweAntwoorden() { return (await this.mijnBrieven()).filter(b => b.nieuw).length; },
+    // Photos that count and the maximum: your own, or (comité) of a registration.
+    async fotoTelling(deelnemer = null) {
+      const ik = lees(DEMO_SESSIE, null);
+      const email = deelnemer ? [...voorbeeldVol(), ...alle()].find(r => (r.id || r.email) === deelnemer)?.email : ik;
+      return { geteld: email ? demoFotosGeteld(email) : 0, max: demoFotosMax(email) };
+    },
+    async zetFotoMax(deelnemer, maximum, gesprek = null) {
+      const email = [...voorbeeldVol(), ...alle()].find(r => (r.id || r.email) === deelnemer)?.email;
+      if (!email) throw fout('weg', MELD.weg);
+      const m = lees(DEMO_FOTOMAX, {});
+      if (maximum <= MAX_FOTOS) delete m[email]; else m[email] = maximum;
+      schrijf(DEMO_FOTOMAX, m);
+      const lijst = overlegStore(), g = gesprek && lijst.find(x => x.id === gesprek);
+      if (g) {
+        g.berichten.push({ id: demoId('b'), auteur: lees(DEMO_SESSIE, null), auteur_naam: (await this.ik())?.voornaam || lees(DEMO_SESSIE, null),
+          tekst: `zette het maximum aantal foto's op ${maximum}`, systeem: true, aangemaakt: nu() });
+        g.vraag = null;
+        schrijf(DEMO_OVERLEG, lijst);
+      }
+      return maximum;
     },
     async verwijderOverleg(id) {     // DEMO: logged in = hoofdbeheerder, so any conversation
       if (!lees(DEMO_SESSIE, null)) return;
@@ -1457,7 +1514,7 @@ const Data = (() => {
       if (!ik) throw fout('sessie', MELD.sessie);
       const t = String(tekst || '').trim();
       if ((!t && !beeld) || t.length > 500) throw fout('lengte', MELD.lengte);
-      if (beeld && demoFotosGeteld(ik) >= MAX_FOTOS) throw fout('max', MELD.max);
+      if (beeld && demoFotosGeteld(ik) >= demoFotosMax(ik)) throw fout('max', MELD.max);
       if (foto) { verhaal = fotosStore().find(f => f.id === foto)?.verhaal || null; foto = null; }
       const lijst = reactiesStore();
       const bestaat = verhaal ? verhalenStore().some(x => x.id === verhaal && x.status === 'geplaatst')
@@ -1931,8 +1988,8 @@ const Data = (() => {
     // ---- overleg ----
     async overleg() {
       const t = await moetToken(), ik = sessie()?.user?.id;
-      const rijen = await verzoek('/rest/v1/gesprekken?select=id,titel,soort,ref,ref_naam,status,auteur,auteur_naam,aangemaakt,bijgewerkt,'
-        + 'berichten(id,auteur,auteur_naam,tekst,systeem,aangemaakt)&order=bijgewerkt.desc', { token: t });
+      const rijen = await verzoek('/rest/v1/gesprekken?select=id,titel,soort,ref,ref_naam,status,vraag,deelnemer_gezien,auteur,auteur_naam,aangemaakt,bijgewerkt,'
+        + 'berichten(id,auteur,auteur_naam,tekst,systeem,van_deelnemer,aan_deelnemer,gemaild,aangemaakt)&order=bijgewerkt.desc', { token: t });
       return rijen.map(({ auteur, ...g }) => ({
         ...g, eigen: auteur === ik, berichten: g.berichten.sort((a, b) => a.aangemaakt.localeCompare(b.aangemaakt))
           .map(({ auteur, ...b }) => ({ ...b, eigen: auteur === ik })),
@@ -1943,9 +2000,41 @@ const Data = (() => {
       return await verzoek('/rest/v1/rpc/start_gesprek', { method: 'POST', token: t,
         body: { titel, soort, ref: ref == null ? null : String(ref), ref_naam, status, tekst: tekst || null } });
     },
-    async stuurBericht(gesprek, tekst) {
+    // aan: an answer the participant sees (the database only allows it in a letter conversation).
+    async stuurBericht(gesprek, tekst, { aan = false } = {}) {
       const t = await moetToken();
-      await verzoek('/rest/v1/berichten', { method: 'POST', token: t, headers: { Prefer: 'return=minimal' }, body: { gesprek, tekst: tekst.trim() } });
+      await verzoek('/rest/v1/berichten', { method: 'POST', token: t, headers: { Prefer: 'return=minimal' },
+        body: { gesprek, tekst: tekst.trim(), ...(aan ? { aan_deelnemer: true } : {}) } });
+    },
+    // ---- brievenbus ----
+    async stuurBrief(tekst, vraag = null) {
+      const t = await moetToken();
+      return await verzoek('/rest/v1/rpc/stuur_brief', { method: 'POST', token: t, body: { tekst, vraag } })
+        .catch(e => {
+          if (e.status === 403 || e.message === 'alleen voor deelnemers') throw fout('sessie', 'Alleen wie meedoet kan het comité hier een bericht sturen. Mail anders naar reunie@scoutingbrandevoort.nl.');
+          throw MELD[e.message] ? fout(e.message, MELD[e.message]) : e;
+        });
+    },
+    async mijnBrieven() {
+      const t = await moetToken();
+      return await verzoek('/rest/v1/rpc/mijn_brieven', { method: 'POST', token: t, body: {} });
+    },
+    async briefGezien() {
+      const t = await moetToken();
+      await verzoek('/rest/v1/rpc/brieven_gezien', { method: 'POST', token: t, body: {} });
+    },
+    async nieuweAntwoorden() {
+      const t = await token();
+      if (!t) return 0;
+      return await verzoek('/rest/v1/rpc/nieuwe_antwoorden', { method: 'POST', token: t, body: {} }).catch(() => 0);
+    },
+    async fotoTelling(deelnemer = null) {
+      const t = await moetToken();
+      return await verzoek('/rest/v1/rpc/foto_telling', { method: 'POST', token: t, body: { deelnemer } });
+    },
+    async zetFotoMax(deelnemer, maximum, gesprek = null) {
+      const t = await moetToken();
+      return await verzoek('/rest/v1/rpc/zet_foto_max', { method: 'POST', token: t, body: { deelnemer, maximum, gesprek } });
     },
     async zetOverlegStatus(gesprek, status) {
       const t = await moetToken();

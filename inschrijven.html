@@ -393,8 +393,12 @@
     }
     renderTakken(); preview();
     if (bewerken) laadFotos();
-    // The speltakken just pushed everything down: go to the block a link points to.
-    if (['#bijzonder', '#fotos'].includes(location.hash)) $(location.hash.slice(1)).scrollIntoView();
+    // The speltakken just pushed everything down: go to the block a link points to. After the load
+    // event, because until then the browser still scrolls by itself.
+    if (['#bijzonder', '#fotos'].includes(location.hash)) {
+      if (document.readyState !== 'complete') await new Promise(r => addEventListener('load', r, { once: true }));
+      setTimeout(() => $(location.hash.slice(1)).scrollIntoView(), 50);
+    }
   })();
   $('comite-uit').addEventListener('click', async () => { await Data.uitloggen(); location.href = 'index.html'; });
 </script>

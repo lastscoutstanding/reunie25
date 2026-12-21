@@ -369,6 +369,25 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, .8); }
    yellow ring is for the card you jumped to from the home page (.gevonden). */
 .person.zelf { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
 .person .gespot { display: inline-block; margin-top: 8px; font-size: 13.5px; text-decoration: none; }
+/* Insignes: round patches on the card, and larger on Mijn inschrijving */
+.ins svg { display: block; width: 100%; height: 100%; }
+.inss { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
+.inss > * { flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: none; border-radius: 50%; }
+.inss button { cursor: pointer; }
+.inss [aria-expanded="true"] { outline: 2px solid var(--brand); outline-offset: 2px; }
+.inss .meer { display: flex; align-items: center; justify-content: center; background: var(--chip); color: var(--brand); font: inherit; font-size: 14px; font-weight: 700; }
+.ins-uitleg { font-size: 13.5px; margin-top: 8px; }
+.ins-uitleg:empty { display: none; }
+.ins-behaald { display: flex; flex-wrap: wrap; gap: 16px 10px; }
+.ins-behaald > div { width: 100px; text-align: center; font-size: 13px; line-height: 1.3; }
+.ins-behaald .ins { display: block; width: 72px; height: 72px; margin: 0 auto 6px; }
+.ins-open > div { display: flex; gap: 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.ins-open > div:first-child { border-top: 0; }
+.ins-open .ins { flex: none; width: 52px; height: 52px; filter: grayscale(1); opacity: .4; }
+.ins-open .tx { flex: 1; min-width: 0; font-size: 15px; line-height: 1.4; }
+.ins-open small { display: block; color: var(--muted); font-size: 13.5px; }
+.ins-open .balk { height: 6px; border-radius: 9px; background: var(--chip); margin-top: 6px; overflow: hidden; }
+.ins-open .balk i { display: block; height: 100%; background: var(--accent); border-radius: 9px; }
 a.gespot:hover { text-decoration: underline; }
 .person.zelf .gespot { color: var(--muted); }
 a.person { display: block; color: inherit; text-decoration: none; }

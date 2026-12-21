@@ -279,7 +279,7 @@ create policy "eigen verhaal verwijderen" on public.verhalen
 -- plpgsql, so it may refer to public.profielfotos, which is created further down.
 drop function if exists public.publieke_deelnemers();
 create function public.publieke_deelnemers()
-returns table (voornaam text, achternaam text, bijnaam text, geboortejaar int, takken jsonb, foto_toen text, foto_nu text, comite boolean)
+returns table (voornaam text, achternaam text, bijnaam text, geboortejaar int, takken jsonb, foto_toen text, foto_nu text, comite boolean, insignes text[])
 language plpgsql stable security definer set search_path = public
 as $$
 declare
@@ -296,7 +296,11 @@ begin
          case when kijk then (select p.pad from profielfotos p where p.auteur = d.id and p.soort = 'nu'
                                 and p.status = 'zichtbaar' order by p.aangemaakt desc limit 1) end,
          -- On the comité (label and "✉️ Stuur het comité een bericht" on the card): only for participants.
-         case when kijk then exists (select 1 from beheerders b where lower(b.email) = lower(d.email)) end
+         case when kijk then exists (select 1 from beheerders b where lower(b.email) = lower(d.email)) end,
+         -- Badges for taking part (insigne_stand(), at the end of this file): only for participants,
+         -- and only on a card that shows a name. The badges for years come from takken, on the page.
+         case when kijk and (d.toon_voornaam or (d.toon_achternaam and d.achternaam <> '') or (d.toon_bijnaam and d.bijnaam <> ''))
+              then insignes_van(d.id) end
   from deelnemers d
   where (d.toon_voornaam or (d.toon_achternaam and d.achternaam <> '') or (d.toon_bijnaam and d.bijnaam <> '') or d.toon_leeftijd
      or (d.toon_takken and jsonb_array_length(d.takken) > 0))
@@ -3688,3 +3692,42 @@ grant execute on function public.dagmail(text) to anon;
 grant execute on function public.dagmail_verstuurd(text, text[], timestamptz) to anon;
 revoke all on function public.dagmail_antwoorden_gemaild(text, uuid[]) from public, anon, authenticated;
 grant execute on function public.dagmail_antwoorden_gemaild(text, uuid[]) to anon;
+
+-- ---------------------------------------------------------------- insignes (badges on the card)
+-- Badges for taking part: thresholds, never a ranking. How far someone is, per badge:
+--   { "foto": {"n": 3, "doel": 5}, "verhaal": {...}, "speur": {...} }
+-- Only placed herinneringen shared with a name count, so a badge never gives away who shared
+-- something anonymously. The album of the comité (speurtocht/...) does not count.
+-- speur: faces this person named, on visible group photos.
+create or replace function public.insigne_stand(wie uuid)
+returns jsonb
+language sql stable security definer set search_path = public
+as $$
+  select jsonb_build_object(
+    'foto', jsonb_build_object('doel', 5, 'n', (select count(*) from fotos f join verhalen v on v.id = f.verhaal
+        where f.auteur = wie and f.status = 'geplaatst' and v.status = 'geplaatst' and v.toon_naam and f.pad not like 'speurtocht/%')),
+    'verhaal', jsonb_build_object('doel', 1, 'n', (select count(*) from verhalen v
+        where v.auteur = wie and v.status = 'geplaatst' and v.toon_naam and trim(v.tekst) <> ''
+          and not exists (select 1 from fotos f where f.verhaal = v.id and f.pad like 'speurtocht/%'))),
+    'speur', jsonb_build_object('doel', 5, 'n', (select count(*) from cirkels c
+        where c.genoemd_door = wie and (c.gezocht is not null or c.deelnemer is not null) and not c.gemeld
+          and dossier_zichtbaar(c.dossier))));
+$$;
+
+-- The badges someone has, e.g. {foto,speur}.
+create or replace function public.insignes_van(wie uuid)
+returns text[]
+language sql stable security definer set search_path = public
+as $$ select coalesce(array_agg(s.key order by s.key), '{}') from jsonb_each(insigne_stand(wie)) s
+        where (s.value ->> 'n')::int >= (s.value ->> 'doel')::int; $$;
+
+-- Your own progress, for Mijn inschrijving.
+create or replace function public.mijn_insignes()
+returns jsonb
+language sql stable security definer set search_path = public
+as $$ select insigne_stand(auth.uid()); $$;
+
+revoke all on function public.insigne_stand(uuid) from public, anon, authenticated;
+revoke all on function public.insignes_van(uuid) from public, anon, authenticated;
+revoke all on function public.mijn_insignes() from public, anon, authenticated;
+grant execute on function public.mijn_insignes() to authenticated;

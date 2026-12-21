@@ -139,6 +139,68 @@ const Reunie = (() => {
     return p => sleutel(p) === mijn;
   }
 
+  // ---- Insignes: round patches on the card (21 December 2026) ----
+  // Thresholds, never a ranking. Years come from the takken someone shows (hidden = no badge);
+  // the ones for taking part from p.insignes, which the database only gives to participants.
+  const NAVY = '#2c4696', GEEL = '#f2b705', ROOD = '#d22f27', WIT = '#ffffff', GROEN = '#2f7d4f', DONKER = '#1d2433';
+  // Border, stitching, then the drawing (48 x 48).
+  const stof = (vlak, rand, binnen) => `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23.5" fill="${rand}"/><circle cx="24" cy="24" r="19.5" fill="${vlak}"/><circle cx="24" cy="24" r="21.5" fill="none" stroke="${vlak}" stroke-width="1.2" stroke-dasharray="2.6 1.9"/>${binnen}</svg>`;
+  const tekst = (t, y, size, kleur) => `<text x="24" y="${y}" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="800" font-size="${size}" fill="${kleur}">${t}</text>`;
+  const jarenInsigne = n => ({ naam: `${n} jaar`, uitleg: `Samen ${n} jaar of langer bij Scouting Brandevoort.`,
+    svg: stof(GEEL, NAVY, tekst(n, 28, 18, NAVY) + tekst('jaar', 36, 8.5, NAVY)) });
+  const INSIGNES = {
+    ...Object.fromEntries([5, 10, 15, 20, 25].map(n => ['jaar' + n, jarenInsigne(n)])),
+    uur: { naam: 'Van het eerste uur', uitleg: 'Was er in 2001 al bij, toen Scouting Brandevoort begon.',
+      svg: stof(NAVY, GEEL, `<path d="M24 9l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z" fill="${GEEL}"/>` + tekst('2001', 35, 11, WIT)) },
+    leiding: { naam: 'Van lid naar leiding', uitleg: 'Eerst lid, later zelf leiding.',
+      svg: stof(GROEN, WIT, `<g fill="${GEEL}"><circle cx="16.5" cy="23" r="3.3"/><path d="M11 35v-2.5a5.5 5.5 0 0 1 11 0V35z"/></g><g fill="${WIT}"><circle cx="29.5" cy="16" r="4.4"/><path d="M23.5 35v-6.5a6.5 6.5 0 0 1 13 0V35z"/></g>`) },
+    foto: { naam: 'Fotograaf', uitleg: "Deelde 5 foto's of meer bij het Kampvuur.",
+      svg: stof(ROOD, GEEL, `<path d="M12 18h6l2-3.5h8l2 3.5h6v15H12z" fill="${WIT}"/><circle cx="24" cy="25" r="5.6" fill="${ROOD}"/><circle cx="24" cy="25" r="3" fill="${WIT}"/>`) },
+    verhaal: { naam: 'Verhalenverteller', uitleg: 'Deelde een verhaal bij het Kampvuur.',
+      svg: stof(WIT, ROOD, `<path d="M24 17c-3-2.4-7-3-12-2.6v17c5-.4 9 .2 12 2.6 3-2.4 7-3 12-2.6v-17c-5-.4-9 .2-12 2.6z" fill="${NAVY}"/><path d="M24 18v14.6M15 19c2.4 0 4.4.3 6 1.100M15 23.500c2.4 0 4.4.3 6 1.100M33 19c-2.4 0-4.4.3-6 1.100M33 23.500c-2.4 0-4.4.3-6 1.1" stroke="${WIT}" stroke-width="1.4" fill="none" stroke-linecap="round"/>`) },
+    speur: { naam: 'Speurneus', uitleg: 'Gaf 5 gezichten of meer een naam in de Speurtocht.',
+      svg: stof(GEEL, DONKER, `<path d="M27.5 27.5l7 7" stroke="${DONKER}" stroke-width="4.5" stroke-linecap="round"/><circle cx="21.5" cy="21.5" r="8" fill="${WIT}" stroke="${DONKER}" stroke-width="2.8"/><circle cx="19" cy="20.5" r="1.1" fill="${DONKER}"/><circle cx="24" cy="20.5" r="1.1" fill="${DONKER}"/><path d="M18.5 24c1.8 1.8 4.2 1.8 6 0" stroke="${DONKER}" stroke-width="1.3" fill="none" stroke-linecap="round"/>`) },
+  };
+  // Badges of a public row, in the order of the card: years, club, taking part.
+  function insignes(p) {
+    const uit = [], rows = (p.takken || []).filter(r => r.van);
+    const jaren = new Set();             // calendar years since opgericht, double years once
+    for (const r of rows) for (let j = Math.max(r.van, opgericht()); j <= Math.min(r.tot ?? NU, NU); j++) jaren.add(j);
+    const n = [25, 20, 15, 10, 5].find(n => jaren.size >= n);
+    if (n) uit.push('jaar' + n);
+    if (jaren.has(opgericht())) uit.push('uur');
+    const lid = rows.filter(r => r.rol === 'lid');
+    if (rows.some(l => l.rol === 'leiding' && !isRol(l.speltak) && !isVoor(l) && lid.some(r => r.van < l.van))) uit.push('leiding');
+    return [...uit, ...['speur', 'foto', 'verhaal'].filter(k => p.insignes?.includes(k))];
+  }
+  const insigneSvg = k => `<span class="ins">${INSIGNES[k].svg}</span>`;
+  // The row on a card: at most three, the rest behind "+N". A tap shows what it is for.
+  // vast: no buttons (your own card on "Wie doen er mee?" is a link already).
+  function insigneRij(lijst, vast = false) {
+    if (!lijst.length) return '';
+    const een = (k, i) => vast ? `<span class="ins" role="img" aria-label="${INSIGNES[k].naam}" title="${INSIGNES[k].naam}">${INSIGNES[k].svg}</span>`
+      : `<button type="button" class="ins" data-insigne="${k}" aria-expanded="false" aria-label="${INSIGNES[k].naam}" title="${INSIGNES[k].naam}"${i > 2 ? ' hidden' : ''}>${INSIGNES[k].svg}</button>`;
+    const rest = lijst.length - 3;
+    return `<div class="inss">${(vast ? lijst.slice(0, 3) : lijst).map(een).join('')}${rest <= 0 ? ''
+      : vast ? `<span class="meer">+${rest}</span>` : `<button type="button" class="meer" data-insigne-meer aria-label="Nog ${rest} tonen">+${rest}</button>`}</div>`
+      + (vast ? '' : '<div class="ins-uitleg" aria-live="polite"></div>');
+  }
+  document.addEventListener('click', e => {
+    const meer = e.target.closest?.('[data-insigne-meer]');
+    if (meer) {
+      const verborgen = [...meer.parentElement.querySelectorAll('.ins[hidden]')];
+      verborgen.forEach(x => { x.hidden = false; });
+      meer.remove();
+      verborgen[0]?.focus();
+      return;
+    }
+    const b = e.target.closest?.('[data-insigne]');
+    if (!b) return;
+    const dicht = b.getAttribute('aria-expanded') === 'true', k = INSIGNES[b.dataset.insigne];
+    b.parentElement.querySelectorAll('[data-insigne]').forEach(x => x.setAttribute('aria-expanded', String(x === b && !dicht)));
+    b.parentElement.nextElementSibling.innerHTML = dicht ? '' : `<b>${k.naam}</b>: ${k.uitleg}`;
+  });
+
   // Person card from a public row {voornaam, achternaam, bijnaam, geboortejaar, takken}:
   // fields the person chose to hide are null. jij = your own card, with an accent and a
   // link to your registration. id = anchor, so the home page can link to this card.
@@ -178,7 +240,7 @@ const Reunie = (() => {
     // Your own card is a link already, so there it is plain text.
     const sp = p.gespot?.n ? `📸 Gespot op ${p.gespot.n === 1 ? 'een groepsfoto' : `${p.gespot.n} groepsfoto's`}` : '';
     const spot = !sp ? '' : jij ? `<div class="gespot">${sp}</div>` : `<a class="gespot" href="${esc(p.gespot.href)}">${sp} →</a>`;
-    return `<${tag} class="person${jij ? ' zelf' : ''}"${id ? ` id="${id}"` : ''}${extra}>${g}${kop}${chips ? `<div class="tk">${chips}</div>` : ''}${spot}${p.comite && !jij ? '<button class="linkbtn brief-knop" type="button" data-brief="">✉️ Stuur het comité een bericht</button>' : ''}${jij ? '<div class="naar">Mijn inschrijving →</div>' : ''}</${tag}>`;
+    return `<${tag} class="person${jij ? ' zelf' : ''}"${id ? ` id="${id}"` : ''}${extra}>${g}${kop}${chips ? `<div class="tk">${chips}</div>` : ''}${insigneRij(insignes(p), jij)}${spot}${p.comite && !jij ? '<button class="linkbtn brief-knop" type="button" data-brief="">✉️ Stuur het comité een bericht</button>' : ''}${jij ? '<div class="naar">Mijn inschrijving →</div>' : ''}</${tag}>`;
   }
 
   // Year fields (class "yr" with min/max): arrow up from empty starts at min (opgericht),
@@ -220,7 +282,7 @@ const Reunie = (() => {
   // otherwise the overview with their photos marked.
   const speurLink = (wie, l) => 'kampvuur.html#speurtocht' + (l.length === 1 ? '-' + l[0].dossier : '') + '~' + wie.slice(2);
 
-  return { DATUM, TIJD, agenda, erbijTekst, NU, laadSpeltakken, laadBetalen, euro, takken, opgericht, isRol, oudeNamen, takNaam, takPast, berekenJaren, jubileum, leeftijd, leeftijdTekst, knipoog, periode, esc, matcher, isVoor, naam, kaart, zelf, gezicht, gespot, speurLink };
+  return { DATUM, TIJD, agenda, erbijTekst, NU, laadSpeltakken, laadBetalen, euro, takken, opgericht, isRol, oudeNamen, takNaam, takPast, berekenJaren, jubileum, leeftijd, leeftijdTekst, knipoog, periode, esc, matcher, isVoor, naam, kaart, zelf, gezicht, gespot, speurLink, INSIGNES, insignes, insigneSvg };
 })();
 
 const $ = id => document.getElementById(id);

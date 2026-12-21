@@ -52,6 +52,7 @@
       </div>
       <div class="card" id="afgewezen" hidden></div>
       <div class="card" id="leuk" hidden></div>
+      <div class="card" id="insignes" hidden></div>
     </div>
   </div>
 </main>
@@ -112,8 +113,10 @@
     $('geparkeerd').hidden = !ik.geparkeerd;
     if (ik.geparkeerd) $('welkom').hidden = true;
     $('sinds').textContent = 'sinds ' + new Date(ik.sinds + 'T12:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' });
+    const stand = Data.mijnInsignes().catch(() => null);
     $('kaart').innerHTML = Reunie.kaart(Data.publiek(ik));
-    toonGezicht(ik);
+    toonGezicht(ik, stand);
+    insigneBlok(ik, stand);
     $('gegevens').innerHTML = `${E(ik.voornaam)} ${E(ik.achternaam)}${ik.bijnaam ? `<br>bijnaam: ${E(ik.bijnaam)}` : ''}<br>${E(ik.email)}<br>geboren in ${ik.geboortejaar}<br>${Reunie.leeftijd(ik.geboortejaar)} bij het jubileum in ${Reunie.jubileum()}, ${Reunie.knipoog(ik.geboortejaar)}`;
 
     ikNu = ik; betaalInfo = await betalen;
@@ -164,12 +167,40 @@
   });
 
   // Your profile photos on your card (also a reported one, with a note); none yet: an invitation.
-  async function toonGezicht(ik) {
+  // Badges for taking part that you have, from your progress (Data.mijnInsignes()); like the
+  // database, none on a card without a name.
+  const behaald = s => Object.keys(s || {}).filter(k => s[k].n >= s[k].doel);
+  const metInsignes = (ik, s) => { const p = Data.publiek(ik); return { ...p, insignes: p.voornaam || p.achternaam || p.bijnaam ? behaald(s) : null }; };
+
+  // "Jouw insignes": what you have, and what you can still earn (only what you can do yourself).
+  async function insigneBlok(ik, stand) {
+    const s = await stand, dossiers = s ? (await Data.speurAantal().catch(() => null))?.dossiers : 0;
+    const lijst = Reunie.insignes({ ...Data.publiek(ik), insignes: behaald(s) });
+    const nog = {
+      speur: n => [`Geef nog ${n === 1 ? '1 gezicht' : `${n} gezichten`} een naam.`, 'kampvuur.html#speurtocht', 'Naar de Speurtocht'],
+      foto: n => [`Deel nog ${n === 1 ? '1 foto' : `${n} foto's`} met je naam erbij.`, 'kampvuur.html#herinneringen', 'Deel een herinnering'],
+      verhaal: () => ['Deel een verhaal met je naam erbij.', 'kampvuur.html#herinneringen', 'Deel een herinnering'],
+    };
+    // Parked: the Kampvuur is closed. No visible group photos: no Speurneus to earn.
+    const open = !s || ik.geparkeerd ? [] : Object.keys(nog).filter(k => s[k] && s[k].n < s[k].doel && (k !== 'speur' || dossiers));
+    if (!lijst.length && !open.length) return;
+    $('insignes').innerHTML = `<h2>Jouw insignes</h2>`
+      + (lijst.length ? `<div class="ins-behaald">${lijst.map(k => `<div>${Reunie.insigneSvg(k)}${Reunie.INSIGNES[k].naam}</div>`).join('')}</div>` : '')
+      + (open.length ? `${lijst.length ? '<h3 class="sub">Nog te halen</h3>' : ''}<div class="ins-open">${open.map(k => {
+          const [doen, href, link] = nog[k](s[k].doel - s[k].n);
+          return `<div>${Reunie.insigneSvg(k)}<div class="tx"><b>${Reunie.INSIGNES[k].naam}</b><small>${doen} <a href="${href}">${link} →</a></small>`
+            + (s[k].doel > 1 ? `<div class="balk"><i style="width:${100 * s[k].n / s[k].doel}%"></i></div>` : '') + '</div></div>';
+        }).join('')}</div>` : '');
+    $('insignes').hidden = false;
+  }
+
+  async function toonGezicht(ik, stand) {
     const mijn = await Data.mijnProfielfotos().catch(() => null);
-    if (!mijn) return;
+    const s = await stand;
+    if (!mijn) { $('kaart').innerHTML = Reunie.kaart(metInsignes(ik, s)); return; }
     const soorten = ['toen', 'nu'].filter(s => mijn[s]);
     const urls = soorten.length ? await Data.fotoUrls(soorten.map(s => mijn[s].pad + '.jpg')).catch(() => ({})) : {};
-    const p = Data.publiek(ik);
+    const p = metInsignes(ik, s);
     p.gezicht = soorten.length ? Object.fromEntries(soorten.map(s => [s, urls[mijn[s].pad + '.jpg']])) : null;
     $('kaart').innerHTML = Reunie.kaart(p);
     const gemeld = soorten.filter(s => mijn[s].status === 'gemeld');

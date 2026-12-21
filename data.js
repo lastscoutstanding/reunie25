@@ -32,6 +32,9 @@
 // mijnProfielfotos() gives your own as { toen: { pad, status } | null, nu: … }, status
 // 'zichtbaar' | 'gemeld'.
 //
+// insignes on a public row: badges for taking part (['foto', 'speur', 'verhaal']), null for
+// visitors. mijnInsignes() gives your own progress: { foto: { n, doel }, verhaal, speur }.
+//
 //   Rejected photos are not in that list: afgewezenFotos() gives your own as
 //   { id, pad, titel, toelichting }; only the thumbnail ('-klein.jpg') still exists.
 //
@@ -377,6 +380,17 @@ const Data = (() => {
   const demoFotosMax = ik => lees(DEMO_FOTOMAX, {})[ik] || MAX_FOTOS;
   const demoFotosGeteld = (ik, fotos = fotosStore()) => fotos.filter(f => f.auteur === ik && f.status !== 'afgewezen').length
     + reactiesStore().filter(r => r.auteur === ik && r.beeld).length;
+  // Badges for taking part (see insigne_stand in the schema): only placed, and shared with a name.
+  function demoInsignes(wie) {
+    const verhalen = verhalenStore().filter(v => v.auteur === wie && v.status === 'geplaatst' && v.toon_naam);
+    const fotos = fotosStore(), album = f => f.pad.startsWith('speurtocht/'), st = speurStore();
+    const zicht = new Set(st.dossiers.filter(o => o.status === 'zichtbaar').map(o => o.id));
+    return {
+      foto: { doel: 5, n: fotos.filter(f => f.auteur === wie && f.status === 'geplaatst' && !album(f) && verhalen.some(v => v.id === f.verhaal)).length },
+      verhaal: { doel: 1, n: verhalen.filter(v => v.tekst?.trim() && !fotos.some(f => f.verhaal === v.id && album(f))).length },
+      speur: { doel: 5, n: st.cirkels.filter(c => c.genoemd_door === wie && (c.gezocht || c.deelnemer) && !c.gemeld && zicht.has(c.dossier)).length },
+    };
+  }
   // A herinnering is gone: its hearts and reactions too (rij: also the row itself).
   function demoHerinneringWeg(id, { rij = true } = {}) {
     if (rij) schrijf(DEMO_VERHALEN, verhalenStore().filter(v => v.id !== id));
@@ -1014,7 +1028,9 @@ const Data = (() => {
       const pf = lees(DEMO_SESSIE, null) ? profielStore() : [];     // faces only for logged-in users
       const ik = lees(DEMO_SESSIE, null), comite = new Set([ik, ...comiteLijst().map(c => c.email)]);
       const personen = recs.map(r => ({ ...publiek(r), foto_toen: profielPad(pf, r.email, 'toen'), foto_nu: profielPad(pf, r.email, 'nu'),
-        comite: ik ? comite.has(r.email) : null }));
+        comite: ik ? comite.has(r.email) : null }))
+        .map((p, i) => ({ ...p, insignes: ik && (p.voornaam || p.achternaam || p.bijnaam)
+          ? Object.entries(demoInsignes(recs[i].email)).filter(([, s]) => s.n >= s.doel).map(([k]) => k) : null }));
       return { totaal: recs.length, erbij: telErbij(recs), personen: personen.filter(zichtbaar) };
     },
     async vraagCode(email, { nieuw = false } = {}) {
@@ -1452,6 +1468,7 @@ const Data = (() => {
       if (g) { g.deelnemer_gezien = nu(); schrijf(DEMO_OVERLEG, lijst); }
     },
     async nieuweAntwoorden() { return (await this.mijnBrieven()).filter(b => b.nieuw).length; },
+    async mijnInsignes() { return demoInsignes(lees(DEMO_SESSIE, null)); },
     // Photos that count and the maximum: your own, or (comité) of a registration.
     async fotoTelling(deelnemer = null) {
       const ik = lees(DEMO_SESSIE, null);
@@ -2027,6 +2044,9 @@ const Data = (() => {
       const t = await token();
       if (!t) return 0;
       return await verzoek('/rest/v1/rpc/nieuwe_antwoorden', { method: 'POST', token: t, body: {} }).catch(() => 0);
+    },
+    async mijnInsignes() {
+      return await verzoek('/rest/v1/rpc/mijn_insignes', { method: 'POST', token: await moetToken(), body: {} });
     },
     async fotoTelling(deelnemer = null) {
       const t = await moetToken();

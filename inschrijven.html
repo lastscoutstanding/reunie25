@@ -217,7 +217,7 @@
   const ERBIJ_TEKST = {
     ja: 'Fijn, we zien je graag in de Brandnetel!',
     misschien: 'Prima. Je kunt al meedoen met de herinneringen; pas je keuze aan zodra je het weet.',
-    nee: 'Jammer dat je niet kan! Je bent van harte welkom om wel bij te dragen aan de herinneringen. Verandert er iets, pas het dan <a href="mijn.html">hier</a> aan.',
+    nee: 'Jammer dat je niet kan! Je bent van harte welkom om wel bij te dragen aan de herinneringen. Verandert er iets, dan pas je het hier gewoon weer aan.',
   };
   const erbij = () => document.querySelector('input[name=erbij]:checked')?.value || 'ja';
   const erbijUitleg = () => { $('erbij-uitleg').innerHTML = ERBIJ_TEKST[erbij()]; };

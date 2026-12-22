@@ -671,6 +671,17 @@ svg.speur-foto.in { cursor: grab; }
 .sk-status .btn { padding: 7px 14px; font-size: 14px; }
 .sk-klein { font-size: 14px; margin: 8px 0 0; }
 .sk-acties .linkbtn { font-size: 14px; }
+#sk-dossier, .sk-lijst { scroll-margin-top: 70px; }
+.sk-lijst { margin-top: 12px; }
+.sk-lijst h3 { margin: 0 0 8px; }
+.sk-lijst ul { list-style: none; margin: 0; padding: 0; columns: 3 190px; column-gap: 16px; }
+.sk-lijst li { break-inside: avoid; }
+.sk-lijst button { display: flex; gap: 8px; align-items: baseline; width: 100%; text-align: left; font: inherit; font-size: 15px; color: var(--ink); background: none; border: 0; border-radius: 8px; padding: 5px 6px; cursor: pointer; }
+.sk-lijst button > span { min-width: 0; overflow-wrap: anywhere; }
+.sk-lijst button:hover, .sk-lijst button.on { background: var(--chip); }
+.sk-lijst b { flex: none; min-width: 26px; padding: 2px 5px; box-sizing: border-box; border-radius: 13px; text-align: center; font-size: 13px; background: var(--accent); color: #412402; border: 1px solid #412402; }
+.sk-lijst b.benoemd { background: #fff; }
+.sk-lijst b.gemeld { background: #c9ced8; }
 .sk-label { margin: 6px 0 4px; }
 .sk-sugs:not(:empty) { border: 1px solid var(--line); border-radius: 10px; margin-top: 6px; overflow: hidden; background: var(--card); }
 .sk-sugkop { font-size: 13px; margin: 0; padding: 6px 12px; border-bottom: 1px solid var(--line); }
@@ -686,6 +697,8 @@ svg.speur-foto.in { cursor: grab; }
   .deuren.vier b { font-size: 12.5px; }
   .sk-paneel { grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 12px; }
   .sk-pijlen .btn { padding: 2px 10px; }
+  .sk-lijst { padding: 12px; }
+  .sk-lijst ul { columns: 2 130px; column-gap: 8px; }
   .sk-velden { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {

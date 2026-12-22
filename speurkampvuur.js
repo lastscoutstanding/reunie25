@@ -78,6 +78,7 @@ const SpeurKampvuur = (() => {
       el.innerHTML = `<div class="sp-kop">
           <div><small class="muted">${E(wat(dossier))}</small><h2 style="margin:0">${E(dossierNaam(dossier))} <small class="muted" style="font-size:15px;font-weight:400" id="sk-telling"></small></h2></div>
           <div class="acties" style="margin:0">
+            <button class="btn ghost" type="button" id="sk-naarlijst">Namenlijst ↓</button>
             <button class="btn ghost" type="button" id="sk-cirkels">${cirkelsAan ? 'Nummers verbergen' : 'Nummers tonen'}</button>
             <button class="btn ghost" type="button" id="sk-heel">Hele foto</button>
           </div>
@@ -90,7 +91,8 @@ const SpeurKampvuur = (() => {
             <div class="sk-pijlen"><button class="btn ghost" type="button" id="sk-vorige" aria-label="Vorige">‹</button><button class="btn ghost" type="button" id="sk-volgende" aria-label="Volgende">›</button></div>
           </div>
           <div id="sk-naam" aria-live="polite"></div>
-        </div>`;
+        </div>
+        <div class="card sk-lijst" id="sk-lijst"></div>`;
       const pad = (dossier.beeld || dossier.pad) + '.jpg';
       k = Speur.kijker($('sk-foto'), { src: urls[pad] || '', pad, w: dossier.breedte, h: dossier.hoogte, onTik: tik, onZoom: () => k && tekenLaag(),
         onSrc: url => { urls[pad] = url; $('sk-loep')?.querySelector('image').setAttribute('href', url); } });
@@ -187,7 +189,20 @@ const SpeurKampvuur = (() => {
     return `<span class="pill wacht">gezocht</span> <button class="btn" type="button" data-link="aan">Ik stuur de link door</button>`;
   }
 
+  // Everyone on this photo by number, so you can find a name without going through all the faces.
+  function toonLijst() {
+    const rijen = [...dossier.cirkels].sort((a, b) => a.nr - b.nr).map(c => {
+      const p = c.gemeld ? null : wieVan(c.wie);
+      const tekst = c.gemeld ? '<span class="muted">wordt nagekeken</span>'
+        : p ? E(naam(p)) + (p.ik ? ' <span class="pill jij">jij</span>' : '') : '<span class="muted">wie is dit?</span>';
+      return `<li><button type="button" data-rij="${E(c.id)}"${c.id === sel ? ' class="on" aria-current="true"' : ''}><b class="${p ? 'benoemd' : c.gemeld ? 'gemeld' : ''}">${c.nr}</b><span>${tekst}</span></button></li>`;
+    }).join('');
+    $('sk-lijst').hidden = $('sk-naarlijst').hidden = !rijen;
+    $('sk-lijst').innerHTML = `<h3>Wie staan erop?</h3><ul>${rijen}</ul>`;
+  }
+
   function toonNaam() {
+    toonLijst();
     const el = $('sk-naam'), c = dossier.cirkels.find(x => x.id === sel);
     if (!c) { el.innerHTML = '<p class="muted">Op deze foto staan nog geen nummers.</p>'; return; }
     const { x, y, r } = Speur.px(c, dossier);
@@ -277,6 +292,13 @@ const SpeurKampvuur = (() => {
     if (b.id === 'sk-vorige') return stap(-1);
     if (b.id === 'sk-volgende') return stap(1);
     if (b.id === 'sk-heel') return k.heel();
+    if (b.id === 'sk-naarlijst') return $('sk-lijst').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (b.dataset.rij) {
+      const id = b.dataset.rij;
+      k.heel(); kies(id);        // whole photo, so the ring is always in view
+      $('sk-lijst').querySelector('button.on')?.focus({ preventScroll: true });
+      return $('sk-dossier').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
     if (b.id === 'sk-cirkels') { cirkelsAan = !cirkelsAan; b.textContent = cirkelsAan ? 'Nummers verbergen' : 'Nummers tonen'; return tekenLaag(); }
     if (b.id === 'sk-nieuw') { nieuwOpen = true; return toonNieuwForm(); }
     if (b.dataset.wie) return noem({ wie: b.dataset.wie });

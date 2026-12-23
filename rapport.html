@@ -330,7 +330,7 @@
   function logVan(wie) {
     if (!d.ied) return '';
     const m = d.ied.momenten.filter(x => x.wie === wie).map(x => ({ op: x.op, t: Persoonkaart.momentTekst(x) }));
-    const g = d.ied.gebeurtenissen.filter(x => x.wie === wie).map(x => ({ op: x.op, t: Persoonkaart.gebeurtTekst(x) }));
+    const g = d.ied.gebeurtenissen.filter(x => x.wie === wie).map((x, i, alle) => ({ op: x.op, t: Persoonkaart.gebeurtTekst(x, alle) }));
     const regels = [...m, ...g].sort((a, b) => String(a.op).localeCompare(String(b.op)));
     return regels.length ? `<div class="log">${regels.map(r => `${datum(r.op)}: ${r.t}`).join('<br>')}</div>` : '';
   }

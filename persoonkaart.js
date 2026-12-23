@@ -30,14 +30,22 @@ const Persoonkaart = (() => {
   }
   // The automatic log: what the site saw happen (grey, no ×). door null = the person themselves.
   const KEUZE = { ja: 'ja', misschien: 'misschien', nee: 'helaas niet' };
-  function gebeurtTekst(e) {
+  // Linked to someone on the list: by the comité (door), or by the site while signing up (same
+  // address and name, iedereen_koppel_nieuw()). Without a name but later: a comité member's own card.
+  function koppelWie(e, alle) {
+    if (e.door) return `door ${E(e.door)}`;
+    const in_ = alle.find(x => x.wat === 'ingeschreven');
+    return in_ && Math.abs(new Date(e.op) - new Date(in_.op)) > 6e4 ? 'zelf' : 'vanzelf bij het inschrijven: zelfde naam en adres';
+  }
+  // alle = all events of the same person.
+  function gebeurtTekst(e, alle = []) {
     const door = e.door ? ` <small>(${E(e.door)})</small>` : '';
     const t = {
       ingeschreven: `Ingeschreven${KEUZE[e.waarde] ? ` · ${KEUZE[e.waarde]}` : ''}`,
       erbij: `Koos: ${KEUZE[e.waarde] || E(e.waarde)}${e.door ? door : ' <small>(zelf)</small>'}`,
       betaald: 'Betaald', niet_betaald: 'Betaling teruggezet',
       geparkeerd: `Geparkeerd${e.waarde ? `: ${E(e.waarde)}` : ''}`, vrijgegeven: 'Vrijgegeven',
-      gekoppeld: `Gekoppeld aan de lijst${e.waarde ? ` (${E(e.waarde)})` : ''}`,
+      gekoppeld: `Gekoppeld aan de lijst${e.waarde ? ` (${E(e.waarde)})` : ''} <small>(${koppelWie(e, alle)})</small>`,
       genoemd: `Genoemd op “${E(e.waarde || 'een groepsfoto')}”`,
       uitgeschreven: 'Heeft zichzelf uitgeschreven',
       comite: `In het comité${e.waarde === 'hoofdbeheerder' ? ' (hoofdbeheerder)' : ''}`, comite_weg: 'Uit het comité',
@@ -45,7 +53,7 @@ const Persoonkaart = (() => {
       op_lijst: `Op de lijst gezet${e.waarde ? ` (${E(e.waarde)})` : ''}`,
       terug: `Mail kwam terug · ${E(e.waarde)}`,
     }[e.wat] || E(e.wat);
-    return `⚙\uFE0E ${t}${e.wat === 'erbij' ? '' : door}`;
+    return `⚙\uFE0E ${t}${['erbij', 'gekoppeld'].includes(e.wat) ? '' : door}`;
   }
   const lokaal = t => new Date(t).toLocaleDateString('sv');
   // Events of a person that the site does not store: added to the list, and bounces.
@@ -60,7 +68,7 @@ const Persoonkaart = (() => {
     const regels = [
       ...log.map(m => ({ k: `${m.op}T${(m.aangemaakt || '').slice(11) || '12'}`, html: `<li><span>${datum(m.op)}</span><span>${momentTekst(m)}
         <button class="linkbtn zacht" type="button" data-pk-moment-weg="${E(m.id)}" title="Weghalen" aria-label="Weghalen">×</button></span></li>` })),
-      ...gebeurt.map(e => ({ k: new Date(e.op).toISOString(), html: `<li class="pk-auto"><span>${datum(lokaal(e.op))}</span><span>${gebeurtTekst(e)}</span></li>` })),
+      ...gebeurt.map(e => ({ k: new Date(e.op).toISOString(), html: `<li class="pk-auto"><span>${datum(lokaal(e.op))}</span><span>${gebeurtTekst(e, gebeurt)}</span></li>` })),
     ].sort((a, b) => b.k.localeCompare(a.k)).map(r => r.html).join('');
     return `<h4>Logboek <span class="pk-slot">🔒 alleen comité</span></h4>
       <ul class="pk-log">${regels || '<li class="muted">Nog niets.</li>'}</ul>

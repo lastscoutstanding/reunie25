@@ -6,7 +6,7 @@
     ['programma.html', 'Programma'],
     ['deelnemers.html', 'Wie doen er mee?'],
     ['kampvuur.html', 'Kampvuur<span class="vlag" id="vlag-kampvuur" hidden></span>'],
-    ['vragen.html', 'Vragen'],
+    ['vragen.html', 'Vragen &amp; contact'],
   ];
   const hier = location.pathname.split('/').pop() || 'index.html';
   const ingelogd = Data.ingelogd();
@@ -109,5 +109,5 @@
   document.head.appendChild(icon);
 
   $('voet').innerHTML = `Reünie 25 jaar Scouting Brandevoort · zondag 23 mei 2027 · blokhut de Brandnetel, Helmond<br>
-    <a href="privacy.html">Privacy</a> · <a href="over.html">Over deze site</a> · geen cookies, geen tracking · Scobra, sinds 2001`;
+    <a href="vragen.html#contact">Contact</a> · <a href="privacy.html">Privacy</a> · <a href="over.html">Over deze site</a> · geen cookies, geen tracking · Scobra, sinds 2001`;
 })();

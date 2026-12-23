@@ -3,24 +3,49 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vragen · Reünie 25 jaar Scouting Brandevoort</title>
+<title>Vragen &amp; contact · Reünie 25 jaar Scouting Brandevoort</title>
 <link rel="stylesheet" href="theme.css">
 </head>
 <body>
 <header id="kop"></header>
 <main>
-  <h1>Vragen</h1>
+  <h1>Vragen &amp; contact</h1>
+  <div class="card contact" id="contact">
+    <h2>Zeg het ons!</h2>
+    <p id="ct-tekst">Een vraag, een idee, of wil je meehelpen? Het reüniecomité hoort graag van je.</p>
+    <ul class="ct-wie" id="ct-wie" aria-label="Het reüniecomité" hidden></ul>
+    <div id="ct-knop"><a class="btn" href="mailto:reunie@scoutingbrandevoort.nl">✉️ Mail het comité</a></div>
+    <p class="muted klein" id="ct-klein"><a href="mailto:reunie@scoutingbrandevoort.nl">reunie@scoutingbrandevoort.nl</a><br>Doe je al mee? <a href="inloggen.html">Log in</a>, dan zie je wie we zijn en stuur je ons hier een bericht.</p>
+  </div>
+  <h2 class="ct-vragen">Veelgestelde vragen</h2>
   <div class="card text" id="inhoud"><p class="muted" style="margin:0">Laden…</p></div>
-  <p id="nog-vraag">Staat je vraag er niet bij? Mail naar <a href="mailto:reunie@scoutingbrandevoort.nl">reunie@scoutingbrandevoort.nl</a>.</p>
 </main>
 <footer id="voet"></footer>
 <script src="reunie.js"></script>
 <script src="data.js"></script>
 <script src="nav.js"></script>
 <script>
-  // Logged in: the brievenbus (brievenbus.js, loaded by nav.js) instead of the address.
-  if (Data.ingelogd()) document.getElementById('nog-vraag').innerHTML = 'Staat je vraag er niet bij? '
-    + '<button class="linkbtn" type="button" data-brief="">✉️ Stuur het comité een bericht</button>';
+  // Logged in: the brievenbus (brievenbus.js, loaded by nav.js) instead of the address, and the
+  // comité with name and photo. Who is on the comité only comes along for participants
+  // (publieke_deelnemers), with the names they show on "Wie doen er mee?".
+  if (Data.ingelogd()) {
+    $('ct-tekst').textContent = 'Een vraag, een idee, of wil je meehelpen? Wij zijn het reüniecomité, en we horen graag van je.';
+    $('ct-knop').innerHTML = '<button class="btn" type="button" data-brief="">✉️ Stuur ons een bericht</button>';
+    $('ct-klein').innerHTML = 'Alleen het comité leest je bericht. Het antwoord vind je op <a href="mijn.html#brieven">Mijn inschrijving</a>. Liever mailen? <a href="mailto:reunie@scoutingbrandevoort.nl">reunie@scoutingbrandevoort.nl</a>';
+    toonComite().catch(() => {});   // the button works without the faces
+  }
+  async function toonComite() {
+    const roep = p => p.voornaam || p.bijnaam || p.achternaam;
+    const lijst = (await Data.deelnemers()).personen.filter(p => p.comite && roep(p))
+      .sort((a, b) => roep(a).localeCompare(roep(b), 'nl'));
+    const pad = p => (p.foto_nu || p.foto_toen || '') && (p.foto_nu || p.foto_toen) + '.jpg';
+    const paden = lijst.map(pad).filter(Boolean);
+    const urls = paden.length ? await Data.fotoUrls(paden).catch(() => ({})) : {};
+    const E = Reunie.esc;
+    $('ct-wie').innerHTML = lijst.map(p => `<li>${urls[pad(p)] ? `<img src="${E(urls[pad(p)])}" alt="">`
+      : `<span class="letter" aria-hidden="true">${E([...roep(p)][0].toUpperCase())}</span>`}<span>${E(roep(p))}</span></li>`).join('');
+    $('ct-wie').hidden = !lijst.length;
+  }
 
   // vragen.txt: "V:" starts a question, "A:" its answer (may span lines, blank line = new paragraph).
   // {bedrag} becomes the amount from betalen.txt, {privacy} a link to the privacy page;

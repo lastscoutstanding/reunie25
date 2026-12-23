@@ -851,3 +851,15 @@ img.sp-fotovoorstel { width: 120px; aspect-ratio: 3 / 2; object-fit: cover; bord
 .gesprek .bericht.aan { border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--bg)); }
 .ov-fotos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; font-size: 14px; }
 .ov-fotos .btn { padding: 4px 12px; font-size: 13.5px; }
+
+/* Vragen & contact: the comité with faces, and the invitation on Programma */
+#contact { scroll-margin-top: 70px; }
+.contact h2 { margin-bottom: 6px; }
+.contact p { margin: 0 0 14px; }
+.contact .klein { font-size: 14px; margin: 12px 0 0; overflow-wrap: anywhere; }
+.ct-wie { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-wrap: wrap; gap: 14px; }
+.ct-wie li { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; min-width: 60px; }
+.ct-wie img, .ct-wie .letter { width: 60px; height: 60px; border-radius: 50%; object-fit: cover; background: var(--chip); }
+.ct-wie .letter { display: grid; place-items: center; color: var(--brand); font-size: 24px; font-weight: 700; }
+.ct-vragen { margin: 28px 0 12px; }
+.idee { margin-top: 16px; display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; }

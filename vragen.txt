@@ -36,6 +36,3 @@ A: Dat lees je in de {privacy}, onder "Hoe veilig is het?".
 
 V: Hoe pas ik mijn gegevens aan of schrijf ik me uit?
 A: Log in met je e-mailadres. Je krijgt een code per mail, daarna kun je alles aanpassen of je uitschrijven.
-
-V: Ik heb een andere vraag.
-A: Mail het reüniecomité via reunie@scoutingbrandevoort.nl

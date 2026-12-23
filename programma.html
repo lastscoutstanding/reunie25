@@ -12,6 +12,10 @@
   <h1>Programma</h1>
   <p class="muted">Zondag 23 mei 2027 · 14:00 – 19:00 · blokhut de Brandnetel, Helmond<br><span id="agenda"></span></p>
   <div class="card text" id="inhoud"><p class="muted" style="margin:0">Laden…</p></div>
+  <div class="card idee">
+    <div><b>💡 Heb jij een idee voor de dag?</b><br><span class="muted">Of wil je een handje helpen? Laat het ons weten.</span></div>
+    <span id="idee-knop"><a class="btn ghost" href="mailto:reunie@scoutingbrandevoort.nl">✉️ Vertel het ons</a></span>
+  </div>
 </main>
 <footer id="voet"></footer>
 <script src="reunie.js"></script>
@@ -19,6 +23,8 @@
 <script src="nav.js"></script>
 <script>
   $('agenda').innerHTML = Reunie.agenda();
+  // Logged in: the brievenbus (brievenbus.js, loaded by nav.js) instead of a mail.
+  if (Data.ingelogd()) $('idee-knop').innerHTML = '<button class="btn ghost" type="button" data-brief="">✉️ Vertel het ons</button>';
   // programma.txt: "tijd | omschrijving" = programme item, other lines = paragraphs
   fetch('programma.txt', { cache: 'no-cache' }).then(r => r.text()).then(txt => {
     const E = Reunie.esc;

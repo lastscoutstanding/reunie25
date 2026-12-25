@@ -20,7 +20,7 @@ bezoeker ──▶ reunie.scoutingbrandevoort.nl (GitHub Pages, repo reunie25, s
                 ▼
             Resend ── verstuurt de mail met de inlogcode vanaf noreply@lastscoutstanding.com
 
-GitHub Action "Dagelijkse update comité" (elke ochtend 6:00)
+GitHub Action "Dagelijkse update comité" (elke dag, rond het middaguur)
     ──▶ Supabase dagmail() met geheime sleutel ──▶ Resend-API ──▶ comitéleden met het vinkje aan
 ```
 
@@ -97,7 +97,7 @@ Bij veel aanmeldingen op één dag (aankondiging): na 100 mails krijgen mensen p
 
 ### Dagelijkse update voor het comité (december 2026)
 
-Elke ochtend om 6:00 krijgen comitéleden die het aanzetten (Beheer → Comité, "📬 Dagelijkse update per mail") een mail, alleen als er sinds hun vorige mail iets nieuws is. Wat nog openstaat (te beoordelen, om te beslissen, nog niet betaald) gaat dan mee, maar is zelf geen reden voor een mail. Kletsen en nieuwe herinneringen bij het Kampvuur staan erin als er toch een mail gaat. Werkt via `.github/workflows/dagmail.yml` en `_tools/dagmail.py`.
+Elke dag rond het middaguur krijgen comitéleden die het aanzetten (Beheer → Comité, "📬 Dagelijkse update per mail") een mail, alleen als er sinds hun vorige mail iets nieuws is. Wat nog openstaat (te beoordelen, om te beslissen, nog niet betaald) gaat dan mee, maar is zelf geen reden voor een mail. Kletsen en nieuwe herinneringen bij het Kampvuur staan erin als er toch een mail gaat. Werkt via `.github/workflows/dagmail.yml` en `_tools/dagmail.py`.
 
 Eenmalig instellen 👤:
 1. **Sleutel maken** in Terminal: `openssl rand -hex 32`. Bewaar hem alleen in stap 2 en 3.
@@ -110,8 +110,8 @@ Eenmalig instellen 👤:
 
 Let op:
 - De repo is openbaar, dus de log van de Action ook: het script schrijft alleen onderwerpregels (met aantallen) en foutcodes, nooit namen of adressen.
-- GitHub rekent in UTC: de Action start om 4:00 en 5:00 UTC en verstuurt alleen in de run die 6:00 Nederlandse tijd is. GitHub start soms een kwartier tot een uur later.
-- Lukt een mail niet, dan wordt de Action rood (GitHub mailt Bas) en komt alles de volgende ochtend nog een keer mee (max. 7 dagen terug).
+- GitHub rekent in UTC: de Action start om 4:00 en 5:00 UTC en verstuurt alleen in de run die 6:00 Nederlandse tijd is. GitHub start de runs ruim 5 tot 7,5 uur te laat (gemeten 18–25 december 2026), dus de mail komt tussen 11:30 en 13:30. Bewust zo gelaten (Bas, 25 december 2026).
+- Lukt een mail niet, dan wordt de Action rood (GitHub mailt Bas) en komt alles de volgende dag nog een keer mee (max. 7 dagen terug).
 - Sleutel vervangen: stap 1–3 opnieuw. Uitzetten voor iedereen: de workflow uitzetten bij Actions.
 - Testen zonder netwerk: `python3 -I _tools/dagmail.py --test voorbeeld.json uitmap/` (voorbeeld.json = wat `dagmail()` teruggeeft).
 - Dezelfde run mailt ook deelnemers die een antwoord van het comité (brievenbus) nog niet op Mijn inschrijving lazen: één mail per persoon, onderwerp "Antwoord van het reüniecomité", met de tekst van het antwoord. Dit hangt niet af van het vinkje van een comitélid.

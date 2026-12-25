@@ -689,7 +689,9 @@ svg.speur-foto.in { cursor: grab; }
 .sk-sug:last-child { border-bottom: 0; }
 .sk-sug:hover, .sk-sug:focus { background: var(--chip); outline: none; }
 .sk-sug small { display: block; font-size: 13px; }
-.sk-sug.nieuw { color: var(--brand); font-weight: 600; }
+.sk-sug.nieuw, .sk-sug.nieuw:hover, .sk-sug.nieuw:focus { background: var(--brand); color: var(--card); font-weight: 600; padding: 11px 12px; overflow-wrap: anywhere; }
+.sk-sug.nieuw:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
+.sk-sug.nieuw:disabled { opacity: .5; cursor: default; }
 .sk-nieuw { display: block; margin-top: 8px; }
 .sk-velden { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
 @media (max-width: 600px) {

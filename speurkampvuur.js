@@ -164,6 +164,11 @@ const SpeurKampvuur = (() => {
     if (!speltak) return `waren er ${inJaar}bij`;
     return Reunie.isRol(speltak) ? `waren ${inJaar}bestuur of vrijwilliger` : `zaten ${inJaar}bij de ${speltak}`;
   }
+  function splits(tekst) {
+    const [voornaam = '', ...rest] = tekst.trim().split(/\s+/);
+    return { voornaam, achternaam: rest.join(' ') };
+  }
+  const lijkenOp = nieuw => kandidaten().filter(p => Speur.lijktOp(nieuw, p)).slice(0, 3);
   function suggesties() {
     const q = invoer.trim();
     let lijst;
@@ -175,8 +180,11 @@ const SpeurKampvuur = (() => {
     }
     const rijen = lijst.map(p => `<button type="button" class="sk-sug" data-wie="${E(p.id)}">${E(naam(p))}${p.ik ? ' <span class="pill jij">jij</span>' : ''}
         <small class="muted">${uitleg(p)}</small></button>`).join('');
-    const kop = !q && lijst.length ? `<p class="muted sk-sugkop">Is het misschien een van hen? Ze doen mee en ${E(bijDeFoto())}.</p>` : '';
-    const nieuw = q ? `<button type="button" class="sk-sug nieuw" id="sk-nieuw">+ Iemand anders: “${E(q)}”</button>` : '';
+    const kop = !lijst.length ? '' : `<p class="muted sk-sugkop">${q ? 'Bedoel je een van deze scouts?'
+      : `Is het misschien een van hen? Ze doen mee en ${E(bijDeFoto())}.`}</p>`;
+    // A full name is saved right away; with only a first name the form asks for the rest.
+    const actie = splits(q).achternaam ? (lijst.length ? 'Nee, opslaan als' : 'Opslaan') : (lijst.length ? 'Nee, verder met' : 'Verder met');
+    const nieuw = q ? `<button type="button" class="sk-sug nieuw" id="sk-nieuw">${actie}: ${E(q)}</button>` : '';
     return kop + rijen + nieuw;
   }
 
@@ -231,13 +239,13 @@ const SpeurKampvuur = (() => {
       <div class="sk-sugs" id="sk-sugs">${suggesties()}</div>
       <div id="sk-nieuwform"></div>
       <p class="err" id="sk-fout" hidden></p>
-      <p class="muted sk-klein">${andersOpen ? '<button class="linkbtn" type="button" data-terug>Annuleren</button>' : 'Geen idee? Ga met de pijltjes naar de volgende.'}</p>` + bericht;
+      <p class="muted sk-klein"${!andersOpen && invoer.trim() ? ' hidden' : ''} id="sk-tip">${andersOpen ? '<button class="linkbtn" type="button" data-terug>Annuleren</button>' : 'Geen idee? Ga met de pijltjes naar de volgende.'}</p>` + bericht;
     if (nieuwOpen) toonNieuwForm();
   }
 
   // A new person: first name required, the rest optional. A close match first asks "bedoel je…?".
   function toonNieuwForm(twijfel = []) {
-    const delen = invoer.trim().split(/\s+/), vn = delen.shift() || '', an = delen.join(' ');
+    const { voornaam: vn, achternaam: an } = splits(invoer);
     $('sk-sugs').hidden = true;
     $('sk-nieuwform').innerHTML = `<form class="sk-nieuw" id="sk-nform" novalidate>
         <p class="sk-klein" style="margin:0 0 6px">Iemand die nog niet in de lijst staat:</p>
@@ -253,19 +261,19 @@ const SpeurKampvuur = (() => {
   }
 
   async function doe(fn, { herlaad = true } = {}) {
-    try { await fn(); if (herlaad) await laad(); }
-    catch (err) { const f = $('sk-fout'); if (f) { f.textContent = err.message; f.hidden = false; } else alert(err.message); }
+    try { await fn(); if (herlaad) await laad(); return true; }
+    catch (err) { const f = $('sk-fout'); if (f) { f.textContent = err.message; f.hidden = false; } else alert(err.message); return false; }
   }
 
   async function noem(arg) {
     const c = sel;
-    await doe(async () => {
+    const gelukt = await doe(async () => {
       const uit = await Data.speurNoem(c, arg);
       melding = uit === 'voorstel' ? 'Dank je! Iemand anders had hier al een naam gezet. Het comité kijkt welke klopt.'
         : uit === 'al' ? 'Die naam stond er al. Dank je!' : 'Dank je! 👍';
       invoer = ''; nieuwOpen = andersOpen = false;
     });
-    toonNaam();                  // laad() kept the selection; the thanks shows there
+    if (gelukt) toonNaam();      // laad() kept the selection; the thanks shows there
   }
 
   const paneel = () => $('sk-dossier');
@@ -273,11 +281,13 @@ const SpeurKampvuur = (() => {
     if (e.target.id !== 'sk-invoer') return;
     invoer = e.target.value; nieuwOpen = false;
     $('sk-sugs').hidden = false; $('sk-sugs').innerHTML = suggesties(); $('sk-nieuwform').innerHTML = '';
+    if (!andersOpen) $('sk-tip').hidden = !!invoer.trim();
+    $('sk-fout').hidden = true;
   });
   document.addEventListener('keydown', e => {
     if (e.target.id === 'sk-invoer' && e.key === 'Enter') {
       e.preventDefault();
-      // Enter goes to the first suggestion (Enter again picks it), or to "Iemand anders".
+      // Enter goes to the first suggestion (Enter again picks it), or to the save button.
       const knoppen = [...$('sk-sugs').querySelectorAll('.sk-sug')];
       if (knoppen.length === 1) knoppen[0].click(); else knoppen[0]?.focus();
     }
@@ -300,7 +310,12 @@ const SpeurKampvuur = (() => {
       return $('sk-dossier').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     if (b.id === 'sk-cirkels') { cirkelsAan = !cirkelsAan; b.textContent = cirkelsAan ? 'Nummers verbergen' : 'Nummers tonen'; return tekenLaag(); }
-    if (b.id === 'sk-nieuw') { nieuwOpen = true; return toonNieuwForm(); }
+    if (b.id === 'sk-nieuw') {
+      const nieuw = splits(invoer), twijfel = lijkenOp(nieuw);
+      if (!nieuw.achternaam || twijfel.length) { nieuwOpen = true; return toonNieuwForm(nieuw.achternaam ? twijfel : []); }
+      b.disabled = true;         // no double save on a double tap
+      return noem({ nieuw: { ...nieuw, bijnaam: '' } }).finally(() => { b.disabled = false; });
+    }
     if (b.dataset.wie) return noem({ wie: b.dataset.wie });
     if ('terug' in b.dataset) { nieuwOpen = andersOpen = false; invoer = ''; return toonNaam(); }
     if ('anders' in b.dataset) { andersOpen = true; melding = null; toonNaam(); return $('sk-invoer').focus(); }
@@ -328,7 +343,7 @@ const SpeurKampvuur = (() => {
     const f = e.target, nieuw = { voornaam: f.voornaam.value.trim(), achternaam: f.achternaam.value.trim(), bijnaam: f.bijnaam.value.trim() };
     if (!nieuw.voornaam) { $('sk-fout').textContent = 'Vul in elk geval een voornaam in.'; $('sk-fout').hidden = false; return; }
     if (!e.submitter?.dataset.zeker) {
-      const twijfel = kandidaten().filter(p => Speur.lijktOp(nieuw, p)).slice(0, 3);
+      const twijfel = lijkenOp(nieuw);
       if (twijfel.length) { invoer = [nieuw.voornaam, nieuw.achternaam].join(' '); return toonNieuwForm(twijfel); }
     }
     noem({ nieuw });

@@ -3666,13 +3666,14 @@ begin
   end loop;
   -- Brievenbus: answers of the comité a participant has not read on the site yet, one mail per
   -- person (last 7 days). The script then calls dagmail_antwoorden_gemaild(…, ids).
+  -- (Alias m, not b: b is the loop variable above, and plpgsql would read b.gesprek as its field.)
   return jsonb_build_object('nu', nu, 'aan', uit, 'antwoorden', coalesce((
     select jsonb_agg(jsonb_build_object('email', d.email, 'voornaam', nullif(trim(d.voornaam), ''), 'ids', x.ids, 'berichten', x.berichten))
-    from (select g.ref, jsonb_agg(b.id order by b.aangemaakt) as ids,
-                 jsonb_agg(jsonb_build_object('tekst', b.tekst, 'wie', b.auteur_naam) order by b.aangemaakt) as berichten
-          from berichten b join gesprekken g on g.id = b.gesprek
-          where g.soort = 'brief' and b.aan_deelnemer and b.gemaild is null and b.aangemaakt > nu - interval '7 days'
-            and b.aangemaakt > coalesce(g.deelnemer_gezien, '-infinity'::timestamptz)
+    from (select g.ref, jsonb_agg(m.id order by m.aangemaakt) as ids,
+                 jsonb_agg(jsonb_build_object('tekst', m.tekst, 'wie', m.auteur_naam) order by m.aangemaakt) as berichten
+          from berichten m join gesprekken g on g.id = m.gesprek
+          where g.soort = 'brief' and m.aan_deelnemer and m.gemaild is null and m.aangemaakt > nu - interval '7 days'
+            and m.aangemaakt > coalesce(g.deelnemer_gezien, '-infinity'::timestamptz)
           group by g.ref) x
     join deelnemers d on d.id::text = x.ref), '[]'::jsonb));
 end;

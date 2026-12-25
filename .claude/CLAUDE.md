@@ -306,6 +306,7 @@ Besloten op 18 en 19 november 2026, na mockups:
 - [x] Foto bij een reactie (21 december 2026): schema gedraaid en live getest door Bas (21 december 2026), werkt.
 - [x] Brievenbus en meer foto's (21 december 2026): schema gedraaid en live getest door Bas (21 december 2026), werkt.
 - [ ] Brievenbus: de mail om 6:00 bij een ongelezen antwoord nog nakijken (kan pas de ochtend na een antwoord; werkt alleen als de dagelijkse update is ingesteld).
+- [ ] Dagelijkse update hersteld (25 december 2026): `dagmail()` gaf sinds het schema van 21 december elke dag een fout (alias `b` in het brievenbus-deel botste met de lusvariabele `b`). Schema opnieuw draaien, daarna de workflow met de hand starten. Let op: GitHub start de geplande runs ruim 5 tot 7,5 uur te laat (mail tussen 11:30 en 13:30 in plaats van 6:00).
 - [ ] Speurtocht verder live testen: naam zetten als deelnemer, voorstel, link doorsturen, melden, koppelen, samenvoegen, spelbeheerder toevoegen en diens weergave.
 - [x] Insignes (21 december 2026): schema gedraaid en live getest door Bas (21 december 2026), werkt.
 - [ ] Meer insignes (22 december 2026): schema gedraaid door Bas (22 december 2026, samen met World Jamboree). Nog live testen: Vroege vogel, Kampvuurstoker en de hogere niveaus.

@@ -62,6 +62,12 @@ alter table public.deelnemers add column if not exists jamborees int[] not null 
   check (cardinality(jamborees) <= 20 and 1920 <= all (jamborees) and 2100 >= all (jamborees));
 alter table public.deelnemers add column if not exists eagle boolean not null default false;
 
+-- The badge someone picks on the form, "<drawing>:<colour>" (lists EIGEN and KLEUREN in reunie.js),
+-- or null. Only the form is checked, so a new drawing needs no change here; the site ignores
+-- what it does not know.
+alter table public.deelnemers add column if not exists eigen_insigne text
+  check (eigen_insigne ~ '^[a-z]{2,12}:[a-z]{2,12}$');
+
 -- E-mail addresses of comité members. No policies: not readable through the API at all.
 create table if not exists public.beheerders (
   email text primary key
@@ -289,7 +295,7 @@ create policy "eigen verhaal verwijderen" on public.verhalen
 -- plpgsql, so it may refer to public.profielfotos, which is created further down.
 drop function if exists public.publieke_deelnemers();
 create function public.publieke_deelnemers()
-returns table (voornaam text, achternaam text, bijnaam text, geboortejaar int, takken jsonb, foto_toen text, foto_nu text, comite boolean, insignes text[], jamborees int[], eagle boolean)
+returns table (voornaam text, achternaam text, bijnaam text, geboortejaar int, takken jsonb, foto_toen text, foto_nu text, comite boolean, insignes text[], jamborees int[], eagle boolean, eigen_insigne text)
 language plpgsql stable security definer set search_path = public
 as $$
 declare
@@ -312,7 +318,8 @@ begin
          case when kijk and (d.toon_voornaam or (d.toon_achternaam and d.achternaam <> '') or (d.toon_bijnaam and d.bijnaam <> ''))
               then insignes_van(d.id) end,
          case when d.toon_takken and cardinality(d.jamborees) > 0 then d.jamborees end,
-         d.toon_takken and d.eagle
+         d.toon_takken and d.eagle,
+         d.eigen_insigne
   from deelnemers d
   where (d.toon_voornaam or (d.toon_achternaam and d.achternaam <> '') or (d.toon_bijnaam and d.bijnaam <> '') or d.toon_leeftijd
      or (d.toon_takken and jsonb_array_length(d.takken) > 0))

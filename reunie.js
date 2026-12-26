@@ -201,9 +201,67 @@ const Reunie = (() => {
     foto2: { naam: 'Hoffotograaf', uitleg: "Deelde 15 foto's of meer bij het Kampvuur.", svg: hoger(INSIGNES.foto.svg) },
     verhaal2: { naam: 'Kampvuurlegende', uitleg: 'Deelde 5 verhalen of meer bij het Kampvuur.', svg: hoger(INSIGNES.verhaal.svg) },
   });
+  // ---- The badge you pick yourself (27 December 2026) ----
+  // Stored as "<drawing>:<colour>", for example "fikkie:roze"; an unknown one is ignored, so a
+  // drawing can be added or dropped here without touching the database.
+  // v = the patch, r = the border, l = light parts, a = accent.
+  const KLEUREN = {
+    roze:   { naam: 'Roze',   v: '#e84f96', r: '#8f1d55', l: '#ffffff', a: '#ffd95a' },
+    rood:   { naam: 'Rood',   v: '#d22f27', r: '#7d1511', l: '#ffffff', a: '#ffd147' },
+    oranje: { naam: 'Oranje', v: '#e06a12', r: '#843a04', l: '#ffffff', a: '#ffe08a' },
+    geel:   { naam: 'Geel',   v: '#f2b705', r: '#7a5a00', l: '#26304a', a: '#c22a22', s: '#f2b705' },
+    groen:  { naam: 'Groen',  v: '#2f7d4f', r: '#123d24', l: '#ffffff', a: '#ffd147' },
+    blauw:  { naam: 'Blauw',  v: '#2587c4', r: '#0e4568', l: '#ffffff', a: '#ffd147' },
+    paars:  { naam: 'Paars',  v: '#74439f', r: '#3b1c57', l: '#ffffff', a: '#ffd147' },
+    zwart:  { naam: 'Zwart',  v: '#262d3d', r: '#8b95ab', l: '#ffffff', a: '#f2b705', s: '#262d3d' },
+  };
+  const ster = (x, y, s, f) => `<path transform="translate(${x} ${y}) scale(${s})" d="M0-5l1.5 3.3 3.6.4-2.7 2.4.8 3.6L0 2.9l-3.2 1.8.8-3.6-2.7-2.4 3.6-.4z" fill="${f}"/>`;
+  // [name (soft hyphens for the form), explanation, drawing(light, accent, patch)]
+  const EIGEN = {
+    fikkie: ['Fikkiestoker', 'Eén lucifer is genoeg. Meestal.', (l, a, v) =>
+      `<path d="M14 37L27 22" stroke="${l}" stroke-width="4" stroke-linecap="round"/><path d="M31 8c.5 4.5 6 6.5 6 12.5a7.5 7.5 0 0 1-15 0c0-3.5 2-5 3.3-7.5 1.2.8 1.7 2 1.7 3.2C29.3 14.2 31 11.5 31 8z" fill="${a}"/><path d="M30 17.5c.4 2 2.6 2.8 2.6 5a3 3 0 0 1-6 0c0-2 2.4-3 3.4-5z" fill="${v}"/>`],
+    knoop: ['Knopen\u00adknutselaar', 'Legt alles vast, en krijgt het soms ook weer los.', (l, a, v) =>
+      `<g fill="none" stroke-width="3.8"><path d="M4.8 24H14C21.5 24 22.5 33.5 30.5 33.5C35 33.5 37.8 29.5 37.8 24S35 14.5 30.5 14.5C24 14.5 24 33.5 17.5 33.5C13 33.5 10.2 29.5 10.2 24S13 14.5 17.5 14.5C25 14.5 25 24 33 24H43.2" stroke="${l}"/><path d="M4.8 24h2.8M39.5 24h3.7" stroke="${a}"/><path d="M7.4 24H14" stroke="${v}" stroke-width="6"/><path d="M7.4 24H14" stroke="${l}"/><path d="M36.65 29.48C37.4 27.96 37.8 26.09 37.8 24C37.8 21.91 37.4 20.04 36.65 18.52" stroke="${v}" stroke-width="6"/><path d="M36.65 29.48C37.4 27.96 37.8 26.09 37.8 24C37.8 21.91 37.4 20.04 36.65 18.52" stroke="${l}"/><path d="M23.8 24.57C22.83 27.42 21.83 30.19 20.45 31.87" stroke="${v}" stroke-width="6"/><path d="M23.8 24.57C22.83 27.42 21.83 30.19 20.45 31.87" stroke="${l}"/><path d="M22.38 16.32C24.5 18.12 25.92 20.84 28.26 22.52" stroke="${v}" stroke-width="6"/><path d="M22.38 16.32C24.5 18.12 25.92 20.84 28.26 22.52" stroke="${l}"/></g>`],
+    route: ['Routerat', 'Ruikt de goede weg, ook zonder kaart.', (l, a, v) =>
+      `<path d="M14 28c-6-1-6-9 0-9 4 0 4-6-1-6" stroke="${l}" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M12 30c0-7 5.5-11 12-11 3 0 5 .8 7 2.2L39 27c1 .8.6 3-1 3z" fill="${l}"/><circle cx="28.5" cy="19" r="3.8" fill="${l}"/><circle cx="28.5" cy="19" r="1.9" fill="${v}"/><circle cx="32.5" cy="25" r="1.2" fill="${v}"/><circle cx="38.7" cy="28" r="1.4" fill="${a}"/><path d="M12 36h24" stroke="${a}" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="4 4.2"/>`],
+    spel: ['Spelletjes\u00adspecialist', 'Kent de regels, en verzint ze er soms bij.', (l, a, v) =>
+      `<g transform="rotate(-10 19 21)"><rect x="10" y="12" width="17" height="17" rx="3.5" fill="${l}"/><g fill="${v}"><circle cx="14.5" cy="16.5" r="1.8"/><circle cx="22.5" cy="16.5" r="1.8"/><circle cx="18.5" cy="20.5" r="1.8"/><circle cx="14.5" cy="24.5" r="1.8"/><circle cx="22.5" cy="24.5" r="1.8"/></g></g><g transform="rotate(14 31 30)"><rect x="24" y="23" width="14" height="14" rx="3" fill="${a}" stroke="${v}" stroke-width="1.6"/><g fill="${v}"><circle cx="28" cy="27" r="1.6"/><circle cx="31" cy="30" r="1.6"/><circle cx="34" cy="33" r="1.6"/></g></g>`],
+    schrik: ['Schrik van de leiding', 'Was het niet. Echt niet.', (l, a, v) =>
+      `<path d="M14.5 20c-4-3-4.5-7-3.5-10.5 2 3 5 4 8 4.5zM33.5 20c4-3 4.5-7 3.5-10.5-2 3-5 4-8 4.5z" fill="${a}"/><circle cx="24" cy="25" r="12" fill="${l}"/><path d="M16.5 19.5l5 2.6M31.5 19.5l-5 2.6" stroke="${v}" stroke-width="2" stroke-linecap="round"/><circle cx="19.7" cy="24" r="1.7" fill="${v}"/><circle cx="28.3" cy="24" r="1.7" fill="${v}"/><path d="M16.5 28.5c4 2 11 2 15 0-1 7-14 7-15 0z" fill="${v}"/><path d="M21 29.7h6v2.2h-6z" fill="${l}"/>`],
+    marsh: ['Marshmallow\u00admeester', 'Goudbruin vanbuiten, zacht vanbinnen.', (l, a, v) =>
+      `<path d="M11 38L36 11" stroke="${a}" stroke-width="2.6" stroke-linecap="round"/><g transform="rotate(43 25 23)"><rect x="17.5" y="13" width="15" height="19" rx="4.5" fill="${l}"/><path d="M17.5 18.5v-1a4.5 4.5 0 0 1 4.5-4.5h6a4.5 4.5 0 0 1 4.5 4.5v1c-2 2-3 0-5 0s-2.5 2.5-5 2-3-2.5-5-2z" fill="${a}"/></g><path d="M20.5 25.5l.01 0M26.5 28.5l.01 0" stroke="${v}" stroke-width="3" stroke-linecap="round"/><path d="M20.5 29c1 1.7 2.5 2.3 4 1.8" stroke="${v}" stroke-width="1.5" fill="none" stroke-linecap="round"/>`],
+    spook: ['Spook\u00adverhalen\u00adverteller', 'En toen… ging de zaklamp uit.', (l, a, v) =>
+      `<path d="M13 36V22a11 11 0 0 1 22 0v14l-3.7-3-3.6 3-3.7-3-3.7 3-3.6-3z" fill="${l}"/><ellipse cx="20" cy="21.5" rx="2" ry="2.6" fill="${v}"/><ellipse cx="28" cy="21.5" rx="2" ry="2.6" fill="${v}"/><ellipse cx="24" cy="27.8" rx="2.5" ry="3" fill="${v}"/>${ster(37.5, 14, .7, a)}${ster(10.5, 17, .5, a)}`],
+    nacht: ['Nachtbraker', 'Slapen kan thuis ook nog.', (l, a, v) =>
+      `<path d="M27 9a15 15 0 1 0 11.5 22.5A13 13 0 0 1 27 9z" fill="${l}"/><circle cx="19.5" cy="22" r="1.8" fill="${v}"/><path d="M17.5 28.5c2 2 4.5 2.3 6.5 1.2" stroke="${v}" stroke-width="1.7" fill="none" stroke-linecap="round"/>${ster(33, 17, .95, a)}${ster(37, 25, .55, a)}`],
+    corvee: ['Corvee\u00adontduiker', 'Moest nét even naar de wc.', (l, a, v) =>
+      `<path d="M31 9L22.5 24" stroke="${l}" stroke-width="3" stroke-linecap="round"/><path d="M17.5 21.5l9.5 5.5-1.8 3.2-9.5-5.5z" fill="${a}"/><path d="M15 26l9.8 5.7c-1.5 3-3.3 5.3-5.3 7.3-4-1-7.5-3-10.5-6 2.5-1.8 4.5-4 6-7z" fill="${l}"/><path d="M15.5 32l-2 3M19 34l-1.5 3.2" stroke="${v}" stroke-width="1.4" stroke-linecap="round"/><path d="M30.5 27h7M31.5 31.5h5M30 22.5h6" stroke="${a}" stroke-width="2.2" stroke-linecap="round"/>`],
+    modder: ['Modderkruiper', 'Schone kleren zijn voor zondag.', (l, a, v) =>
+      `<path d="M17 9h11v14c2 2.5 9 2 9.5 7.5V33H17z" fill="${l}"/><path d="M17 13h11" stroke="${v}" stroke-width="1.8"/><path d="M9 37c0-3 4-3 5-5 1.5-2.5 3-1 5-.5 3 .8 4.5-2 7.5-1.5s3 2.5 6 2 4 2 6.5 5c-6 5-24 5-30 0z" fill="${a}"/><circle cx="12" cy="26.5" r="1.8" fill="${a}"/><circle cx="34" cy="20" r="1.5" fill="${a}"/><circle cx="22" cy="21" r="1.8" fill="${a}"/>`],
+    kok: ['Kampkok', 'Alles smaakt beter buiten. Ook aangebrand.', (l, a, v) =>
+      `<path d="M18 9c-2.5 2.5 2.5 4 0 6.5M24 8c-2.5 2.5 2.5 4 0 6.5M30 9c-2.5 2.5 2.5 4 0 6.5" stroke="${a}" stroke-width="2.2" fill="none" stroke-linecap="round"/><rect x="12" y="18.5" width="24" height="3.6" rx="1.8" fill="${l}"/><path d="M13.5 24h21v7a6 6 0 0 1-6 6h-9a6 6 0 0 1-6-6z" fill="${l}"/><path d="M13 26.5H9.5M35 26.5h3.5" stroke="${l}" stroke-width="3" stroke-linecap="round"/><path d="M20 28.5h8" stroke="${v}" stroke-width="2" stroke-linecap="round"/>`],
+    verdwaald: ['Altijd verdwaald', 'Het was echt hierlangs.', (l, a, v) =>
+      `<path d="M24 10v29" stroke="${l}" stroke-width="3.2" stroke-linecap="round"/><path d="M15 11.5h17.5l4.5 4-4.5 4H15z" fill="${a}"/><path d="M33 21.5H15.5l-4.5 4 4.5 4H33z" fill="${l}" stroke="${v}" stroke-width="1"/><path d="M19 15.5h9" stroke="${v}" stroke-width="1.8" stroke-linecap="round"/><path d="M20 25.5h9" stroke="${v}" stroke-width="1.8" stroke-linecap="round"/><path d="M17 39h14" stroke="${l}" stroke-width="2.6" stroke-linecap="round"/>`],
+    blaren: ['Blaren\u00adkampioen', 'Nog één kilometer, zeiden ze.', (l, a, v) =>
+      `<g transform="rotate(8 24 24)"><path d="M17 20c0-4 3.5-6 7.5-5.5s6.5 3.5 6 7.5c-.4 3.5-2.5 5-2.5 8.5s-1.2 8-4.7 8-4.3-3.5-4.3-7.5S17 24 17 20z" fill="${l}"/><g fill="${l}"><ellipse cx="17.3" cy="11.7" rx="2.9" ry="3.4"/><circle cx="23" cy="10.3" r="2.1"/><circle cx="27.3" cy="11.2" r="1.8"/><circle cx="30.8" cy="13" r="1.6"/><circle cx="33.3" cy="15.7" r="1.4"/></g></g><g transform="rotate(-32 23 32)"><rect x="15.5" y="28.7" width="15" height="6.4" rx="3.2" fill="${a}" stroke="${v}" stroke-width="1.2"/><rect x="20.5" y="29.3" width="5" height="5.2" fill="${v}" opacity=".35"/></g>`],
+    das: ['Dassen\u00adverliezer', 'Hij lag hier net nog.', (l, a, v) =>
+      `<path d="M10 13c4.5 5 9 7.5 14 7.5S33.5 18 38 13c.5 5-4.5 11-11.5 13h-5C14.5 24 9.5 18 10 13z" fill="${l}"/><path d="M21.5 27L16 39l8-3.5L32 39l-5.5-12z" fill="${l}"/><path d="M12 16.5c4 4.5 8 6.5 12 6.5s8-2 12-6.5" stroke="${a}" stroke-width="1.9" fill="none"/><rect x="19.8" y="22.8" width="8.4" height="5.6" rx="2.2" fill="${a}" stroke="${v}" stroke-width="1.2"/>`],
+    snoep: ['Snoep\u00adsmokkelaar', 'Onder in de slaapzak kijkt niemand.', (l, a, v) =>
+      `<path d="M16 24L7.5 17.5c-.5 4.5-.5 8.5 0 13zM32 24l8.5-6.5c.5 4.5.5 8.5 0 13z" fill="${a}"/><circle cx="24" cy="24" r="9.5" fill="${l}"/><path d="M24 24c0-2.5 3.7-2.3 3.7.5 0 4-6.7 4-6.7-.7 0-5.5 8.5-6 9.8-.3" stroke="${v}" stroke-width="2" fill="none" stroke-linecap="round"/>`],
+    snurk: ['Tentsnurker', 'Houdt de wilde dieren op afstand.', (l, a, v) =>
+      `<path d="M21 16L8.5 36.5h25z" fill="${l}"/><path d="M21 23.5l-5.5 13h11z" fill="${v}"/><path d="M19 13.5l2 3 2-3" stroke="${l}" stroke-width="1.8" fill="none" stroke-linecap="round"/><g fill="none" stroke="${a}" stroke-linecap="round" stroke-linejoin="round"><path d="M27.5 18h4l-4 5h4" stroke-width="2"/><path d="M32.5 9.5h5.5l-5.5 6.5H38" stroke-width="2.4"/></g>`],
+  };
+  const isEigen = v => { const [k, c] = String(v || '').split(':'); return Object.hasOwn(EIGEN, k) && Object.hasOwn(KLEUREN, c); };
+  // { naam, uitleg, svg } of a badge on a card: a fixed one, or your own as "eigen:<drawing>:<colour>".
+  function insigne(k) {
+    if (!k.startsWith('eigen:')) return INSIGNES[k];
+    const [, wat, kleur] = k.split(':'), [naam, uitleg, teken] = EIGEN[wat], c = KLEUREN[kleur];
+    return { naam: naam.replace(/\u00ad/g, ''), uitleg: `${uitleg} <span class="muted">Zelf gekozen.</span>`,
+      svg: stof(c.v, c.r, teken(c.l, c.a, c.v)).replace(`stroke="${c.v}" stroke-width="1.2"`, `stroke="${c.s || c.a}" stroke-width="1.2"`) };
+  }
   // Taking part, the most telling first; '2' = the higher level, which replaces the lower.
   const MEEDOEN = ['speur2', 'foto2', 'verhaal2', 'speur', 'foto', 'verhaal', 'vuur', 'bekend', 'toennu'];
-  // Badges of a public row, in the order of the card: years, World Jamboree and Eagle Scout
+  // Badges of a public row, in the order of the card: years, your own pick, World Jamboree and Eagle Scout
   // (rare, filled in on the form), two for taking part, club, the rest.
   // bekend and toennu follow from what a participant sees on the card (p.gespot, the profile photos).
   function insignes(p) {
@@ -224,19 +282,20 @@ const Reunie = (() => {
     if (p.gespot?.n >= 3) heeft.add('bekend');
     if (p.foto_toen && p.foto_nu) heeft.add('toennu');
     const mee = MEEDOEN.filter(k => heeft.has(k)), eerst = n ? uit.splice(0, 1) : [];
+    if (isEigen(p.eigen_insigne)) eerst.push('eigen:' + p.eigen_insigne);
     if (p.jamborees?.length) eerst.push('jamboree');
     if (p.eagle) eerst.push('eagle');
     return [...eerst, ...mee.slice(0, 2), ...uit, ...mee.slice(2), ...(heeft.has('vogel') ? ['vogel'] : [])];
   }
-  const insigneSvg = k => `<span class="ins">${INSIGNES[k].svg}</span>`;
+  const insigneSvg = k => `<span class="ins">${insigne(k).svg}</span>`;
   // The row on a card: at most four, or three and the rest behind "+N". A tap shows what it is for.
   // vast: no buttons (your own card on "Wie doen er mee?" is a link already).
   function insigneRij(lijst, vast = false, p = {}) {
     if (!lijst.length) return '';
     // p.alleInsignes: no "+N", for your own card on Mijn inschrijving.
     const max = p.alleInsignes ? lijst.length : lijst.length > 4 ? 3 : 4;
-    const een = (k, i) => vast ? `<span class="ins" role="img" aria-label="${INSIGNES[k].naam}" title="${INSIGNES[k].naam}">${INSIGNES[k].svg}</span>`
-      : `<button type="button" class="ins" data-insigne="${k}"${k === 'jamboree' ? ` data-jaren="${esc(p.jamborees.join(','))}"` : ''} aria-expanded="false" aria-label="${INSIGNES[k].naam}" title="${INSIGNES[k].naam}"${i >= max ? ' hidden' : ''}>${INSIGNES[k].svg}</button>`;
+    const een = (k, i) => vast ? `<span class="ins" role="img" aria-label="${insigne(k).naam}" title="${insigne(k).naam}">${insigne(k).svg}</span>`
+      : `<button type="button" class="ins" data-insigne="${k}"${k === 'jamboree' ? ` data-jaren="${esc(p.jamborees.join(','))}"` : ''} aria-expanded="false" aria-label="${insigne(k).naam}" title="${insigne(k).naam}"${i >= max ? ' hidden' : ''}>${insigne(k).svg}</button>`;
     const rest = lijst.length - max;
     return `<div class="inss">${(vast ? lijst.slice(0, max) : lijst).map(een).join('')}${rest <= 0 ? ''
       : vast ? `<span class="meer">+${rest}</span>` : `<button type="button" class="meer" data-insigne-meer aria-label="Nog ${rest} tonen">+${rest}</button>`}</div>`
@@ -253,7 +312,7 @@ const Reunie = (() => {
     }
     const b = e.target.closest?.('[data-insigne]');
     if (!b) return;
-    const dicht = b.getAttribute('aria-expanded') === 'true', k = INSIGNES[b.dataset.insigne];
+    const dicht = b.getAttribute('aria-expanded') === 'true', k = insigne(b.dataset.insigne);
     b.parentElement.querySelectorAll('[data-insigne]').forEach(x => x.setAttribute('aria-expanded', String(x === b && !dicht)));
     b.parentElement.nextElementSibling.innerHTML = dicht ? '' : `<b>${k.naam}</b>: ${typeof k.uitleg === 'function' ? k.uitleg(b.dataset.jaren.split(',').map(Number)) : k.uitleg}`;
   });
@@ -339,7 +398,7 @@ const Reunie = (() => {
   // otherwise the overview with their photos marked.
   const speurLink = (wie, l) => 'kampvuur.html#speurtocht' + (l.length === 1 ? '-' + l[0].dossier : '') + '~' + wie.slice(2);
 
-  return { DATUM, TIJD, agenda, erbijTekst, NU, laadSpeltakken, laadBetalen, euro, takken, opgericht, isRol, oudeNamen, takNaam, takPast, berekenJaren, jubileum, leeftijd, leeftijdTekst, knipoog, periode, esc, matcher, isVoor, naam, kaart, zelf, gezicht, gespot, speurLink, INSIGNES, insignes, insigneSvg, jamborees, jamboreeTekst };
+  return { DATUM, TIJD, agenda, erbijTekst, NU, laadSpeltakken, laadBetalen, euro, takken, opgericht, isRol, oudeNamen, takNaam, takPast, berekenJaren, jubileum, leeftijd, leeftijdTekst, knipoog, periode, esc, matcher, isVoor, naam, kaart, zelf, gezicht, gespot, speurLink, INSIGNES, insigne, insignes, insigneSvg, EIGEN, KLEUREN, isEigen, jamborees, jamboreeTekst };
 })();
 
 const $ = id => document.getElementById(id);

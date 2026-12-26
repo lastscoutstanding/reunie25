@@ -61,6 +61,16 @@
         <small class="muted onder">De hoogste rang bij de scouts in Amerika.</small>
       </fieldset>
 
+      <fieldset id="insigne">
+        <legend>Kies je eigen insigne <span class="muted" style="font-weight:400">(optioneel)</span></legend>
+        <small class="muted">Welke past bij jou? Kies er één, voor op je kaartje. Wisselen mag altijd.</small>
+        <p class="kiesstap" id="l-kleur">In welke kleur?</p>
+        <div class="kieskleur" id="kleuren" role="radiogroup" aria-labelledby="l-kleur"></div>
+        <p class="kiesstap" id="l-insigne">Welk insigne?</p>
+        <div class="kiesinsigne" id="insignekeuze" role="radiogroup" aria-labelledby="l-insigne"></div>
+        <small class="muted" style="display:block;margin-top:10px">Staat die van jou er niet bij? <span id="insigne-idee"><a href="mailto:reunie@scoutingbrandevoort.nl?subject=Idee%20voor%20een%20insigne">Mail je idee naar het comité.</a></span></small>
+      </fieldset>
+
       <fieldset id="fotos">
         <legend>Foto's <span class="muted" style="font-weight:400">(optioneel)</span></legend>
         <small class="muted">Een foto van toen en een van nu. Snijd jezelf gewoon uit een groepsfoto: alleen het rondje wordt verstuurd, de rest van de foto blijft op je telefoon of computer. Alleen ingelogde deelnemers zien je foto's.</small>
@@ -213,6 +223,18 @@
     $('blok-jamboree').hidden = !gekozen.length;
   }
   $('bijzonder').addEventListener('change', () => { $('blok-jamboree').hidden = !$('f-jamboree').checked; preview(); });
+  // Your own badge: the drawings take the colour you pick; without a drawing there is no badge.
+  const kleur = () => document.querySelector('input[name=kleur]:checked').value;
+  const eigenInsigne = () => { const k = document.querySelector('input[name=insigne]:checked').value; return k ? `${k}:${kleur()}` : null; };
+  const kleurInsignes = () => document.querySelectorAll('#insignekeuze [data-teken]').forEach(x => { x.innerHTML = Reunie.insigne(`eigen:${x.dataset.teken}:${kleur()}`).svg; });
+  function toonInsignes(gekozen) {
+    const [wat, k] = Reunie.isEigen(gekozen) ? gekozen.split(':') : ['', 'roze'];
+    $('kleuren').innerHTML = Object.entries(Reunie.KLEUREN).map(([c, x]) => `<label style="background:${x.v};--rand:${x.r}" title="${x.naam}"><input type="radio" name="kleur" value="${c}" aria-label="${x.naam}"${c === k ? ' checked' : ''}></label>`).join('');
+    $('insignekeuze').innerHTML = `<label><input type="radio" name="insigne" value=""${wat ? '' : ' checked'}><span class="geen">–</span>Geen</label>`
+      + Object.entries(Reunie.EIGEN).map(([e, [naam]]) => `<label><input type="radio" name="insigne" value="${e}"${e === wat ? ' checked' : ''}><span data-teken="${e}"></span>${naam}</label>`).join('');
+    kleurInsignes();
+  }
+  $('insigne').addEventListener('change', e => { if (e.target.name === 'kleur') kleurInsignes(); preview(); });
   // Coming? Only the participant and the comité see the choice; it can be changed any time.
   const ERBIJ_TEKST = {
     ja: 'Fijn, we zien je graag in de Brandnetel!',
@@ -235,7 +257,7 @@
       voornaam: $('f-voor').value.trim(), achternaam: $('f-achter').value.trim(), bijnaam: $('f-bijnaam').value.trim(),
       email: $('f-email').value.trim(), geboortejaar: geboortejaar(), erbij: erbij(),
       jamborees: $('f-jamboree').checked ? [...$('edities').querySelectorAll('input:checked')].map(i => +i.value).sort() : [],
-      eagle: $('f-eagle').checked,
+      eagle: $('f-eagle').checked, eigen_insigne: eigenInsigne(),
       takken: [...rows('lid'), ...($('f-leiding').checked ? rows('leiding') : [])],
       toon: { voornaam: $('s-voor').checked, achternaam: $('s-achter').checked, bijnaam: $('s-bijnaam').checked, leeftijd: $('s-leeftijd').checked, takken: $('s-tak').checked },
     };
@@ -367,13 +389,14 @@
     $('s-voor').checked = r.toon.voornaam; $('s-achter').checked = r.toon.achternaam; $('s-bijnaam').checked = r.toon.bijnaam !== false;
     $('s-leeftijd').checked = r.toon.leeftijd; $('s-tak').checked = r.toon.takken;
     toonEdities(r.jamborees || []); $('f-eagle').checked = !!r.eagle;
+    toonInsignes(r.eigen_insigne);
     const k = document.querySelector(`input[name=erbij][value="${r.erbij || 'ja'}"]`);
     if (k) { k.checked = true; erbijUitleg(); }
   }
 
   (async () => {
     await Reunie.laadSpeltakken();
-    toonEdities();
+    toonEdities(); toonInsignes();
     let ik = null;
     try { ik = Data.ingelogd() ? await Data.ik() : null; } catch {}
     if (!ik && Data.ingelogd()) {
@@ -391,13 +414,14 @@
       $('f-email').readOnly = true;
       $('email-hint').textContent = 'Je inlogadres. Een ander adres? Schrijf je dan uit en opnieuw in.';
       $('akkoord-rij').hidden = true; $('annuleer').hidden = false; $('uitleg').hidden = true;
+      $('insigne-idee').innerHTML = '<button class="linkbtn" type="button" data-brief="">Stuur je idee naar het comité.</button>';
       vul(ik);
     }
     renderTakken(); preview();
     if (bewerken) laadFotos();
     // The speltakken just pushed everything down: go to the block a link points to. After the load
     // event, because until then the browser still scrolls by itself.
-    if (['#bijzonder', '#fotos'].includes(location.hash)) {
+    if (['#bijzonder', '#insigne', '#fotos'].includes(location.hash)) {
       if (document.readyState !== 'complete') await new Promise(r => addEventListener('load', r, { once: true }));
       setTimeout(() => $(location.hash.slice(1)).scrollIntoView(), 50);
     }

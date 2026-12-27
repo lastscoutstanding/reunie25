@@ -254,4 +254,4 @@ Let op:
 | 21 dec 2026 | Insignes: nieuwe functies `insigne_stand()`, `insignes_van()`, `mijn_insignes()`; `publieke_deelnemers()` opnieuw aangemaakt met kolom `insignes`. Gedraaid 21 dec 2026 |
 | 22 dec 2026 | Meer insignes: aangepaste `insigne_stand()` (tweede niveau `meer`, `vuur`, `vogel`) en `insignes_van()`. Gedraaid 22 december 2026 |
 | 22 dec 2026 | World Jamboree en Eagle Scout: kolommen `deelnemers.jamborees` (jaren) en `eagle`, functie `wis_bijzonder()`, aangepaste trigger `deelnemers_stempel` en `publieke_deelnemers()` (kolommen `jamborees`, `eagle`). **Draaien vóór de push**: zonder de kolommen lukt opslaan van een inschrijving niet. Gedraaid 22 december 2026 |
-| 27 dec 2026 | Zelfgekozen insigne: kolom `deelnemers.eigen_insigne`, `publieke_deelnemers()` opnieuw aangemaakt met die kolom. **Draaien vóór de push**: zonder de kolom lukt opslaan van een inschrijving niet |
+| 27 dec 2026 | Zelfgekozen insigne: kolom `deelnemers.eigen_insigne`, `publieke_deelnemers()` opnieuw aangemaakt met die kolom. **Draaien vóór de push**: zonder de kolom lukt opslaan van een inschrijving niet. Gedraaid 27 december 2026 |

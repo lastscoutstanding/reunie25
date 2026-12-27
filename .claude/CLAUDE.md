@@ -313,4 +313,4 @@ Besloten op 18 en 19 november 2026, na mockups:
 - [ ] Meer insignes (22 december 2026): schema gedraaid door Bas (22 december 2026, samen met World Jamboree). Nog live testen: Vroege vogel, Kampvuurstoker en de hogere niveaus.
 - [ ] Insigne "Ik was erbij" (23 mei 2027, idee): comité vinkt af of een QR-code in de blokhut; in het voorjaar uitwerken.
 - [ ] World Jamboree en Eagle Scout (22 december 2026): schema gedraaid door Bas (22 december 2026; kolommen en functie live gecontroleerd) en gepusht. Opslaan live getest door Bas (22 december 2026), werkt. Nog live testen: weghalen op Beheer.
-- [ ] Zelfgekozen insigne (27 december 2026): gebouwd en getest in DEMO. Schema draaien (kolom `eigen_insigne`, `publieke_deelnemers()`), live controleren, dan pas pushen. Daarna live testen: kiezen, wisselen, Geen.
+- [ ] Zelfgekozen insigne (27 december 2026): schema gedraaid door Bas (27 december 2026; kolom en functie live gecontroleerd) en gepusht. Nog live testen: kiezen, wisselen, Geen.

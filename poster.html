@@ -79,6 +79,26 @@
   .pR .voet { margin-bottom: 4cqw; padding-top: 3cqw; }
   .pR .qr { width: 21cqw; }
 
+  /* Poster 3 "Insignes": a campfire blanket full of badges (drawn by reunie.js) */
+  .pI { color: #1d2433; }
+  .pI .deken { position: relative; flex: none; height: 82cqw; color: #fff; background-color: #2c4696;
+    background-image: repeating-linear-gradient(0deg, rgba(255,255,255,.07) 0 5cqw, transparent 5cqw 14cqw),
+                      repeating-linear-gradient(90deg, rgba(0,0,0,.13) 0 5cqw, transparent 5cqw 14cqw);
+    border-bottom: 1cqw dashed #ffe400; }
+  .pI .stofje { position: absolute; line-height: 0; }
+  .pI .stofje svg { display: block; width: 100%; height: auto; }
+  .pI .titel { position: absolute; left: 0; right: 0; top: 23cqw; text-align: center; }
+  .pI h2 { margin: 0; font-size: 15.5cqw; line-height: .95; }
+  .pI h2 span { display: block; }
+  .pI .titel p { margin-top: 2cqw; font-size: 3.4cqw; line-height: 1.35; }
+  .pI .titel b { display: block; font-size: 4.6cqw; }
+  .pI h3 { margin: 2.8cqw 7cqw 1.8cqw; font-size: 5.8cqw; line-height: 1.1; font-weight: 900; color: #2c4696; }
+  .pI .regels { margin: 0 7cqw; display: grid; grid-template-columns: auto 1fr; gap: .9cqw 4cqw; align-items: baseline; font-size: 3.3cqw; line-height: 1.35; }
+  .pI .regels b { font-size: 3.7cqw; color: #2c4696; white-space: nowrap; }
+  .pI .voet { margin-bottom: 3cqw; padding-top: 0; border-top: 0; gap: 3.5cqw; }
+  .pI .qr { width: 20cqw; }
+  .pI .clublogo { width: 11cqw; margin-left: auto; }
+
   @media print {
     body { background: #fff; }
     .balk { display: none; }
@@ -92,10 +112,11 @@
 <body>
   <div class="balk">
     <h1>Posters</h1>
-    <p>Twee posters, elk op A4 of A3. Kies de poster en het formaat en druk op Printen; met "Bewaar als PDF" krijg je een bestand voor de drukker. Zet in het printvenster "Achtergronden" of "Achtergrondafbeeldingen" aan.</p>
+    <p>Drie posters, elk op A4 of A3. Kies de poster en het formaat en druk op Printen; met "Bewaar als PDF" krijg je een bestand voor de drukker. Zet in het printvenster "Achtergronden" of "Achtergrondafbeeldingen" aan.</p>
     <div class="keuzes">
       <label><input type="radio" name="poster" value="reunie" checked> 25 jaar! Reünie</label>
       <label><input type="radio" name="poster" value="route"> Het feest begint nu al</label>
+      <label><input type="radio" name="poster" value="insignes"> Welke insignes heb jij al?</label>
     </div>
     <div class="keuzes">
       <label><input type="radio" name="formaat" value="A4" checked> A4</label>
@@ -156,8 +177,41 @@
         </div>
       </div>
     </div>
+
+    <div class="poster pI" id="p-insignes" hidden>
+      <div class="deken" id="deken">
+        <div class="titel">
+          <h2>25 jaar! <span>Reünie</span></h2>
+          <p><b>Zondag 23 mei 2027</b>14:00–19:00 · blokhut de Brandnetel, Helmond</p>
+        </div>
+      </div>
+      <h3>Welke insignes heb jij al?</h3>
+      <div class="regels">
+        <b>Deel je foto's</b><span>Van kampen, hikes en opkomsten.</span>
+        <b>Klets mee</b><span>Wat vergeet jij nooit meer?</span>
+        <b>Help speuren</b><span>Wie staat er op de oude groepsfoto's?</span>
+        <b>Kies je insigne</b><span>Fikkiestoker? Schrik van de leiding?</span>
+      </div>
+      <div class="voet">
+        <div class="qr"><img src="poster-qr.svg" alt="QR-code naar reunie.scoutingbrandevoort.nl"></div>
+        <div>
+          <p class="scan">Scan en doe mee</p>
+          <p class="url">reunie.scoutingbrandevoort.nl</p>
+          <p class="vraag">Scouting Brandevoort · van nu en toen</p>
+        </div>
+        <img class="clublogo" src="logo.svg" alt="Logo Scouting Brandevoort">
+      </div>
+    </div>
   </div>
+<script src="reunie.js"></script>
 <script>
+  // Badges on the blanket of poster 3: key, left, top, width (cqw), rotation (deg)
+  [['jaar25', 4, 2, 20, -8], ['foto', 27, 2, 17, 6], ['eigen:fikkie:oranje', 47, 4, 17, -5], ['speur', 68, 2, 16, 8], ['uur', 84, 8, 15, -6],
+   ['verhaal', 2, 27, 16, 7], ['eigen:schrik:paars', 82, 27, 16, 9], ['vuur', 3, 47, 15, -9], ['eigen:knoop:groen', 83, 47, 15, -7],
+   ['leiding', 5, 65, 16, 8], ['eigen:snoep:roze', 24, 67, 14, -8], ['bekend', 42, 67, 14.5, 5], ['eigen:route:blauw', 60, 67, 14, -6], ['actief', 78, 65, 16, 7],
+  ].forEach(([k, x, y, b, r]) => document.getElementById('deken').insertAdjacentHTML('beforeend',
+    `<span class="stofje" style="left:${x}cqw;top:${y}cqw;width:${b}cqw;transform:rotate(${r}deg)">${Reunie.insigne(k).svg}</span>`));
+
   // Page size and optional white margin for printing
   const maten = { A4: [210, 297], A3: [297, 420] };
   function zet() {
@@ -169,13 +223,13 @@
     vel.classList.toggle('rand', document.getElementById('rand').checked);
     const welke = document.querySelector('[name=poster]:checked').value;
     document.querySelectorAll('.poster').forEach(p => { p.hidden = p.id !== 'p-' + welke; });
-    document.title = (welke === 'route' ? 'Poster De route' : 'Poster') + ' · Reünie 25 jaar Scouting Brandevoort';
+    document.title = ({ route: 'Poster De route', insignes: 'Poster Insignes' }[welke] || 'Poster') + ' · Reünie 25 jaar Scouting Brandevoort';
   }
-  // Optional ?poster=route&formaat=A3&rand=1, handy for printing to PDF from the command line
+  // Optional ?poster=route|insignes&formaat=A3&rand=1, handy for printing to PDF from the command line
   const q = new URLSearchParams(location.search);
   if (maten[q.get('formaat')]) document.querySelector(`[name=formaat][value=${q.get('formaat')}]`).checked = true;
   if (q.get('rand') === '1') document.getElementById('rand').checked = true;
-  if (q.get('poster') === 'route') document.querySelector('[name=poster][value=route]').checked = true;
+  if (['route', 'insignes'].includes(q.get('poster'))) document.querySelector(`[name=poster][value=${q.get('poster')}]`).checked = true;
   document.querySelectorAll('.keuzes input').forEach(i => i.addEventListener('change', zet));
   zet();
 </script>

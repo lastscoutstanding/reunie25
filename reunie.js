@@ -204,16 +204,17 @@ const Reunie = (() => {
   // ---- The badge you pick yourself (27 December 2026) ----
   // Stored as "<drawing>:<colour>", for example "fikkie:roze"; an unknown one is ignored, so a
   // drawing can be added or dropped here without touching the database.
+  // Colours in the order of the form; the first is the start, on purpose a quiet one.
   // v = the patch, r = the border, l = light parts, a = accent.
   const KLEUREN = {
-    roze:   { naam: 'Roze',   v: '#e84f96', r: '#8f1d55', l: '#ffffff', a: '#ffd95a' },
-    rood:   { naam: 'Rood',   v: '#d22f27', r: '#7d1511', l: '#ffffff', a: '#ffd147' },
-    oranje: { naam: 'Oranje', v: '#e06a12', r: '#843a04', l: '#ffffff', a: '#ffe08a' },
-    geel:   { naam: 'Geel',   v: '#f2b705', r: '#7a5a00', l: '#26304a', a: '#c22a22', s: '#f2b705' },
-    groen:  { naam: 'Groen',  v: '#2f7d4f', r: '#123d24', l: '#ffffff', a: '#ffd147' },
-    blauw:  { naam: 'Blauw',  v: '#2587c4', r: '#0e4568', l: '#ffffff', a: '#ffd147' },
-    paars:  { naam: 'Paars',  v: '#74439f', r: '#3b1c57', l: '#ffffff', a: '#ffd147' },
     zwart:  { naam: 'Zwart',  v: '#262d3d', r: '#8b95ab', l: '#ffffff', a: '#f2b705', s: '#262d3d' },
+    paars:  { naam: 'Paars',  v: '#74439f', r: '#3b1c57', l: '#ffffff', a: '#ffd147' },
+    blauw:  { naam: 'Blauw',  v: '#2587c4', r: '#0e4568', l: '#ffffff', a: '#ffd147' },
+    groen:  { naam: 'Groen',  v: '#2f7d4f', r: '#123d24', l: '#ffffff', a: '#ffd147' },
+    geel:   { naam: 'Geel',   v: '#f2b705', r: '#7a5a00', l: '#26304a', a: '#c22a22', s: '#f2b705' },
+    oranje: { naam: 'Oranje', v: '#e06a12', r: '#843a04', l: '#ffffff', a: '#ffe08a' },
+    rood:   { naam: 'Rood',   v: '#d22f27', r: '#7d1511', l: '#ffffff', a: '#ffd147' },
+    roze:   { naam: 'Roze',   v: '#e84f96', r: '#8f1d55', l: '#ffffff', a: '#ffd95a' },
   };
   const ster = (x, y, s, f) => `<path transform="translate(${x} ${y}) scale(${s})" d="M0-5l1.5 3.3 3.6.4-2.7 2.4.8 3.6L0 2.9l-3.2 1.8.8-3.6-2.7-2.4 3.6-.4z" fill="${f}"/>`;
   // [name (soft hyphens for the form), explanation, drawing(light, accent, patch)]

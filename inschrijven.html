@@ -228,7 +228,7 @@
   const eigenInsigne = () => { const k = document.querySelector('input[name=insigne]:checked').value; return k ? `${k}:${kleur()}` : null; };
   const kleurInsignes = () => document.querySelectorAll('#insignekeuze [data-teken]').forEach(x => { x.innerHTML = Reunie.insigne(`eigen:${x.dataset.teken}:${kleur()}`).svg; });
   function toonInsignes(gekozen) {
-    const [wat, k] = Reunie.isEigen(gekozen) ? gekozen.split(':') : ['', 'roze'];
+    const [wat, k] = Reunie.isEigen(gekozen) ? gekozen.split(':') : ['', Object.keys(Reunie.KLEUREN)[0]];
     $('kleuren').innerHTML = Object.entries(Reunie.KLEUREN).map(([c, x]) => `<label style="background:${x.v};--rand:${x.r}" title="${x.naam}"><input type="radio" name="kleur" value="${c}" aria-label="${x.naam}"${c === k ? ' checked' : ''}></label>`).join('');
     $('insignekeuze').innerHTML = `<label><input type="radio" name="insigne" value=""${wat ? '' : ' checked'}><span class="geen">–</span>Geen</label>`
       + Object.entries(Reunie.EIGEN).map(([e, [naam]]) => `<label><input type="radio" name="insigne" value="${e}"${e === wat ? ' checked' : ''}><span data-teken="${e}"></span>${naam}</label>`).join('');
